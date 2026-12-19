@@ -1,0 +1,5 @@
+name = "FruitBridge"
+version = "0.1.0"
+author = "ftaj"
+library = "libfruitbridge_probe.so"
+requires = ["vise"]

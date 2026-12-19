@@ -1,0 +1,192 @@
+# Instalar FruitBridge en Linux
+
+[English](INSTALL.md) · [Descripción del proyecto](README.es.md)
+
+FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. Esta guía configura **Android virtual con Google Play**. Para comprobar la imagen y el toque no necesitas un teléfono físico, acceso root a Android ni una cuenta de Google.
+
+Esta es la **versión privada 0.1.0 de prueba para PengVIn**. Necesitas el paquete instalable que facilita el responsable del proyecto. El archivo de revisión de código fuente por sí solo no sirve para seguir estos pasos. FruitBridge no incluye archivos de GTA VI ni una ROM de Android.
+
+El archivo instalable es `FruitBridge-PengVIn-0.1.0-review.tar.gz`. En esta entrega su plugin coincide con el de los tres arranques registrados. [SHA256](PENGVIN-ACCEPTANCE.md)
+
+## 1. Abre una terminal y comprueba tu PC
+
+En el escritorio KDE probado, abre el menú de aplicaciones y busca **Konsole**. En otro escritorio, busca **Terminal**. Es una ventana en la que puedes pegar comandos. Pega cada bloque con **Ctrl+Mayús+V** y pulsa **Enter**. Espera a que vuelva a aparecer la línea para escribir antes de pegar el siguiente bloque. Empieza con este comando para usar Bash, el intérprete de esta guía. Normalmente aparecerá una nueva línea para escribir. Si falta Bash, instálalo desde tu distribución antes de continuar.
+
+```bash
+bash
+```
+
+Desde cualquier carpeta, ejecuta este bloque. Muestra tu distribución, la arquitectura del procesador y si tu usuario puede usar KVM, la función de Linux que permite acelerar Android mediante virtualización por hardware.
+
+```bash
+. /etc/os-release
+printf '%s
+' "$PRETTY_NAME"
+uname -m
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then echo "KVM OK"; else echo "Check KVM access"; fi
+```
+
+El equipo probado mostró **Nobara 44**, **x86_64** y **KVM OK**. Tenía un Ryzen 7 7700, una RX 9070 XT y 32 GiB de RAM. Son las especificaciones del equipo de prueba. Android usa dos CPU virtuales, 3072 MiB de RAM y un disco de datos que crece con el uso, configurado para 32 GiB. Deja espacio en tu carpeta personal para el ZIP original (1,92 GB), una copia temporal, la imagen extraída y tus aplicaciones. Puedes consultar el espacio libre en las propiedades del disco del gestor de archivos.
+
+Si aparece otra arquitectura, detente: el candidato es para x86_64. Si KVM no está disponible, comprueba que la virtualización esté activada y consulta cómo concede tu distribución acceso a KVM a un usuario normal. FruitBridge se ejecuta sin privilegios de administrador.
+
+## 2. Localiza PengVIn y comprueba la versión
+
+PengVIn ejecuta el juego y VISE carga FruitBridge. Primero abre **PengVIn** desde el menú de aplicaciones y comprueba que tu propia instalación del juego llega a una escena jugable y tiene sonido. Si te falta PengVIn, sigue la sección **Install** del README del proyecto. Las instrucciones de la versión probada obtienen el código firmado mediante Radicle y compilan PengVIn en tu PC. La instalación actual puede elegir una versión más reciente. No se ha verificado una descarga pública de un solo clic para esta compilación histórica concreta. Si no la consigues, consulta al responsable antes de continuar. [Proyecto e instrucciones de PengVIn](https://git.gtahub.st/joshdude/PengVIn)
+
+En la página **Mods** de PengVIn, comprueba que **VISE 0.8.0** está instalado y activado. El equipo de prueba también tenía **ViceHook 0.15.0** activado. En el gestor de archivos, **Carpeta personal** es tu directorio de usuario. En KDE, pulsa **Ctrl+H** para ver carpetas ocultas y abre `.local → share → PengVIn`. El programa activo está en `current` y los mods están en `mods`. Si usas una ubicación XDG personalizada, el siguiente bloque la localiza.
+
+```bash
+game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
+printf 'PengVIn: %s
+' "$game"
+readlink -f "$game/current"
+for mod in vise vicehook; do
+  printf '%s: ' "$mod"
+  grep '^version' "$game/mods/$mod/mod.toml"
+done
+```
+
+La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de las dos versiones indicadas. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+
+## 3. Comprueba las herramientas de Linux
+
+**Nobara / Fedora.** Ejecuta el siguiente bloque en la misma terminal. El instalador usa Python 3.11 o posterior; las descargas preparadas para Android requieren específicamente **CPython 3.14**. FFmpeg procesa vídeo en el modo físico y el instalador comprueba su presencia incluso en el modo solo virtual. Las herramientas compatibles con PulseAudio conectan el sonido y el micrófono con la sesión de audio del escritorio.
+
+```bash
+python3 --version
+python3.14 --version
+for tool in ffmpeg pactl pacat parec; do command -v "$tool" || echo "Missing: $tool"; done
+pactl info
+```
+
+Deben aparecer las dos versiones de Python, cuatro rutas de programas y datos del servidor de audio. Si `pactl info` no conecta, inicia sesión en tu escritorio habitual y comprueba que allí funciona el sonido. Si falta algún programa, usa el gestor gráfico de software de tu distribución o ejecuta el siguiente comando DNF **solo en Nobara/Fedora**. Pide los programas por su nombre de archivo. Lee los cambios que propone. Puede pedirte la contraseña de Linux; no se verá mientras la escribes. Si los repositorios no ofrecen Python 3.14 o proponen eliminar tus paquetes multimedia, cancela y pide ayuda. Después de instalar, repite las comprobaciones.
+
+```bash
+sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec
+```
+
+**Otras distribuciones.** Solo se probó el recorrido completo en Nobara. Busca esos mismos ejecutables y el soporte `venv` de Python en el gestor de software de tu distribución. Los nombres de los paquetes, permisos de KVM y ajustes de audio varían. Ejecuta las comprobaciones de lectura anteriores; continúa cuando funcionen y tu compilación de PengVIn ejecute el juego. En Fedora también influye la versión y qué repositorios estén habilitados.
+
+## 4. Obtén las herramientas Android y tu imagen con Google Play
+
+Son dos descargas distintas. **Las herramientas del SDK de Android** son programas que se ejecutan en el PC. **La imagen del sistema** es el ZIP que contiene el sistema operativo del teléfono.
+
+1. Si ya tienes Android Studio, abre **Tools → SDK Manager**. Si te falta, sigue las instrucciones de Google para instalar Android Studio en Linux. En SDK Manager, anota la ruta **Android SDK Location**. En **SDK Tools**, comprueba **Android Emulator** y **Android SDK Platform-Tools** (incluye ADB). Revisa los términos y aplica tú la instalación. Se probó el emulador **37.3.10**; aquí no se ha validado una versión posterior. [Android Studio](https://developer.android.com/studio) · [SDK Manager](https://developer.android.com/studio/intro/update)
+2. Lee los términos antes de descargar la imagen. Google publica esta imagen para uso con el SDK. Aportar una copia propia no acredita permiso para cualquier uso dentro de un juego. Si los términos no cubren tu uso, detente aquí. [Términos del SDK de Google](https://developer.android.com/studio/terms)
+3. Para el perfil probado, obtén el ZIP original de Google: **Android 16 / API 36 / Google Play / x86_64 / revisión 7**. Guárdalo en un lugar fácil de encontrar, como Descargas. **Déjalo comprimido.** El instalador no acepta un AVD ya extraído por Android Studio, una imagen Google APIs sin Play, una imagen de fábrica Pixel ni un archivo que hayas vuelto a comprimir. FruitBridge no descarga, aloja ni transmite la imagen. [ZIP original de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip) · [Catálogo de imágenes de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
+
+## 5. Verifica y abre el paquete de FruitBridge
+
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.0-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+
+Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+Continúa solo si junto al nombre aparece **OK** o su equivalente local. Si falta un archivo, comprueba la carpeta y los nombres. Si falla la verificación, pide al responsable ambos archivos intactos y correspondientes entre sí. No instales esa copia.
+
+Usa la opción de extraer del gestor de archivos sobre el **.tar.gz de FruitBridge**. Entra en la carpeta extraída que contiene **install.py**, **mod** y **runtime** juntos. Abre una terminal **en esa carpeta** como antes. Déjala abierta hasta el paso 8. Ejecuta lo siguiente para verificar los archivos extraídos. Si todo va bien, vuelve a la línea de comandos sin imprimir nada. Si Python no encuentra install.py, abre la carpeta correcta; si indica que una suma no coincide, vuelve a extraer el archivo verificado en otra carpeta vacía.
+
+```bash
+python3 install.py verify
+```
+
+## 6. Prepara el programa auxiliar de Android
+
+Un entorno virtual de Python es una carpeta privada para herramientas del mod. No reemplaza el Python de Linux. En la **terminal de la carpeta de install.py**, ejecuta lo siguiente. Normalmente no imprime nada. Si Python indica que falta venv o pip, instala el soporte venv/pip de Python 3.14 con tu distribución y repite.
+
+```bash
+python3.14 -m venv "$HOME/.local/share/fruitbridge-tools-venv"
+```
+
+Ahora, en la misma terminal, solicita los cuatro paquetes auxiliares. Lee la fuente y el enlace de licencia de cada uno. Escribe **ACCEPT** y pulsa Enter por cada archivo que decidas descargar. Debe aparecer **Verified:** o **Already verified:**. Pulsar solo Enter omite el archivo. Para esta configuración hacen falta los cuatro. Si falla una descarga, comprueba la conexión y repite; detente si sigue fallando una suma de verificación.
+
+```bash
+python3 install.py fetch-virtual-wheels
+```
+
+Instala esos archivos verificados en el entorno auxiliar. Este comando busca únicamente en la caché local. Espera ver `Successfully installed` o `Requirement already satisfied`. Si dice que no hay una distribución compatible, comprueba que usaste Python 3.14 en x86_64 y aceptaste las cuatro descargas.
+
+```bash
+"$HOME/.local/share/fruitbridge-tools-venv/bin/python" -m pip install --no-index   --find-links "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/downloads/cp314-linux-x86_64"   grpcio==1.86.1 grpcio-tools==1.86.1 protobuf==7.37.1 typing-extensions==4.16.0
+```
+
+## 7. Selecciona tu ZIP de Android
+
+En la misma terminal, ejecuta el siguiente bloque. Cuando aparezca **Android SDK Location:** pega la ruta completa de la carpeta que viste en SDK Manager (empieza por `/`, sin comillas) y pulsa Enter. El bloque guarda la ubicación solo en esta terminal y comprueba el emulador, ADB y el esquema que usa el control de Android. Deben aparecer la versión del emulador, la de Android Debug Bridge y **Schema OK**. Si falta algún elemento, vuelve a SDK Manager, revisa las herramientas y vuelve a introducir la carpeta del SDK. El ZIP no es la ubicación del SDK.
+
+```bash
+read -r -p "Android SDK Location: " fb_sdk
+```
+
+Ahora comprueba los tres archivos usando esa carpeta.
+
+```bash
+"$fb_sdk/emulator/emulator" -version
+"$fb_sdk/platform-tools/adb" version
+if [[ -r "$fb_sdk/emulator/lib/emulator_controller.proto" ]]; then echo "Schema OK"; else echo "Missing schema"; fi
+```
+
+Inicia ahora la importación en esa misma terminal. En **Select local Android 16 Google Play image**, elige tu **x86_64-36_r07.zip**. El instalador lee el archivo localmente y comprueba tamaño (1.924.689.206 bytes), SHA256, versión de Android, arquitectura, etiqueta de Play, revisión y particiones. Después prepara un almacenamiento nuevo. Espera hasta ver **Profile prepared**.
+
+```bash
+python3 install.py import-rom --android-sdk "$fb_sdk" --python "$HOME/.local/share/fruitbridge-tools-venv/bin/python"
+```
+
+**Solo si no se abre el selector:** en la misma terminal usa este bloque como alternativa. Cuando lo pida, pega la ruta completa del ZIP, incluido el nombre del archivo, sin comillas. En Dolphin puedes seleccionar el ZIP y usar la opción de copiar su ubicación. Debe aparecer el mismo mensaje **Profile prepared**. Si abriste otra terminal, repite primero la comprobación de la ubicación del SDK. Si se rechaza la imagen, compárala con el paso 4. Si ya existe el perfil, reutilízalo en el paso 8 para conservar sus datos.
+
+```bash
+read -r -p "ZIP: " fb_rom
+```
+
+A continuación, ejecuta el instalador con la ruta indicada.
+
+```bash
+python3 install.py import-rom --rom "$fb_rom" --android-sdk "$fb_sdk" --python "$HOME/.local/share/fruitbridge-tools-venv/bin/python"
+```
+
+## 8. Instala FruitBridge y pruébalo en el juego
+
+Con el juego y su lanzador cerrados, ejecuta esto en la **terminal de install.py**. Instala el plugin y el acceso directo para tu usuario y conecta el perfil virtual recién creado. `--skip-physical` omite las herramientas USB; si quieres ambos modos, quita solo esa opción y sigue la configuración USB del [README](README.md).
+
+```bash
+python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"
+```
+
+Debe aparecer **Installed. Enable FruitBridge and VISE in PengVIn, then use FruitBridge (PengVIn).** Si indica que ya hay una instalación, detente y lee la sección de restauración. Si falta una herramienta o la versión de VISE no coincide, corrige lo que indique el mensaje y vuelve a intentar.
+
+1. Abre el lanzador de PengVIn y activa **FruitBridge** y **VISE** en la página Mods. Cierra el lanzador al terminar.
+2. En el menú de aplicaciones del escritorio, busca **FruitBridge (PengVIn)** y abre esa entrada. Este acceso directo abre la misma instalación de PengVIn con los mods que ya tienes activados y también inicia el programa que conecta Android. Puedes seguir activando o desactivando otros mods desde el launcher de PengVIn como siempre. Si usas solo el acceso directo normal del juego, el teléfono puede quedarse esperando.
+3. Carga una escena jugable y abre el iFruit del personaje con tu control habitual del juego. Abre **FruitBridge**, marca **Virtual Android** con las flechas o la cruceta y confirma con **Enter** o el botón frontal inferior del mando. En el primer arranque pueden aparecer **Starting Virtual Android** y **Waiting for first frame**.
+4. Cuando aparezca Android en la pantalla 3D, pulsa **8 en la fila superior del teclado** para activar el cursor táctil. Mueve el ratón y haz clic izquierdo en un icono de Android. Si se abre la aplicación, funcionan tanto la imagen como el toque. Pulsa **8** otra vez para soltar el cursor; **Tab** o **arriba en la cruceta** vuelve al selector de FruitBridge. Puedes terminar la prueba sin iniciar sesión en Google.
+
+## Si algo sale mal
+
+| Síntoma | Qué hacer |
+|---|---|
+| El instalador no encuentra PengVIn o VISE | Compara la carpeta y versiones del paso 2. Cierra todas las ventanas de PengVIn antes de instalar. |
+| Android se queda esperando o la pantalla está vacía | Usa **FruitBridge (PengVIn)**, comprueba KVM y las herramientas del SDK, espera al primer arranque y comprueba que otro emulador no use los puertos 5584/5585 u 8566. Cierra únicamente una instancia que reconozcas. |
+| Se ve Android pero los clics afectan al juego | Pon el juego en primer plano, espera a que llegue la imagen de Android y alterna el cursor con el **8** de la fila superior. |
+| Se rechaza la imagen | Obtén el ZIP original de revisión 7. Cambiar el nombre, descomprimir o volver a comprimir otra imagen no la hace compatible. |
+| Las llamadas en Fluxer se oyen mal | En la app nativa, la otra persona puede oír tu micrófono distorsionado o entrecortado aunque tú la escuches con claridad. La calidad de las llamadas todavía es irregular. |
+| Spotify rechaza el inicio de sesión en Android virtual | La app nativa no funcionó en los perfiles de emulador probados. Abre Chrome **dentro de Android** y usa el [reproductor web de Spotify](https://open.spotify.com/). Así funcionó en las pruebas de ftaj. |
+
+**Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge-probe.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
+
+```bash
+logdir="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/.pengvin/logs"
+tail -n 30 "$logdir/fruitbridge-probe.log" "$logdir/vise.log"
+```
+
+Indica versiones de FruitBridge, PengVIn y VISE, distribución, GPU y controlador, revisión de Android, número del paso y error exacto. Cuenta qué esperabas y qué ocurrió. Comparte solo las líneas relevantes tras ocultar rutas privadas, identificadores de dispositivos, nombres y tokens. Nunca adjuntes la ROM, archivos del juego, credenciales de Google ni el disco del invitado. El instalador no guarda credenciales de Google; Android puede conservar sesiones en sus propios datos. [Plantilla para errores](.github/ISSUE_TEMPLATE/bug_report.md) · [Privacidad](PRIVACY.md)
+
+**Copias y restauración.** Antes de reemplazar una instalación, cierra el juego y respalda los datos importantes. El invitado se encuentra en `fruitbridge-pengvin/virtual/android36-play-r7` dentro de tu carpeta de datos de usuario. Guarda esa copia en privado. Si hay una instalación previa ajena al instalador, debes decidir expresamente si repetir el comando del paso 8 añadiendo `--replace-existing`; el instalador guarda copias en `fruitbridge-pengvin/previous-…`. Si la instalación ya está gestionada por él, desinstala antes de poner otra versión. Para desinstalar, cierra PengVIn, abre una terminal en la carpeta extraída que contiene **install.py** y ejecuta lo siguiente. Debe aparecer **Uninstalled.** Restaura las entradas anteriores cuando existen y conserva los datos del invitado. Si falla, guarda las copias y comunica el error antes de cambiar archivos.
+
+```bash
+python3 install.py uninstall
+```
+
+**Por confirmar antes de publicar:** la ubicación oficial para descargar el paquete de FruitBridge y su suma de verificación, y una vía verificada por el responsable para obtener la compilación firmada exacta de PengVIn si el proyecto ya distribuye otra. Falta probar otras distribuciones de forma independiente.

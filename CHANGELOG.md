@@ -1,0 +1,10 @@
+# PengVIn release candidate
+
+First local packaging candidate for ftaj's personal AI-assisted project. Version comes from the PengVIn mod manifest.
+
+- Packages the native iFruit tile and unchanged circular FruitBridge icon, physical USB video and touch, and the optional private persistent virtual provider.
+- Includes the mode selector, device picker, virtual microphone toggle, volume keys, background playback and the existing radio-off request during Android playback.
+- Revises the mode menu, microphone list and waiting pages with ivory, charcoal, sage focus, clear labels and the actual controls.
+- Adds a per-user review installer, verified physical transport download, rollback, dependency notices and archive checksums.
+
+The candidate imported an original Android 16 Play revision 7 ZIP into fresh userdata. Play Store, Play services and Pixel Launcher were present at first boot. The owner confirmed image and touch in PengVIn. Three consecutive game runs exited normally. The local ROM import also succeeded with networking disabled. Full Google authentication, independent clean-OS testing and reconnect presentation remain unverified. The first release requires a viable virtual backend and an approved project license. ftaj confirmed project use of the AI-generated icon.

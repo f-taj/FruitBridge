@@ -1,0 +1,49 @@
+# PengVIn local acceptance record
+
+## Candidate and installation
+
+Nobara Linux x86_64, Ryzen 7 7700, Radeon RX 9070 XT, 32 GiB system RAM, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0 with ViceHook installed. Native library SHA256 a80065f8f5529e210b103d14cbe5ed0a5efcfc4892c9a6b25bb5fc66b38832d3. Android 16 Play x86_64 revision 7, KVM, host graphics, 2 vCPUs, 3072 MiB, 512 × 1024 at a target of 30 updates/s.
+
+The private candidate was installed in fresh FruitBridge data and config directories alongside a copy of the existing PengVIn configuration and save. The install created a new AVD, registered the mod and generated controller bindings from user-provided tools. The original local ZIP passed size, SHA256, metadata and partition checks. An incomplete image was rejected and left no installed guest. On a second, empty destination the import completed with external networking disabled using a Linux network namespace. Neither test was a fresh installation of Nobara, the GPU driver or PengVIn.
+
+On first boot the scoped ADB shell was UID 2000. Play Store and Play services were system packages, and Pixel Launcher resolved as HOME. On a later boot the Play Store launch activity opened; its sign-in text was not detected by the UI check. Android's add-Google-account action opened the Google Play services authentication activities. No identifier, password, OTP or personal account was used. This tests the entry point only. Authenticated sign-in, downloads, updates, purchases and Play Integrity are unverified. See the [feature dependency matrix](VIRTUAL_ANDROID.md#which-features-depend-on-google).
+
+## Three consecutive interactive game runs
+
+| Run | Evidence |
+|---|---|
+| 1 | Clean FruitBridge setup and new guest. Owner confirmed image and touch in iFruit. Guest identity, Play system packages and unprivileged ADB verified. |
+| 2 | Same installed binary and persisted AVD. Owner saw 60 FPS with phone stowed and again with Android visible. Store launch and Google account entry checked. |
+| 3 | Same binary and AVD. Owner confirmed image and touch after reopening, then closed the game. |
+
+All three PengVIn run records reported exit code 0. No emulator process remained after the measured game sessions. This covers startup, interaction and normal game exit on this machine. It does not establish long-session reliability, sustained interactive scrolling, app-specific call quality or stability on another build.
+
+## In-game measurements
+
+Same scene and camera requested. Reported configuration was 2560 × 1440, 60 FPS target and FSR frame generation configured. Same run for the two conditions. Each resource window contained 31 approximately one-second samples after the initial reading. PresentX is a game call counter logged every 500 calls; the endpoints below fall entirely within their corresponding resource window.
+
+| Measurement | Phone stowed, guest off | Virtual Android visible |
+|---|---:|---:|
+| Owner's FPS counter observation | 60 | 60 |
+| PresentX call rate (1,000 calls / elapsed) | 59.947/s over 16.681 s | 59.944/s over 16.682 s |
+| PengVIn processes, CPU (% of one core, summed) | 659% | 603% |
+| Other supervised descendants, CPU (% of one core, summed) | 0% | 26% |
+| PengVIn processes, summed RSS | 2,595 MiB | 2,681 MiB |
+| Other supervised descendants, summed RSS | 13 MiB | 3,599 MiB |
+| GPU busy, whole discrete card | 89% | 82% |
+| VRAM used, whole discrete card | 12,786 MiB | 13,972 MiB |
+
+CPU and RSS were sampled from the supervisor's descendants, grouped by executable name. The second group includes emulator and helpers. RSS can count shared pages more than once. GPU and VRAM cover all clients of the discrete card. One capped scene does not measure available FPS headroom; the lower GPU utilization is not evidence that FruitBridge improved performance.
+
+The screen watcher recorded approximately 30 accepted Android video updates/s. These counts measure accepted native paints. They do not measure game frame pacing or displayed/generated frames. The first external MangoHud attempt was disabled by PengVIn's launch configuration. In the third run the layer loaded with logging enabled but produced no usable CSV, including after the manual hotkey. There is no paired per-frame trace for the interactive conditions, so p95, p99, 1% lows, generated/displayed FPS and a percentage performance guarantee cannot be derived from those two rates.
+
+## Scripted route control with per-frame evidence
+
+PengVIn ran its built-in spin camera route twice with its native --light capture and the same saved settings. The first run had no emulator. In the second, the same FruitBridge guest was booted and identified before the game started, with no video stream requested. Both route runs finished successfully, and the managed guest shut down. This compares idle guest cost on a moving camera route; it is separate from the interactive iFruit measurement above.
+
+| Condition | Intervals | Mean FPS | Mean ms | p95 ms | p99 ms | 1% low FPS |
+|---|---:|---:|---:|---:|---:|---:|
+| Guest off | 2,206 | 55.17 | 18.13 | 20.44 | 26.43 | 27.75 |
+| Guest running, capture idle | 2,215 | 55.38 | 18.06 | 20.39 | 21.58 | 41.73 |
+
+Computed from adjacent native capture frame timestamps, using the same 40-second portion of each capture (49 to 9 seconds before its final frame). Both portions fall within the route's camera sweep. Percentiles use nearest rank; the 1% low is 1000 divided by the mean of the slowest 1% of intervals in milliseconds. These are runtime frame intervals. The calculation does not add generated frames or establish display scanout FPS. Each condition ran once, in fixed order. The tail difference cannot be attributed to Android from this pair.

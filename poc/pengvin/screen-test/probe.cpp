@@ -1,0 +1,91 @@
+#include <vise.hpp>
+#include <cstdlib>
+#include <cstdint>
+#include <ctime>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+extern "C" void fruitbridge_screen_active(int mode);
+extern "C" void fruitbridge_pick_microphone(const void*, size_t);
+static vise_handle_t opened{}, virtual_open{}, closed{}, picker{};
+static vise_handle_t radio{};
+static const uint64_t* audio_clock{};
+static const vise_host_api_v1* display_host{};
+extern "C" void fruitbridge_ui_retry() {
+    if (display_host) vise::Host(display_host).emit_event("fruitbridge.display.retry", "{}");
+}
+#ifndef FRUITBRIDGE_VERSION
+#define FRUITBRIDGE_VERSION "dev"
+#endif
+static void VISE_CALL check_radio(void* context, vise_str_view_t, vise_str_view_t entry) {
+    if (!audio_clock) return;
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    uint64_t current = uint64_t(now.tv_sec) * 1000000000ULL + now.tv_nsec;
+    uint64_t active = __atomic_load_n(audio_clock, __ATOMIC_RELAXED);
+    if (active && current >= active && current-active < 600000000ULL)
+        vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.radio.off", vise::view(entry));
+}
+static void VISE_CALL pick(void* context, vise_str_view_t, vise_str_view_t payload) {
+    const auto value = vise::view(payload);
+    fruitbridge_pick_microphone(value.data(), value.size());
+    const char* labels = std::getenv("FRUITBRIDGE_SOURCE_LABELS");
+    if (labels) vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.microphone.sources", labels);
+}
+static void VISE_CALL start(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(1); }
+static void VISE_CALL start_virtual(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(2); }
+static void VISE_CALL stop(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(0); }
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
+    vise::Host api(host);
+    if (auto s = api.check(); s != VISE_OK) return s;
+    if (auto s = vise::fill_info(info, "FruitBridge", FRUITBRIDGE_VERSION, "ftaj"); s != VISE_OK) return s;
+    if (auto s = api.subscribe_event("fruitbridge.screen.open", start, nullptr, &opened); s != VISE_OK) return s;
+    auto s = api.subscribe_event("fruitbridge.screen.virtual", start_virtual, nullptr, &virtual_open);
+    if (s != VISE_OK) { api.unsubscribe_event(opened); return s; }
+    s = api.subscribe_event("fruitbridge.screen.close", stop, nullptr, &closed);
+    if (s != VISE_OK) {
+        api.unsubscribe_event(opened);
+        api.unsubscribe_event(virtual_open);
+    }
+    if (s == VISE_OK) {
+        s = api.subscribe_event("fruitbridge.microphone.pick", pick, const_cast<vise_host_api_v1*>(host), &picker);
+        if (s != VISE_OK) {
+            api.unsubscribe_event(opened);
+            api.unsubscribe_event(virtual_open);
+            api.unsubscribe_event(closed);
+        }
+    }
+    if (s == VISE_OK) {
+        const char* path = std::getenv("FRUITBRIDGE_AUDIO_CLOCK");
+        int fd = path ? open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW) : -1;
+        struct stat st{};
+        if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == getuid() && st.st_size == 8) {
+            void* ptr = mmap(nullptr, 8, PROT_READ, MAP_SHARED, fd, 0);
+            if (ptr != MAP_FAILED) {
+                if (api.subscribe_event("fruitbridge.radio.check",check_radio,const_cast<vise_host_api_v1*>(host),&radio) == VISE_OK)
+                    audio_clock = static_cast<const uint64_t*>(ptr);
+                else munmap(ptr, 8);
+            }
+        }
+        if (fd >= 0) close(fd);
+    }
+    if (s == VISE_OK) display_host = host;
+    return s;
+}
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
+    vise::Host api(host);
+    display_host = nullptr;
+    fruitbridge_screen_active(0);
+    if (audio_clock) {
+        api.unsubscribe_event(radio);
+        munmap(const_cast<uint64_t*>(audio_clock), 8);
+        audio_clock = nullptr;
+    }
+    api.unsubscribe_event(picker);
+    api.unsubscribe_event(opened);
+    api.unsubscribe_event(virtual_open);
+    api.unsubscribe_event(closed);
+}

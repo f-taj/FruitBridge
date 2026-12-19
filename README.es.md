@@ -1,0 +1,20 @@
+# FruitBridge para PengVIn
+
+Soy ftaj. FruitBridge es mi proyecto personal de código abierto. Lo hice con ayuda de IA desde el principio: yo elegí las funciones, tomé las decisiones y las probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6). Estoy aprendiendo a programar y agradezco los informes de errores.
+
+**Candidato privado de revisión para Linux.** El primer lanzamiento requiere Android virtual persistente con Google Play preinstalado. La licencia definitiva y las condiciones de uso de la imagen siguen pendientes. FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece una mención visible a ftaj en los forks.
+
+## Instalar y probar
+
+1. Usa el paquete instalable `FruitBridge-PengVIn-0.1.0-review.tar.gz` con su archivo SHA256SUMS. El paquete que termina en `source-review.tar.gz` sirve para revisar y recompilar el código.
+2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.
+3. Inicia **FruitBridge (PengVIn)** desde el menú de aplicaciones. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen y **F5** controla el silencio del micrófono virtual.
+4. Para usar tu teléfono USB, sigue los pasos de **Physical Android** del [README en inglés](README.md). Puedes elegir el micrófono del PC en el selector del modo virtual. Al guardar el teléfono puede continuar el audio; cambiar de proveedor puede cerrar la sesión virtual. El almacenamiento es persistente.
+
+## Compatibilidad y límites
+
+Las pruebas se hicieron en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, ViceHook, Ryzen 7 7700 y Radeon RX 9070 XT. El propietario confirmó imagen y toque; se registraron tres arranques. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
+
+La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
+
+Para pedir ayuda, incluye las versiones, el paso exacto y unas líneas de registro sin datos personales. La guía explica cómo encontrarlas y desinstalar conservando tus datos. [Privacidad](PRIVACY.md) · [Créditos](CREDITS.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de Android virtual](VIRTUAL_ANDROID.md)

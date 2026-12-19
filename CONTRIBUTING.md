@@ -1,0 +1,7 @@
+# Contributing
+
+ftaj welcomes fixes, forks and reuse under the eventual project license. The local candidate is awaiting rights clearance and a license decision. For fixes, describe the user-visible issue, keep changes scoped to the affected provider and preserve the other provider's input and lifecycle. Identify any imported code, author, revision, source URL and file-specific license.
+
+Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). For a bug, include the manifest version, PengVIn build, VISE version, distro/kernel, GPU and driver, physical or virtual mode, relevant guest configuration, steps to reproduce, expected and observed result, and whether it persists after restarting. Provide only a short redacted log excerpt. For a crash, distinguish a game exit, provider exit and device loss if known. Remove account names, private paths, serials, microphone labels, tokens and other apps' content. For security issues contact the maintainer privately through an agreed channel before disclosing technical details. Public reporting endpoints will be set at publication. See [security reporting](SECURITY.md).
+
+If you fork or reuse FruitBridge, a visible credit to ftaj is appreciated whenever practical. It is a courtesy. Use, modification and redistribution carry only the obligations of the applicable licenses, including preservation of required copyright and license notices.
