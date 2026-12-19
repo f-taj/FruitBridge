@@ -4,7 +4,9 @@ I'm ftaj. FruitBridge is my personal open-source project, vibe-coded from day on
 
 **Private review build for PengVIn on Linux.** Virtual Android with Google Play Store preinstalled is required for the first public release. The private installer accepts an owner-supplied local ROM. Its public installation path is still blocked. See [the component inventory and proposed backend](VIRTUAL_ANDROID.md). Publication and the final project license are pending. FruitBridge is independent of Rockstar Games, PengVIn, VISE, Pocket-iOS, Google and the other projects mentioned. None sponsors or endorses it. This package targets PengVIn only. Interest in LarpCity. Larp-More-Better or Vodka can be discussed separately.
 
-[Leer en español](README.es.md). For a local install, use **FruitBridge-PengVIn-0.1.0-review.tar.gz**. The **source-review.tar.gz** archive is for code review and rebuilding. Start with the installation guide for the local Google Play image: [English](INSTALL.md) · [Español](INSTALL.es.md). The intended GitHub maintainer is **f-taj**. A visible credit to ftaj on forks is appreciated whenever practical. Contact: Fluxer **Ftaj#4162** Discord **ftaj_**
+[Leer en español](README.es.md). For a local install, use **FruitBridge-PengVIn-0.1.0-review.tar.gz**. The **source-review.tar.gz** archive is for code review and rebuilding. Start with the installation guide for the local Google Play image: [English](INSTALL.md) · [Español](INSTALL.es.md). The intended GitHub maintainer is **f-taj**. A visible credit to ftaj on forks is appreciated whenever practical. 
+
+Contact: Fluxer **Ftaj#4162** Discord **ftaj_**
 
 ## What works today
 
