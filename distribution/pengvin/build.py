@@ -48,7 +48,7 @@ def main():
                         "-I", sdk / "vise-bridge/sdk/include", "-c", P / "screen-test/probe.cpp", "-o", obj], check=True)
         manifest = f"""[workspace]
 [package]
-name = "fruitbridge-probe"
+name = "fruitbridge"
 version = "{version}"
 edition = "2024"
 [lib]
@@ -67,7 +67,7 @@ serde_json = "1"
             subprocess.run(["cargo", "fetch", "--locked"], cwd=work, env=env, check=True)
         subprocess.run(["cargo", "rustc", "--offline", "--locked", "--release", "--",
                         "-C", f"link-arg={obj}", "-C", "link-arg=-lstdc++"], cwd=work, env=env, check=True)
-        copy(work / "target/release/libfruitbridge_probe.so", mod / "libfruitbridge_probe.so")
+        copy(work / "target/release/libfruitbridge.so", mod / "libfruitbridge.so")
     copy(P / "mod.toml", mod / "mod.toml")
     copy(P / "screen-test/fruitbridge_bars.luau", mod / "scripts/fruitbridge_bars.luau")
     copy(ROOT / "assets/fruitbridge-icon-256.png", mod / "scripts/lib/fruitbridge-icon.png")

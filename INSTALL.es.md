@@ -224,11 +224,11 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 | Las llamadas en Fluxer se oyen mal | En la app nativa, la otra persona puede oír tu micrófono distorsionado o entrecortado aunque tú la escuches con claridad. La calidad de las llamadas todavía es irregular. |
 | Spotify rechaza el inicio de sesión en Android virtual | La app nativa no funcionó en los perfiles de emulador probados. Abre Chrome **dentro de Android** y usa el [reproductor web de Spotify](https://open.spotify.com/). Así funcionó en las pruebas de ftaj. |
 
-**Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge-probe.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
+**Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
 
 ```bash
 logdir="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/.pengvin/logs"
-tail -n 30 "$logdir/fruitbridge-probe.log" "$logdir/vise.log"
+tail -n 30 "$logdir/fruitbridge.log" "$logdir/vise.log"
 ```
 
 Indica versiones de FruitBridge, PengVIn y VISE, distribución, GPU y controlador, revisión de Android, número del paso y error exacto. Cuenta qué esperabas y qué ocurrió. Comparte solo las líneas relevantes tras ocultar rutas privadas, identificadores de dispositivos, nombres y tokens. Nunca adjuntes la ROM, archivos del juego, credenciales de Google ni el disco del invitado. El instalador no guarda credenciales de Google; Android puede conservar sesiones en sus propios datos. [Privacidad](PRIVACY.md)

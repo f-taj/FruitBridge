@@ -224,11 +224,11 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 
-**Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge-probe.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
+**Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
 
 ```bash
 logdir="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/.pengvin/logs"
-tail -n 30 "$logdir/fruitbridge-probe.log" "$logdir/vise.log"
+tail -n 30 "$logdir/fruitbridge.log" "$logdir/vise.log"
 ```
 
 Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/driver, Android image revision, step number and exact error. Say what you expected and what happened. Share only the few relevant lines after removing private paths, device IDs, names and tokens. Never attach your ROM, game files, Google credentials or guest disk. The installer does not collect Google credentials; Android can retain account sessions in its own data. [Bug report template](.github/ISSUE_TEMPLATE/bug_report.md) · [Privacy](PRIVACY.md)

@@ -20,7 +20,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")/"fruitbridge"
 HOME = DATA/"fruitbridge-pengvin"
 MODS = DATA/"PengVIn/mods"
-DEST = (MODS/"fruitbridge-probe", HOME/"runtime", DATA/"applications/fruitbridge-pengvin-release.desktop")
+DEST = (MODS/"fruitbridge", HOME/"runtime", DATA/"applications/fruitbridge-pengvin-release.desktop")
 RECEIPT = HOME/"installation.json"
 TOOL = "scrcpy-linux-x86_64-v5.1"
 URL = "https://github.com/Genymobile/scrcpy/releases/download/v5.1/"+TOOL+".tar.gz"
@@ -152,7 +152,7 @@ def main():
             preserved = Path(tempfile.mkdtemp(prefix="removed-", dir=HOME))
             indices = (1,) if record.get("supervisor_only") else ((1, 2) if record.get("catalog") else (0, 1, 2))
             for idx in indices:
-                target = DEST[idx]
+                target = (MODS/"fruitbridge-probe") if idx == 0 and "mod_id" not in record else DEST[idx]
                 if os.path.lexists(target):
                     move(target, preserved/str(idx), rollback)
                 original = backup/str(idx)
@@ -165,6 +165,8 @@ def main():
         verify()
         if RECEIPT.exists():
             raise ValueError("Already installed. Uninstall before changing versions.")
+        if os.path.lexists(MODS/"fruitbridge-probe"):
+            raise ValueError("Remove the previous fruitbridge-probe installation with its original installer or Browse before installing FruitBridge. Keep the Android profile.")
         catalog = PACKAGE == (MODS / "fruitbridge-supervisor/setup").resolve()
         indices = (1,) if catalog else (0, 1, 2)
         if not catalog and (DEST[0]/".pengvin-browser.json").exists():
@@ -216,7 +218,7 @@ def main():
                     if os.path.lexists(target):
                         move(target, backup/str(idx), transaction)
                     move(stage/source, target, transaction)
-                (stage/"receipt").write_text(json.dumps({"backup":backup.name, "catalog":catalog, "supervisor_only":catalog})+"\n")
+                (stage/"receipt").write_text(json.dumps({"mod_id":"fruitbridge", "backup":backup.name, "catalog":catalog, "supervisor_only":catalog})+"\n")
                 move(stage/"receipt", RECEIPT, transaction)
                 transaction.pop_all()
         if catalog:

@@ -1,6 +1,6 @@
 # PengVIn mod catalog integration for 0.1.2
 
-FruitBridge 0.1.0 shipped as a standalone review archive. Browse expects a different layout. The proposed schema 1 source entry uses id and path `fruitbridge-probe`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
+FruitBridge 0.1.0 shipped as a standalone review archive. Browse expects a different layout. The proposed schema 1 source entry uses id and path `fruitbridge`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
 
 ## Prepare the catalog change
 
@@ -15,11 +15,11 @@ In a disposable checkout of that same catalog revision, apply the overlay and bu
 ```bash
 cp -a /path/to/new-overlay/. .
 cargo build --locked --profile quick --manifest-path fruitbridge-supervisor/Cargo.toml
-cargo build --locked --profile quick --manifest-path fruitbridge-probe/Cargo.toml
+cargo build --locked --profile quick --manifest-path fruitbridge/Cargo.toml
 ./build.sh target/mods-dist quick
-tar -czf fruitbridge-probe-linux-x86_64.tar.gz -C target/mods-dist fruitbridge-probe
+tar -czf fruitbridge-linux-x86_64.tar.gz -C target/mods-dist fruitbridge
 tar -czf fruitbridge-supervisor-linux-x86_64.tar.gz -C target/mods-dist fruitbridge-supervisor
-sha256sum fruitbridge-{probe,supervisor}-linux-x86_64.tar.gz
+sha256sum fruitbridge{,-supervisor}-linux-x86_64.tar.gz
 ```
 
 The recipe compiles the Rust cdylib and VISE C++ entry against adjacent pengvin-mod and vise-bridge. Both Browse's source installer and the catalog build copy the native library, mod.toml, scripts, icon, README and setup directory. Only the catalog package has this layout. For future prebuilt metadata, use the actual catalog archive URL, byte count and SHA256 after building. The standalone install archive is a different format.

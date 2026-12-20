@@ -124,7 +124,7 @@ impl NativeMod for Probe {
             host,
             bridge: ViseBridgeMod::build(
                 host,
-                "fruitbridge-probe",
+                "fruitbridge",
                 Some(vise_plugin_init),
                 Some(vise_plugin_shutdown),
                 Some("scripts"),
