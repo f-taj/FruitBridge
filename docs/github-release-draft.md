@@ -1,4 +1,4 @@
-# GitHub presentation for 0.1.1
+# GitHub presentation for 0.1.2
 
 **Repository:** f-taj/FruitBridge
 
@@ -6,14 +6,6 @@
 
 **Topics:** pengvin, vise, android, linux, nobara, scrcpy, game-mod, rust, luau
 
-**Proposed release title:** FruitBridge 0.1.1 for PengVIn
+**Release title:** FruitBridge 0.1.2 for PengVIn
 
-This development revision prepares a source package for PengVIn Browse, a one-time per-user supervisor setup and clearer guidance for missing setup. See the changelog and both installation guides. Catalog inclusion, compilation and in-game validation remain pending. The published 0.1.0 assets and their acceptance record remain separate.
-
-## Installation text for release day
-
-**First installation:** Download `FruitBridge-PengVIn-0.1.1-review.tar.gz` and `SHA256SUMS` under Assets. This is a full standalone installer. You can start with 0.1.1 on a compatible PengVIn installation without installing an earlier FruitBridge version. Extract the archive and open INSTALL.md or INSTALL.es.md. Bring your own supported Android image for Virtual Android.
-
-**Existing installation:** Keep the Android profile and follow the upgrade route at the start of the guide. **Building from source:** use the source archive and docs/pengvin-release-build.md.
-
-Before using this text on the release, confirm the actual asset names and record the outcome of a fresh install.
+[Release](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.2) includes the full installer with both native mods. Android profiles from earlier versions can be reused. The community catalog listing remains pending. See [installation](../INSTALL.md), [changelog](../CHANGELOG.md) and [acceptance results](../PENGVIN-ACCEPTANCE.md).

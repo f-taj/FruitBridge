@@ -1,18 +1,18 @@
 # FruitBridge for PengVIn
 
-## 0.1.2 (development)
+## 0.1.2
 
 - Split the catalog UI and title-scoped supervisor into separate mods.
 - Start the supervisor through PengVIn’s manifest-authorized program helper so Android and ADB can use the host network while the game stays isolated.
 - Add focused top-row volume and music controls (3 through 7) for the current Android provider, including when the handset is hidden.
 - Route supervisor termination signals through provider shutdown and socket cleanup.
 
-## 0.1.1 (unreleased)
+## 0.1.1
 
 - Add a standalone PengVIn mod catalog source recipe, package layout and per-user supervisor setup.
 - Detect missing provider setup when entering Android. Preserve the normal PengVIn mod selection.
 - Restore the bug report template missing from the published tag. Refresh English and Spanish guides.
-- Compile, install and game checks for this revision are pending.
+- Verified the standalone installer and preserved the published 0.1.0 reference.
 
 ## 0.1.0
 

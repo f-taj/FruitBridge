@@ -4,11 +4,11 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.2](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.2) · [Changelog](CHANGELOG.md)
 
 ## Installing for the first time?
 
-**FruitBridge 0.1.1 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
+**FruitBridge 0.1.2 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
 
 If you are upgrading from an earlier release and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
 
