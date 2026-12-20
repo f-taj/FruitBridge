@@ -1,11 +1,31 @@
-# PengVIn catalog request draft
+# GTAHub catalog integration for 0.1.1
 
-**Intended maintainer:** ftaj (GitHub account f-taj). **Proposed upstream:** https://github.com/f-taj/FruitBridge. Both the GitHub publication and the catalog request require explicit owner approval.
+FruitBridge 0.1.0 shipped as a standalone review archive. Browse expects a different layout. The proposed schema 1 source entry uses id and path `fruitbridge-probe`, standalone Cargo, C++ and the single dependency `vise`. There is no prebuilt URL in the entry.
 
-The [draft mod entry](../distribution/pengvin/catalog-entry.draft.json) uses the installed mod ID, library, manifest version and VISE dependency. Place the entry in the mods array of a schema_version 1 catalog only after agreement with its maintainers. The checked community catalog (afd530f9) uses the “Phone Apps” category; PengVIn's CatalogMod definition at bd66bedc accepts a string for hotkeys. ViceHook was installed on the tested system; the FruitBridge manifest declares VISE.
+## Prepare the catalog change
 
-**Suggested request text:** “Please consider listing FruitBridge by ftaj under Phone Apps. It mirrors physical USB Android or a persistent local Android with Google Play on PengVIn’s native iFruit screen. Users supply the compatible image locally. FruitBridge does not host the ROM, the game or the Android toolchain. The per-user installer and FruitBridge launcher are required. The validated build, limitations and installation steps are documented in the upstream README.”
+From the FruitBridge repository, run the following with a local checkout of the GTAHub catalog main branch. The exporter reads that checkout and writes a **new directory** with the modified catalog.json, build.sh and fruitbridge-probe source tree. Review the diff against the same upstream revision before integration. Regenerate against the destination branch if it moves.
 
-**Before submission:** confirm the upstream slug, approved source or artifact, license and maintainer contact. A source entry needs an actual buildable catalog path and recipe. A prebuilt entry needs a real authorized artifact and SHA256 as defined by the target loader; do not point it to the private test build. A catalog installation of just the native library cannot set up the supervisor, tools, private userdata or Android. Agree an installer handoff or supported catalog build integration first. No submission or external contact has taken place.
+```bash
+python3 distribution/pengvin/prepare_catalog.py --catalog /path/to/pengvin-community-mods --out /path/to/new-overlay
+```
 
-For local review use `FruitBridge-PengVIn-0.1.0-review.tar.gz`. Follow the [installer guide](../INSTALL.md) to run `import-rom` and then `install --virtual-lab` with the prepared profile. The installer copies the supervisor into the per-user runtime and creates **FruitBridge (PengVIn)** in the application menu. Use this entry to launch the game.
+In a disposable checkout of that same catalog revision, apply the overlay and build from the catalog root:
+
+```bash
+cp -a /path/to/new-overlay/. .
+cargo build --locked --profile quick --manifest-path fruitbridge-probe/Cargo.toml
+./build.sh target/mods-dist quick
+tar -czf fruitbridge-probe-linux-x86_64.tar.gz -C target/mods-dist fruitbridge-probe
+sha256sum fruitbridge-probe-linux-x86_64.tar.gz
+```
+
+The recipe compiles the Rust cdylib and VISE C++ entry against adjacent pengvin-mod and vise-bridge. Both Browse's source installer and the catalog build copy the native library, mod.toml, scripts, icon, README and setup directory. Only the catalog package has this layout. For future prebuilt metadata, use the actual catalog archive URL, byte count and SHA256 after building. The standalone install archive is a different format.
+
+## Supervisor lifecycle
+
+Browse stages mod files. It has no post-install callback for the desktop entry, permissions or private guest. The supervisor creates private Unix sockets in XDG_RUNTIME_DIR before spawning the title and passes their locations through its environment. Starting the existing launcher from inside the title would create another game process. Retain the explicit one-time setup described in the installed README. The launcher owns the provider children, stops them on mode switch and waits for cleanup on game exit. Per-user runtime, installation receipt and virtual userdata reside under XDG_DATA_HOME/fruitbridge-pengvin. The USB selection lives under XDG_CONFIG_HOME/fruitbridge. No sockets, serials, account data, image ZIP or binaries from the game are package inputs.
+
+## Validation still required
+
+Build both the Browse source and staged archive paths, install in a fresh XDG profile, try each provider and exit normally. Check the guest and supervisor exit, the original catalog receipt remains intact and uninstall preserves userdata. Check the missing-supervisor message with ordinary launch. The three-run record applies to 0.1.0.

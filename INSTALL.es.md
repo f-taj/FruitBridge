@@ -4,9 +4,8 @@
 
 FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. Esta guía configura **Android virtual con Google Play**. Para comprobar la imagen y el toque no necesitas un teléfono físico, acceso root a Android ni una cuenta de Google.
 
-Esta es la **versión privada 0.1.0 de prueba para PengVIn**. Necesitas el paquete instalable que facilita el responsable del proyecto. El archivo de revisión de código fuente por sí solo no sirve para seguir estos pasos. FruitBridge no incluye archivos de GTA VI ni una ROM de Android.
 
-El archivo instalable es `FruitBridge-PengVIn-0.1.0-review.tar.gz`. En esta entrega su plugin coincide con el de los tres arranques registrados. [SHA256](PENGVIN-ACCEPTANCE.md)
+**0.1.1 está en desarrollo.** Si instalas desde Browse cuando esté disponible, cierra PengVIn, sigue los pasos 1 a 4 y abre la carpeta de configuración en el paso 5. Si usabas el instalador 0.1.0, desinstala primero con su instalador original y conserva el perfil Android. Los tres arranques registrados corresponden a 0.1.0.
 
 ## 1. Abre una terminal y comprueba tu PC
 
@@ -34,20 +33,20 @@ Si aparece otra arquitectura, detente: el candidato es para x86_64. Si KVM no es
 
 PengVIn ejecuta el juego y VISE carga FruitBridge. Primero abre **PengVIn** desde el menú de aplicaciones y comprueba que tu propia instalación del juego llega a una escena jugable y tiene sonido. Si te falta PengVIn, sigue la sección **Install** del README del proyecto. Las instrucciones de la versión probada obtienen el código firmado mediante Radicle y compilan PengVIn en tu PC. La instalación actual puede elegir una versión más reciente. No se ha verificado una descarga pública de un solo clic para esta compilación histórica concreta. Si no la consigues, consulta al responsable antes de continuar. [Proyecto e instrucciones de PengVIn](https://git.gtahub.st/joshdude/PengVIn)
 
-En la página **Mods** de PengVIn, comprueba que **VISE 0.8.0** está instalado y activado. El equipo de prueba también tenía **ViceHook 0.15.0** activado. En el gestor de archivos, **Carpeta personal** es tu directorio de usuario. En KDE, pulsa **Ctrl+H** para ver carpetas ocultas y abre `.local → share → PengVIn`. El programa activo está en `current` y los mods están en `mods`. Si usas una ubicación XDG personalizada, el siguiente bloque la localiza.
+En la página **Mods** de PengVIn, comprueba que **VISE** está instalado y activado. El equipo de prueba también tenía **ViceHook 0.15.0** activado. En el gestor de archivos, **Carpeta personal** es tu directorio de usuario. En KDE, pulsa **Ctrl+H** para ver carpetas ocultas y abre `.local → share → PengVIn`. El programa activo está en `current` y los mods están en `mods`. Si usas una ubicación XDG personalizada, el siguiente bloque la localiza.
 
 ```bash
 game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
 printf 'PengVIn: %s
 ' "$game"
 readlink -f "$game/current"
-for mod in vise vicehook; do
+for mod in vise; do
   printf '%s: ' "$mod"
   grep '^version' "$game/mods/$mod/mod.toml"
 done
 ```
 
-La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de las dos versiones indicadas. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La referencia 0.1.0 usó VISE 0.8.0. El instalador también admite 0.9.0 y 0.9.1 para evaluación. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
 ## 3. Comprueba las herramientas de Linux
 
@@ -78,7 +77,13 @@ Son dos descargas distintas. **Las herramientas del SDK de Android** son program
 
 ## 5. Verifica y abre el paquete de FruitBridge
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.0-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+**Desde Browse:** abre una terminal y ejecuta este bloque. Si termina sin errores, continúa en el paso 6. Los párrafos que siguen sobre el archivo comprimido son solo para el paquete independiente.
+
+```bash
+cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-probe/setup" && python3 install.py verify
+```
+
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.1-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
@@ -116,6 +121,8 @@ Instala esos archivos verificados en el entorno auxiliar. Este comando busca ún
 
 ## 7. Selecciona tu ZIP de Android
 
+Si ya tienes el perfil android36-play-r7 preparado, consérvalo y pasa al paso 8.
+
 En la misma terminal, ejecuta el siguiente bloque. Cuando aparezca **Android SDK Location:** pega la ruta completa de la carpeta que viste en SDK Manager (empieza por `/`, sin comillas) y pulsa Enter. El bloque guarda la ubicación solo en esta terminal y comprueba el emulador, ADB y el esquema que usa el control de Android. Deben aparecer la versión del emulador, la de Android Debug Bridge y **Schema OK**. Si falta algún elemento, vuelve a SDK Manager, revisa las herramientas y vuelve a introducir la carpeta del SDK. El ZIP no es la ubicación del SDK.
 
 ```bash
@@ -150,7 +157,7 @@ python3 install.py import-rom --rom "$fb_rom" --android-sdk "$fb_sdk" --python "
 
 ## 8. Instala FruitBridge y pruébalo en el juego
 
-Con el juego y su lanzador cerrados, ejecuta esto en la **terminal de install.py**. Instala el plugin y el acceso directo para tu usuario y conecta el perfil virtual recién creado. `--skip-physical` omite las herramientas USB; si quieres ambos modos, quita solo esa opción y sigue la configuración USB del [README](README.md).
+Con el juego y su lanzador cerrados, ejecuta esto en la **terminal de install.py**. Desde Browse instala solo el supervisor y el acceso directo. En una instalación independiente también instala el plugin y conecta el perfil virtual recién creado. `--skip-physical` omite las herramientas USB; si quieres ambos modos, quita solo esa opción y sigue la configuración USB del [README](README.md).
 
 ```bash
 python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"

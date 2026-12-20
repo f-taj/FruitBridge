@@ -9,7 +9,9 @@ import build
 
 ROOT = build.ROOT
 FILES = [
-    *build.DOCS, ".github/ISSUE_TEMPLATE/bug_report.md",
+    *build.DOCS, "distribution/pengvin/prepare_catalog.py",
+    "distribution/pengvin/catalog/README.md", "distribution/pengvin/catalog/Cargo.toml",
+    "distribution/pengvin/catalog/build.rs", "docs/source-register.md", ".github/ISSUE_TEMPLATE/bug_report.md",
     "docs/pengvin-release-build.md", "docs/github-release-draft.md", "docs/pengvin-catalog-request.md",
     "distribution/pengvin/prepare_source_review.py", "distribution/pengvin/build.py",
     "distribution/pengvin/install.py", "distribution/pengvin/local_rom.py",

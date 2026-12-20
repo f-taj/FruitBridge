@@ -81,7 +81,8 @@ serde_json = "1"
     issue_template = ".github/ISSUE_TEMPLATE/bug_report.md"
     for base in (bundle, bundle / "source"):
         copy(ROOT / issue_template, base / issue_template)
-        for name in ("docs/github-release-draft.md", "docs/pengvin-catalog-request.md",
+        copy(ROOT / "assets/fruitbridge-icon-256.png", base / "assets/fruitbridge-icon-256.png")
+        for name in ("docs/source-register.md", "docs/pengvin-release-build.md", "docs/github-release-draft.md", "docs/pengvin-catalog-request.md",
                      "distribution/pengvin/catalog-entry.draft.json"):
             copy(ROOT / name, base / name)
     for name in ("local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):

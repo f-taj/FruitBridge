@@ -41,6 +41,24 @@ def launch():
         listeners = {}
         env = dict(os.environ, FRUITBRIDGE_MIC_SOCKET=str(Path(directory) / "mic"))
         for mode, key in (("physical", "FRUITBRIDGE_VIDEO_SOCKET"), ("virtual", "FRUITBRIDGE_VIRTUAL_SOCKET")):
+            # Only advertise a provider that this installation can start.
+            env.pop(key, None)
+            tools = HERE.parents[1] / "build/pengvin"
+            if mode == "physical":
+                usb = tools / "scrcpy-linux-x86_64-v5.1"
+                config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config") / "fruitbridge/usb-serial"
+                ready = (all(os.access(usb / name, os.X_OK) for name in ("adb", "scrcpy"))
+                         and config.is_file() and len(config.read_text().split()) == 1
+                         and shutil.which("ffmpeg"))
+            else:
+                lab = tools / "virtual-lab"
+                ready = (os.access("/dev/kvm", os.R_OK | os.W_OK)
+                         and all(os.access(lab / name, os.X_OK) for name in
+                                 ("venv/bin/python", "sdk/emulator/emulator", "sdk/platform-tools/adb"))
+                         and (lab / "proto/emulator_controller_pb2_grpc.py").is_file()
+                         and all(shutil.which(tool) for tool in ("pactl", "pacat", "parec")))
+            if not ready:
+                continue
             listener = stack.enter_context(socket.socket(socket.AF_UNIX))
             path = str(Path(directory) / mode)
             listener.bind(path)
