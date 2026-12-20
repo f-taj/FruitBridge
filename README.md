@@ -1,6 +1,6 @@
 # FruitBridge for PengVIn
 
-![FruitBridge app icon](assets/fruitbridge-icon-256.png)
+![FruitBridge mode selector on the phone outside the Ocean View Hotel at night](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/banner/fruitbridge.png)
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I vibe-coded this personal project with AI assistance from day one, made the design decisions and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 

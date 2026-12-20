@@ -1,6 +1,6 @@
 # FruitBridge para PengVIn
 
-![Icono de FruitBridge](assets/fruitbridge-icon-256.png)
+![Selector de FruitBridge en el teléfono frente al Ocean View Hotel de noche](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/banner/fruitbridge.png)
 
 Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Descargar FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1)
 
