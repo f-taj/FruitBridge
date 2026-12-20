@@ -2,7 +2,7 @@
 
 ## 0.1.1 (unreleased)
 
-- Add a standalone GTAHub catalog source recipe, package layout and per-user supervisor setup.
+- Add a standalone PengVIn mod catalog source recipe, package layout and per-user supervisor setup.
 - Detect missing provider setup when entering Android. Preserve the normal PengVIn mod selection.
 - Restore the bug report template missing from the published tag. Refresh English and Spanish guides.
 - Compile, install and game checks for this revision are pending.

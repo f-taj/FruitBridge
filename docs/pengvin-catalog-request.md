@@ -1,10 +1,10 @@
-# GTAHub catalog integration for 0.1.1
+# PengVIn mod catalog integration for 0.1.1
 
 FruitBridge 0.1.0 shipped as a standalone review archive. Browse expects a different layout. The proposed schema 1 source entry uses id and path `fruitbridge-probe`, standalone Cargo, C++ and the single dependency `vise`. There is no prebuilt URL in the entry.
 
 ## Prepare the catalog change
 
-From the FruitBridge repository, run the following with a local checkout of the GTAHub catalog main branch. The exporter reads that checkout and writes a **new directory** with the modified catalog.json, build.sh and fruitbridge-probe source tree. Review the diff against the same upstream revision before integration. Regenerate against the destination branch if it moves.
+From the FruitBridge repository, run the following with a local checkout of the PengVIn mod catalog main branch. The exporter reads that checkout and writes a **new directory** with the modified catalog.json, build.sh and fruitbridge-probe source tree. Review the diff against the same upstream revision before integration. Regenerate against the destination branch if it moves.
 
 ```bash
 python3 distribution/pengvin/prepare_catalog.py --catalog /path/to/pengvin-community-mods --out /path/to/new-overlay
@@ -32,4 +32,4 @@ Build both the Browse source and staged archive paths, install in a fresh XDG pr
 
 ## Next update: launcher integration
 
-Plan two GTAHub catalog entries. FruitBridge Mod will require VISE and FruitBridge Supervisor. FruitBridge Supervisor will be independently installable from the launcher. The goal is to use the ordinary launcher while preserving user-selected Android configuration and orderly provider shutdown. The 0.1.1 launcher handoff still requires the experimental desktop entry. Before shipping the split, validate how the supervisor starts and how the running game discovers its sockets; installing a dependency alone does not start a process.
+Plan two PengVIn mod catalog entries. FruitBridge Mod will require VISE and FruitBridge Supervisor. FruitBridge Supervisor will be independently installable from the launcher. The goal is to use the ordinary launcher while preserving user-selected Android configuration and orderly provider shutdown. The 0.1.1 launcher handoff still requires the experimental desktop entry. Before shipping the split, validate how the supervisor starts and how the running game discovers its sockets; installing a dependency alone does not start a process.

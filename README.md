@@ -51,14 +51,14 @@ FruitBridge mode selector (screenshot from version 0.1.0).
 
 **Starting version 0.1.1.** The current launch method is experimental. Open **FruitBridge (PengVIn)** from your Linux applications menu. This shortcut starts the supervisor, which prepares the local Android connections and then starts PengVIn with your enabled mods. If you start the game from the ordinary launcher, the FruitBridge icon can still appear in iFruit, but the game does not receive those connections and the phone can remain on the waiting screen.
 
-**Plan for the next update:** support starting the game from the ordinary launcher through two GTAHub entries:
+**Plan for the next update:** support starting the game from the ordinary launcher through two entries in the PengVIn mod catalog:
 
 - **FruitBridge Mod** will depend on **VISE** and **FruitBridge Supervisor**.
-- **FruitBridge Supervisor** will appear as a separate component installable from the launcher's GTAHub catalog.
+- **FruitBridge Supervisor** will appear as a separate component installable from the launcher's mod catalog.
 
 These two entries describe the planned design for a future version.
 
-**0.1.1 is an untested development revision.** The proposed GTAHub Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
+**0.1.1 is an untested development revision.** The proposed PengVIn Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
 
 The 0.1.0 reference used Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook was present in that run and is not a declared dependency. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PulseAudio-compatible session. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
 

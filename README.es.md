@@ -51,10 +51,10 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 **Cómo iniciar la versión 0.1.1.** El método actual es experimental: abre **FruitBridge (PengVIn)** desde el menú de aplicaciones de Linux. El acceso directo inicia el supervisor, que prepara las conexiones locales de Android y luego arranca PengVIn con tus mods habilitados. Si arrancas el juego desde el launcher normal, el icono de FruitBridge puede aparecer en iFruit, pero el juego no recibe esas conexiones y el teléfono puede quedarse en espera.
 
-**Plan para la próxima actualización:** permitir el arranque desde el launcher normal mediante dos entradas en GTAHub:
+**Plan para la próxima actualización:** permitir el arranque desde el launcher normal mediante dos entradas en el catálogo de mods de PengVIn:
 
 - **FruitBridge Mod** dependerá de **VISE** y de **FruitBridge Supervisor**.
-- **FruitBridge Supervisor** aparecerá como componente independiente que se podrá instalar desde el catálogo de GTAHub en el launcher.
+- **FruitBridge Supervisor** aparecerá como componente independiente que se podrá instalar desde el catálogo de mods del launcher.
 
 Estas dos entradas forman parte del diseño previsto para una versión futura.
 

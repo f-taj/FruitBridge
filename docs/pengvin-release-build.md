@@ -18,4 +18,4 @@ The launcher requires the existing PengVIn per-user install. The installer place
 
 For maintainer review of a possible GitHub source tree, run `python3 distribution/pengvin/prepare_source_review.py --out build/github-source-review` from the full project checkout, with a new output path. This separate allowlist excludes compiled code, upstream implementations, guest files and private history. It retains the VISE attribution notice. The private native test archive must stay separate. Final license and source rights review remain publication gates.
 
-For 0.1.1 catalog builds use the [GTAHub source recipe](pengvin-catalog-request.md). Browse compiles against its adjacent catalog SDK. Validation of the resulting binary is pending.
+For 0.1.1 catalog builds use the [PengVIn mod source recipe](pengvin-catalog-request.md). Browse compiles against its adjacent catalog SDK. Validation of the resulting binary is pending.

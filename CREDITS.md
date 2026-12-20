@@ -4,7 +4,7 @@
 
 **FaZeBuns and Pocket-iOS-GTA6 contributors** inspired the idea of integrating a phone into the game. The project was also consulted for historical technical research. No copied Pocket-iOS implementation or artwork was identified in the PengVIn package. [Pocket-iOS-GTA6](https://github.com/FaZeBuns/Pocket-iOS-GTA6)
 
-**letilav0 and VISE contributors**, and **PengVIn and mod SDK contributors**, provide the host APIs and bridge. FruitBridge adapts the installed VISE phone-folder target attachment and restoration sequence and uses its drawing API. Input action identifiers were consulted in VISE scripts. The native plugin links PengVIn mod and bridge crates. These are concrete implementation dependencies. [VISE](https://github.com/letilav0/VISE) · [PengVIn](https://git.gtahub.st/joshdude/PengVIn)
+**letilav0 and VISE contributors**, and **PengVIn and mod SDK contributors**, provide the host APIs and bridge. FruitBridge adapts the installed VISE phone-folder target attachment and restoration sequence and uses its drawing API. Input action identifiers were consulted in VISE scripts. The native plugin links PengVIn mod and bridge crates. These are concrete implementation dependencies. [VISE](https://github.com/letilav0/VISE) · PengVIn (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`)
 
 **Genymobile, scrcpy contributors, FFmpeg contributors, ADB/AOSP contributors, PipeWire and PulseAudio contributors** provide the external video, control and audio infrastructure. Google's Android Emulator and gRPC tooling support the private virtual lab. **ReTerryDavis and ReVIctory contributors** provided a historical render-target reference. [scrcpy](https://github.com/Genymobile/scrcpy) · [FFmpeg](https://ffmpeg.org/) · [ReVIctory](https://github.com/ReTerryDavis/ReVIctory)
 
@@ -12,4 +12,4 @@ The icon was supplied by ftaj. The 256-pixel derivative preserves the original c
 
 If you fork or reuse FruitBridge, a visible credit to ftaj is appreciated whenever practical. It is a courtesy. Use, modification and redistribution carry only the obligations of the applicable licenses, including preservation of required copyright and license notices.
 
-The proposed GTAHub recipe follows the community mod catalog staging layout. Its checkout and the relevant upstream releases are recorded in the [source register](docs/source-register.md).
+The proposed PengVIn mod recipe follows the community mod catalog staging layout. Its checkout and the relevant upstream releases are recorded in the [source register](docs/source-register.md).

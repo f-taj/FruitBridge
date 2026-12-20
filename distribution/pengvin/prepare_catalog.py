@@ -1,4 +1,4 @@
-"""Write a source overlay for the GTAHub catalog without building or downloading anything."""
+"""Write a source overlay for the PengVIn mod catalog without building or downloading anything."""
 import argparse
 import json
 from pathlib import Path
