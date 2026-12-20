@@ -14,7 +14,7 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 Si actualizas desde 0.1.0 y ya tienes un perfil Android, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
 
-Si no tienes mucha experiencia con Linux, te recomiendo usar un agente de IA. Esto hará que todo sea mucho más sencillo.
+Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA que te ayude con la instalación. Esto hará que todo sea mucho más sencillo.
 
 **Para desarrolladores:** [compilación independiente](docs/pengvin-release-build.md), [receta del catálogo](docs/pengvin-catalog-request.md) y [cómo contribuir](CONTRIBUTING.md).
 
