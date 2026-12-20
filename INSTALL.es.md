@@ -202,6 +202,16 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 ## Si algo sale mal
 
+### Gboard solo muestra una barra al tocar un campo de texto
+
+Android virtual puede detectar un teclado físico. Si al tocar un campo aparece una barra pequeña en lugar de las teclas, cambia estos ajustes **dentro de Android virtual**:
+
+1. Abre **Ajustes → Sistema → Teclado → Teclado en pantalla → Gboard → Teclado físico**. También puedes abrir los ajustes de Gboard desde el engranaje de su barra, si aparece.
+2. Desactiva **Mostrar barra de herramientas del teclado físico** (*Show physical keyboard toolbar*). El nombre puede variar según la versión de Gboard.
+3. Si siguen sin aparecer las teclas, vuelve a **Ajustes → Sistema → Teclado → Teclado físico** y activa **Mostrar teclado en pantalla**. Este segundo ajuste pertenece a Android.
+4. Vuelve a una aplicación y toca de nuevo un campo de texto. Deberías ver el teclado táctil completo.
+
+
 | Síntoma | Qué hacer |
 |---|---|
 | El instalador no encuentra PengVIn o VISE | Compara la carpeta y versiones del paso 2. Cierra todas las ventanas de PengVIn antes de instalar. |

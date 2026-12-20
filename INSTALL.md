@@ -202,6 +202,16 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 ## If something goes wrong
 
+### Gboard only shows a toolbar when you tap a text field
+
+Virtual Android can detect a physical keyboard. If a small toolbar appears instead of the keys, change these settings **inside Virtual Android**:
+
+1. Open **Settings → System → Keyboard → On-screen keyboard → Gboard → Physical keyboard**. You can also open Gboard settings from the gear on its toolbar, if visible.
+2. Turn off **Show physical keyboard toolbar**. The label can vary with the Gboard version.
+3. If the keys still do not appear, go back to **Settings → System → Keyboard → Physical keyboard** and turn on **Show on-screen keyboard**. This second setting belongs to Android.
+4. Return to an app and tap a text field again. The full touch keyboard should appear.
+
+
 | Symptom | What to do |
 |---|---|
 | The installer cannot find PengVIn or VISE | Compare the folder and manifest versions in step 2. Close all PengVIn windows before installing. |

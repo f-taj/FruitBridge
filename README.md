@@ -81,6 +81,8 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 
 ## Troubleshooting and limitations
 
+**Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
+
 **Android games:** Game support in Virtual Android is still in development. Emulator compatibility varies by title, so I can’t guarantee that a game will launch or run correctly. In Physical Android mode, games run on your own phone.
 
 - **No phone image.** Start the FruitBridge launcher, check mod enablement and USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.

@@ -67,6 +67,8 @@ Estas dos entradas forman parte del diseño previsto para una versión futura.
 
 ## Compatibilidad y límites
 
+**¿Solo ves una barra al escribir en Android virtual?** Desactiva la barra de herramientas del teclado físico en Gboard. [Pasos para mostrar el teclado táctil](INSTALL.es.md#gboard-solo-muestra-una-barra-al-tocar-un-campo-de-texto).
+
 **Juegos Android:** El soporte para juegos en Android virtual sigue en desarrollo. La compatibilidad con el emulador varía según el título, así que no puedo garantizar que cada juego arranque o funcione correctamente. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
 Las pruebas de 0.1.0 se hicieron en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, ViceHook, Ryzen 7 7700 y Radeon RX 9070 XT. El propietario confirmó imagen y toque; se registraron tres arranques. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
