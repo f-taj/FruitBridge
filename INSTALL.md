@@ -5,7 +5,19 @@
 FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide sets up **Virtual Android with Google Play**. You do not need a physical phone, root access to Android, or a Google login to check that the screen and touch work.
 
 
-**0.1.1 is in development.** For Browse, once available, close PengVIn, follow steps 1 to 4, then open the setup folder in step 5. Before switching from a managed 0.1.0 install, uninstall with its original installer and keep the Android profile. The three-run acceptance record is for 0.1.0.
+## Start here
+
+**Installing FruitBridge today?** The published version is [0.1.0 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Under **Assets**, download `FruitBridge-PengVIn-0.1.0-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
+
+**Trying 0.1.1?** This guide covers the development candidate. Choose your route:
+
+| My situation | What to do |
+|---|---|
+| First install, and I have the test archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
+| I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.1, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
+| I already prepared Android with the previous installer | Before switching to Browse, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
+
+**First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** open **FruitBridge (PengVIn)** from the Linux applications menu. It loads the mods you already enabled.
 
 ## 1. Open a terminal and check your PC
 
@@ -19,8 +31,7 @@ Run this from any folder. It shows your distribution, CPU architecture, and whet
 
 ```bash
 . /etc/os-release
-printf '%s
-' "$PRETTY_NAME"
+printf '%s\n' "$PRETTY_NAME"
 uname -m
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then echo "KVM OK"; else echo "Check KVM access"; fi
 ```
@@ -37,13 +48,9 @@ In PengVIn's **Mods** page, check that **VISE** is installed and enabled. The te
 
 ```bash
 game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
-printf 'PengVIn: %s
-' "$game"
+printf 'PengVIn: %s\n' "$game"
 readlink -f "$game/current"
-for mod in vise; do
-  printf '%s: ' "$mod"
-  grep '^version' "$game/mods/$mod/mod.toml"
-done
+grep '^version' "$game/mods/vise/mod.toml"
 ```
 
 Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The 0.1.0 reference used 0.8.0. The installer also accepts 0.9.0 and 0.9.1 for evaluation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
@@ -77,21 +84,25 @@ These are two different downloads. **Android SDK tools** are programs on your PC
 
 ## 5. Verify and open the FruitBridge package
 
-**From Browse:** open a terminal and run this block. On success continue at step 6. The archive instructions below are only for the standalone package.
+### From Browse
+
+Open a terminal and run this block. On success continue at step 6. The archive instructions below are only for the standalone package.
 
 ```bash
 cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-probe/setup" && python3 install.py verify
 ```
+
+### Standalone archive
 
 In your file manager, put **FruitBridge-PengVIn-0.1.1-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
 ```bash
-sha256sum -c SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-Continue only if the archive name is followed by **OK**. If a file is missing, check the folder and names. If verification fails, get a matching, intact pair from the maintainer. Do not install that copy.
+Continue only if the installable archive name is followed by **OK**. If a file is missing, check the folder and names. If verification fails, get a matching, intact pair from the maintainer. Do not install that copy.
 
 Use the file manager's extract action on the **FruitBridge .tar.gz**. Open the extracted folder that contains **install.py**, **mod** and **runtime** together. Open a terminal **in that folder** as above. Keep this terminal open through step 8. Run the following to verify the extracted files. Success is silent and returns you to the prompt. If Python says it cannot find install.py, open the correct folder; if it reports a checksum mismatch, extract the verified archive again into a new empty folder.
 
