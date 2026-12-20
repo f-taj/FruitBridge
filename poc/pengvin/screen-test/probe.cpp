@@ -34,8 +34,24 @@ static void VISE_CALL pick(void* context, vise_str_view_t, vise_str_view_t paylo
     const char* labels = std::getenv("FRUITBRIDGE_SOURCE_LABELS");
     if (labels) vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.microphone.sources", labels);
 }
-static void VISE_CALL start(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(1); }
-static void VISE_CALL start_virtual(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(2); }
+static void open_provider(int mode, const char* socket_key) {
+    if (std::getenv(socket_key)) {
+        fruitbridge_screen_active(mode);
+        return;
+    }
+    if (display_host) {
+        const char* status = std::getenv("FRUITBRIDGE_PICKER_SOCKET")
+            ? (mode == 1 ? R"({"missing":"usb"})" : R"({"missing":"virtual"})")
+            : R"({"missing":"launcher"})";
+        vise::Host(display_host).emit_event("fruitbridge.setup.required", status);
+    }
+}
+static void VISE_CALL start(void*, vise_str_view_t, vise_str_view_t) {
+    open_provider(1, "FRUITBRIDGE_VIDEO_SOCKET");
+}
+static void VISE_CALL start_virtual(void*, vise_str_view_t, vise_str_view_t) {
+    open_provider(2, "FRUITBRIDGE_VIRTUAL_SOCKET");
+}
 static void VISE_CALL stop(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(0); }
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {

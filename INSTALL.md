@@ -4,9 +4,22 @@
 
 FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide sets up **Virtual Android with Google Play**. You do not need a physical phone, root access to Android, or a Google login to check that the screen and touch work.
 
-This is the **private 0.1.0 PengVIn review candidate**. You need the installable review archive from the maintainer. The GitHub source-review archive alone cannot be installed with these steps. FruitBridge supplies neither GTA VI files nor an Android ROM.
 
-The installable archive is `FruitBridge-PengVIn-0.1.0-review.tar.gz`. In this delivery its plugin matches the three-run acceptance record. [SHA256](PENGVIN-ACCEPTANCE.md)
+## Start here
+
+**Installing FruitBridge today?** The published version is [0.1.0 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Under **Assets**, download `FruitBridge-PengVIn-0.1.0-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
+
+**Trying 0.1.1?** This guide covers the development candidate. The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
+
+| My situation | What to do |
+|---|---|
+| First install, and I have the test archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
+| I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.1, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
+| I already prepared Android with the previous installer | Before switching to Browse, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
+
+**First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** open **FruitBridge (PengVIn)** from the Linux applications menu. It loads the mods you already enabled.
+
+**Only connecting your own USB phone?** See [Physical Android](#physical-android-use-your-own-phone).
 
 ## 1. Open a terminal and check your PC
 
@@ -20,8 +33,7 @@ Run this from any folder. It shows your distribution, CPU architecture, and whet
 
 ```bash
 . /etc/os-release
-printf '%s
-' "$PRETTY_NAME"
+printf '%s\n' "$PRETTY_NAME"
 uname -m
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then echo "KVM OK"; else echo "Check KVM access"; fi
 ```
@@ -34,20 +46,16 @@ If you see another architecture, stop: the candidate targets x86_64. If KVM is u
 
 PengVIn runs the game; VISE loads FruitBridge into it. First open **PengVIn** from the desktop application menu and make sure your own game reaches a playable scene with sound. If you do not have PengVIn, use the **Install** section in the upstream README. The tested project's installation instructions use signed source from Radicle and build PengVIn locally. A current upstream install may select a newer build. We have not verified a public one-click download for this exact historical build. If you cannot obtain it, ask the maintainer before proceeding. [PengVIn project and installation instructions](https://git.gtahub.st/joshdude/PengVIn)
 
-In PengVIn's **Mods** page, check that **VISE 0.8.0** is installed and enabled. The tested setup also had **ViceHook 0.15.0** enabled. In the file manager, **Home** is your personal folder. On KDE press **Ctrl+H** to show hidden folders, then open `.local → share → PengVIn`. The active program is under `current`; plugins are under `mods`. If you use a custom XDG data folder, the command below finds it for you.
+In PengVIn's **Mods** page, check that **VISE** is installed and enabled. The tested setup also had **ViceHook 0.15.0** enabled. In the file manager, **Home** is your personal folder. On KDE press **Ctrl+H** to show hidden folders, then open `.local → share → PengVIn`. The active program is under `current`; plugins are under `mods`. If you use a custom XDG data folder, the command below finds it for you.
 
 ```bash
 game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
-printf 'PengVIn: %s
-' "$game"
+printf 'PengVIn: %s\n' "$game"
 readlink -f "$game/current"
-for mod in vise vicehook; do
-  printf '%s: ' "$mod"
-  grep '^version' "$game/mods/$mod/mod.toml"
-done
+grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the two versions above. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The 0.1.0 reference used 0.8.0. The installer also accepts 0.9.0 and 0.9.1 for evaluation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -78,15 +86,25 @@ These are two different downloads. **Android SDK tools** are programs on your PC
 
 ## 5. Verify and open the FruitBridge package
 
-In your file manager, put **FruitBridge-PengVIn-0.1.0-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+### From Browse
+
+Open a terminal and run this block. On success continue at step 6. The archive instructions below are only for the standalone package.
+
+```bash
+cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-probe/setup" && python3 install.py verify
+```
+
+### Standalone archive
+
+In your file manager, put **FruitBridge-PengVIn-0.1.1-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
 ```bash
-sha256sum -c SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-Continue only if the archive name is followed by **OK**. If a file is missing, check the folder and names. If verification fails, get a matching, intact pair from the maintainer. Do not install that copy.
+Continue only if the installable archive name is followed by **OK**. If a file is missing, check the folder and names. If verification fails, get a matching, intact pair from the maintainer. Do not install that copy.
 
 Use the file manager's extract action on the **FruitBridge .tar.gz**. Open the extracted folder that contains **install.py**, **mod** and **runtime** together. Open a terminal **in that folder** as above. Keep this terminal open through step 8. Run the following to verify the extracted files. Success is silent and returns you to the prompt. If Python says it cannot find install.py, open the correct folder; if it reports a checksum mismatch, extract the verified archive again into a new empty folder.
 
@@ -115,6 +133,8 @@ Install those verified files into the helper environment. This command looks onl
 ```
 
 ## 7. Choose your Android ZIP
+
+If you already have a prepared android36-play-r7 profile, keep it and skip to step 8.
 
 In the same terminal, run the following block. At **Android SDK Location:** paste the full folder path from SDK Manager (starts with `/`, no quotation marks) and press Enter. The block saves that location in this terminal only and checks for the emulator, ADB and the controller schema. Expect an emulator version, an Android Debug Bridge version and **Schema OK**. If any is missing, return to SDK Manager, check the tools and re-enter the SDK folder. Do not select the ZIP as the SDK location.
 
@@ -150,7 +170,7 @@ python3 install.py import-rom --rom "$fb_rom" --android-sdk "$fb_sdk" --python "
 
 ## 8. Install FruitBridge and try it in the game
 
-With the game and its launcher closed, run this in the **install.py terminal**. It installs the per-user plugin and desktop shortcut and connects the virtual profile you just created. `--skip-physical` skips the USB tools; if you want both modes, omit just that option and follow the USB setup in the [README](README.md).
+With the game and its launcher closed, run this in the **install.py terminal**. With Browse, this installs only the supervisor and shortcut. In a standalone install it also installs the plugin and connects the virtual profile you just created. `--skip-physical` skips the USB tools; if you want both modes, omit just that option and follow the USB setup in the [README](README.md).
 
 ```bash
 python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"
@@ -162,6 +182,23 @@ Expect **Installed. Enable FruitBridge and VISE in PengVIn, then use FruitBridge
 2. In your desktop application menu search for **FruitBridge (PengVIn)** and start that entry. This shortcut starts the same PengVIn installation with the mods you already enabled. It also starts the helper that connects Android. You can still enable or disable other mods in the PengVIn launcher as usual. Starting the ordinary game shortcut alone can leave the phone waiting.
 3. Load a playable scene and open the character's iFruit phone using your usual game control. Open **FruitBridge**, highlight **Virtual Android** with the arrow keys or D-pad, and confirm with **Enter** or the bottom face button. **Starting Virtual Android** / **Waiting for first frame** can appear during the first boot.
 4. When Android appears on the 3D handset, press **8 on the top number row** to enable the touch cursor. Move the mouse and left-click a harmless Android icon. If the app opens, both the picture and touch work. Press **8** again to release the cursor; **Tab** or **D-pad up** returns to the FruitBridge mode menu. You can stop here without signing in to Google.
+
+## Physical Android: use your own phone
+
+This mode shows the **live screen of your USB-connected Android phone** inside iFruit. Tapping an app on the in-game handset opens it on your real phone. Your accounts, apps, files and changes stay on that device. Keep this in mind when sharing your screen. Physical-only mode needs no ROM, Google Play installation on the PC, KVM or emulator.
+
+1. **Install the USB tools.** For a fresh install, close PengVIn and open a terminal in the `install.py` folder from step 5. For **physical only**, run `python3 install.py install`. For **both modes**, prepare the virtual profile first and use the step 8 command without `--skip-physical`. When offered scrcpy 5.1, review the source and type `DOWNLOAD` if you agree. The installer verifies the archive and installs the tools for your user. If you already installed virtual-only mode, follow this guide's uninstall instructions before reinstalling both modes; keep your Android profile.
+2. **Authorize your phone.** Enable Developer options in Android Settings (on many phones, tap **Build number** seven times). Enable **USB debugging** in Developer options. Unlock your phone, connect a data-capable USB cable and accept **Allow USB debugging** if you recognize the PC.
+3. **Select the device.** Run the block below in a Bash terminal. The first command lists devices. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb" devices -l
+read -rp 'USB serial: ' serial
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
+(umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
+```
+
+4. **Open your phone in iFruit.** Enable FruitBridge and VISE, launch **FruitBridge (PengVIn)** and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
 ## If something goes wrong
 

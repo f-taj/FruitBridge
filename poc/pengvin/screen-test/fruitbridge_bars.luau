@@ -28,8 +28,12 @@ end
 vise.events.on("fruitbridge.display.retry", function()
     if session and selected == 1 then session.reconnecting = true end
 end)
+vise.events.on("fruitbridge.setup.required", function(payload)
+    if session and type(payload) == "table" then session.setupRequired = payload.missing end
+end)
 local function announce()
     if selected then
+        session.setupRequired = false
         session.reconnecting = false
         vise.events.emit(if selected == 2 then "fruitbridge.screen.virtual" else "fruitbridge.screen.open", {})
     end
@@ -195,7 +199,17 @@ local function draw(dt)
             return
         end
         text("FruitBridge",left,105,32,ink,true)
-        if selected == 2 then
+        if session.setupRequired then
+            text("Android setup required",left,340,32,ink,true)
+            if session.setupRequired == "usb" then
+                text("Set up scrcpy and your USB serial.",left,419,23,muted,false)
+            elseif session.setupRequired == "virtual" then
+                text("Check KVM, tools and Android profile.",left,419,22,muted,false)
+            else
+                text("Start FruitBridge (PengVIn).",left,419,23,muted,false)
+            end
+            text("See the installed mod README.",left,470,23,muted,false)
+        elseif selected == 2 then
             text(if session.startRequested then "Starting Virtual Android" else "Virtual Android",left,340,37,ink,true)
             text("Waiting for first frame",left,419,25,muted,false)
         elseif session.reconnecting then

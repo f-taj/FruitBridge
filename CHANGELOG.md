@@ -1,4 +1,13 @@
-# PengVIn release candidate
+# FruitBridge for PengVIn
+
+## 0.1.1 (unreleased)
+
+- Add a standalone GTAHub catalog source recipe, package layout and per-user supervisor setup.
+- Detect missing provider setup when entering Android. Preserve the normal PengVIn mod selection.
+- Restore the bug report template missing from the published tag. Refresh English and Spanish guides.
+- Compile, install and game checks for this revision are pending.
+
+## 0.1.0
 
 First local packaging candidate for ftaj's personal AI-assisted project. Version comes from the PengVIn mod manifest.
 

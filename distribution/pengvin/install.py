@@ -150,7 +150,8 @@ def main():
                 raise ValueError("Invalid installation receipt")
             backup = HOME/name
             preserved = Path(tempfile.mkdtemp(prefix="removed-", dir=HOME))
-            for idx, target in enumerate(DEST):
+            for idx in ((1, 2) if record.get("catalog") else (0, 1, 2)):
+                target = DEST[idx]
                 if os.path.lexists(target):
                     move(target, preserved/str(idx), rollback)
                 original = backup/str(idx)
@@ -163,13 +164,19 @@ def main():
         verify()
         if RECEIPT.exists():
             raise ValueError("Already installed. Uninstall before changing versions.")
-        if any(os.path.lexists(p) for p in DEST) and not args.replace_existing:
+        catalog = PACKAGE == (DEST[0] / "setup").resolve()
+        indices = (1, 2) if catalog else (0, 1, 2)
+        if not catalog and (DEST[0]/".pengvin-browser.json").exists():
+            raise ValueError("Use the installed catalog setup or remove the mod through Browse first.")
+        if catalog and not (DEST[0]/"mod.toml").is_file():
+            raise ValueError("Install the native mod through Browse before setup.")
+        if any(os.path.lexists(DEST[i]) for i in indices) and not args.replace_existing:
             raise ValueError("Existing installation found. Review it and pass --replace-existing to back it up.")
         if platform.machine()!="x86_64" or not (DATA/"PengVIn/current/pengvin").is_file() or not (MODS/"vise/mod.toml").is_file():
             raise ValueError("Requires x86_64 PengVIn and installed VISE. See README.")
         vise = tomllib.loads((MODS/"vise/mod.toml").read_text())
-        if vise.get("version") != "0.8.0":
-            raise ValueError("This review package targets VISE 0.8.0. Check the target build in README.")
+        if vise.get("version") not in ("0.8.0", "0.9.0", "0.9.1"):
+            raise ValueError("Unreviewed VISE version. See the compatibility notes in README.")
         missing = [name for name in ("ffmpeg","pactl","pacat","parec") if not shutil.which(name)]
         if missing:
             raise ValueError("Install these system tools with your distribution: "+", ".join(missing))
@@ -193,7 +200,8 @@ def main():
                 (stage/TOOL).rename(tools/TOOL)
             if lab:
                 (tools/"virtual-lab").symlink_to(lab, target_is_directory=True)
-            shutil.copytree(PACKAGE/"mod", stage/"mod")
+            if not catalog:
+                shutil.copytree(PACKAGE/"mod", stage/"mod")
             script = str(DEST[1]/"poc/pengvin/launch.py")
             if any(ch in script for ch in '\n\r%\x00'):
                 raise ValueError("Unsupported desktop entry path")
@@ -202,11 +210,12 @@ def main():
             backup = Path(tempfile.mkdtemp(prefix="previous-", dir=HOME))
             # Roll back these renames before temporary staging is cleaned up.
             with ExitStack() as transaction:
-                for idx, (source, target) in enumerate(zip(("mod","runtime","desktop"), DEST)):
+                for idx in indices:
+                    source, target = ("mod","runtime","desktop")[idx], DEST[idx]
                     if os.path.lexists(target):
                         move(target, backup/str(idx), transaction)
                     move(stage/source, target, transaction)
-                (stage/"receipt").write_text(json.dumps({"backup":backup.name})+"\n")
+                (stage/"receipt").write_text(json.dumps({"backup":backup.name, "catalog":catalog})+"\n")
                 move(stage/"receipt", RECEIPT, transaction)
                 transaction.pop_all()
         print("Installed. Enable FruitBridge and VISE in PengVIn, then use FruitBridge (PengVIn).")

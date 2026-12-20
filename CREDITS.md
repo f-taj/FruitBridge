@@ -11,3 +11,5 @@
 The icon was supplied by ftaj. The 256-pixel derivative preserves the original composition and transparent exterior. ftaj confirms the AI-generated artwork may be used in FruitBridge. Keep the original and its transparent derivative unchanged. The archive contains no game fonts, screenshots, game executable or ROM. All game and platform names identify their respective projects. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 If you fork or reuse FruitBridge, a visible credit to ftaj is appreciated whenever practical. It is a courtesy. Use, modification and redistribution carry only the obligations of the applicable licenses, including preservation of required copyright and license notices.
+
+The proposed GTAHub recipe follows the community mod catalog staging layout. Its checkout and the relevant upstream releases are recorded in the [source register](docs/source-register.md).
