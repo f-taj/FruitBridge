@@ -5,7 +5,7 @@
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical Android or a persistent local Android with Google Play on the native iFruit screen.",
-  "description": "ftaj's personal AI-assisted PengVIn mod, inspired by Pocket-iOS. Select a USB phone or a virtual Android on Linux. Virtual mode requires a compatible user-supplied image and separately installed tools.",
+  "description": "Android inside iFruit, inspired by Pocket-iOS. Select a USB phone or a virtual Android on Linux. Virtual mode requires a compatible user-supplied image and separately installed tools.",
   "library": "libfruitbridge_probe.so",
   "workspace": false,
   "cxx": true,
