@@ -66,6 +66,8 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 
 ## Troubleshooting and limitations
 
+**Android games:** Game support in Virtual Android is still in development. Emulator compatibility varies by title, so I can’t guarantee that a game will launch or run correctly. In Physical Android mode, games run on your own phone.
+
 - **No phone image.** Start the FruitBridge launcher, check mod enablement and USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
 - **Audio or microphone issues.** Check desktop audio routing and the selected recording source. Calls in the native Fluxer app can sound low-quality. In a PengVIn test, the other person’s voice was clear, but the microphone audio they received was distorted and cut out. Google account login, DRM, app compatibility and gaming performance vary.

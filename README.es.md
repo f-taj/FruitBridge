@@ -52,6 +52,8 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 ## Compatibilidad y límites
 
+**Juegos Android:** El soporte para juegos en Android virtual sigue en desarrollo. La compatibilidad con el emulador varía según el título, así que no puedo garantizar que cada juego arranque o funcione correctamente. En el modo físico, los juegos se ejecutan en tu propio móvil.
+
 Las pruebas de 0.1.0 se hicieron en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, ViceHook, Ryzen 7 7700 y Radeon RX 9070 XT. El propietario confirmó imagen y toque; se registraron tres arranques. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
 
 La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
