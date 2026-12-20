@@ -29,3 +29,7 @@ Browse stages mod files. It has no post-install callback for the desktop entry, 
 ## Validation still required
 
 Build both the Browse source and staged archive paths, install in a fresh XDG profile, try each provider and exit normally. Check the guest and supervisor exit, the original catalog receipt remains intact and uninstall preserves userdata. Check the missing-supervisor message with ordinary launch. The three-run record applies to 0.1.0.
+
+## Next update: launcher integration
+
+Plan two GTAHub catalog entries. FruitBridge Mod will require VISE and FruitBridge Supervisor. FruitBridge Supervisor will be independently installable from the launcher. The goal is to use the ordinary launcher while preserving user-selected Android configuration and orderly provider shutdown. The 0.1.1 launcher handoff still requires the experimental desktop entry. Before shipping the split, validate how the supervisor starts and how the running game discovers its sockets; installing a dependency alone does not start a process.

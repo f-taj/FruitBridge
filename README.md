@@ -16,6 +16,10 @@ For now, [0.1.0 is the available download](https://github.com/f-taj/FruitBridge/
 
 ## Screenshots from PengVIn
 
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg" alt="FruitBridge mode selector (screenshot from version 0.1.0)" width="360"></a>
+
+FruitBridge mode selector (screenshot from version 0.1.0).
+
 | FruitBridge in the iFruit menu | Connected USB phone |
 |---|---|
 | [![FruitBridge in the iFruit menu](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg) | [![Connected USB phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) |
@@ -44,6 +48,15 @@ For now, [0.1.0 is the available download](https://github.com/f-taj/FruitBridge/
 - Keep Android apps and files across game restarts. Supply your own unrooted Android 16 API 36 Google Play x86_64 revision 7 ZIP.
 
 ## Installation and requirements
+
+**Starting version 0.1.1.** The current launch method is experimental. Open **FruitBridge (PengVIn)** from your Linux applications menu. This shortcut starts the supervisor, which prepares the local Android connections and then starts PengVIn with your enabled mods. If you start the game from the ordinary launcher, the FruitBridge icon can still appear in iFruit, but the game does not receive those connections and the phone can remain on the waiting screen.
+
+**Plan for the next update:** support starting the game from the ordinary launcher through two GTAHub entries:
+
+- **FruitBridge Mod** will depend on **VISE** and **FruitBridge Supervisor**.
+- **FruitBridge Supervisor** will appear as a separate component installable from the launcher's GTAHub catalog.
+
+These two entries describe the planned design for a future version.
 
 **0.1.1 is an untested development revision.** The proposed GTAHub Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
 
