@@ -1,4 +1,5 @@
 """Private USB preview: decode scrcpy's raw H.264 socket directly to tight RGBA."""
+from endpoint import tool_root
 import secrets
 import signal
 import socket
@@ -10,7 +11,7 @@ import direct_touch
 from contextlib import ExitStack
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[2] / "build/pengvin/scrcpy-linux-x86_64-v5.1"
+TOOLS = tool_root() / "scrcpy-linux-x86_64-v5.1"
 
 
 def stop(child):

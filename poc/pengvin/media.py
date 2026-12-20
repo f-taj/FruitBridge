@@ -1,4 +1,5 @@
 """Session-scoped Linux media routes for the private PengVIn preview."""
+from endpoint import tool_root, title_peer
 from audio_activity import activity_meter, watch_scrcpy
 import contextlib
 import json
@@ -15,7 +16,7 @@ import time
 
 @contextlib.contextmanager
 def physical_audio(serial):
-    tools = Path(__file__).resolve().parents[2] / "build/pengvin/scrcpy-linux-x86_64-v5.1"
+    tools = tool_root() / "scrcpy-linux-x86_64-v5.1"
     audio = None
     retry = 0
 
@@ -172,7 +173,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                 if not creds or creds[0][:2] != (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
                     continue
                 game_pid, uid, _ = struct.unpack("3i", creds[0][2])
-                if uid != os.getuid() or Path(f"/proc/{game_pid}/exe").resolve().name != "pengvin":
+                if not title_peer(game_pid, uid):
                     continue
                 if msg == b"toggle" and recorder is None:
                     try:
@@ -212,5 +213,44 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
             yield
         finally:
             stopping.set()
+            worker.join()
+            Path(path).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def media_controls(dispatch):
+    """Accept volume and playback keys from the game while this provider owns the session."""
+    path = os.environ.get("FRUITBRIDGE_MEDIA_SOCKET")
+    if not path:
+        yield
+        return
+    keys = {b"3": "KEYCODE_VOLUME_DOWN", b"4": "KEYCODE_VOLUME_UP",
+            b"5": "KEYCODE_MEDIA_PREVIOUS", b"6": "KEYCODE_MEDIA_PLAY_PAUSE",
+            b"7": "KEYCODE_MEDIA_NEXT"}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as control:
+        control.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+        control.bind(path)
+        control.settimeout(.25)
+        done = threading.Event()
+
+        def listen():
+            while not done.is_set():
+                try:
+                    msg, creds, flags, _ = control.recvmsg(2, socket.CMSG_SPACE(12))
+                    for level, kind, value in creds:
+                        if level != socket.SOL_SOCKET or kind != socket.SCM_CREDENTIALS:
+                            continue
+                        pid, uid, _ = struct.unpack("3i", value)
+                        if (not flags and msg in keys and title_peer(pid, uid)):
+                            dispatch(keys[msg])
+                except (OSError, subprocess.SubprocessError):
+                    continue
+
+        worker = threading.Thread(target=listen, daemon=True)
+        worker.start()
+        try:
+            yield
+        finally:
+            done.set()
             worker.join()
             Path(path).unlink(missing_ok=True)

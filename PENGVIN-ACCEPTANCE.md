@@ -47,3 +47,50 @@ PengVIn ran its built-in spin camera route twice with its native --light capture
 | Guest running, capture idle | 2,215 | 55.38 | 18.06 | 20.39 | 21.58 | 41.73 |
 
 Computed from adjacent native capture frame timestamps, using the same 40-second portion of each capture (49 to 9 seconds before its final frame). Both portions fall within the route's camera sweep. Percentiles use nearest rank; the 1% low is 1000 divided by the mean of the slowest 1% of intervals in milliseconds. These are runtime frame intervals. The calculation does not add generated frames or establish display scanout FPS. Each condition ran once, in fixed order. The tail difference cannot be attributed to Android from this pair.
+
+## 0.1.2 launcher correction
+
+The initial catalog split loaded both libraries through the ordinary PengVIn launcher, but Virtual Android remained on its waiting page. The supervisor and its virtual provider were running in the title's isolated user and network namespaces. No new guest boot log appeared. The title had started its programs helper in offline mode.
+
+The corrected supervisor declares network access in mod.toml and starts its Python helper through the supported PengVIn programs API (ABI 1.4), with a lifetime pipe from the native module. The title keeps its isolated network namespace. The attached helper and provider operate in the host network namespace. The video, picker, microphone and media endpoints check the current title PID for attached sessions. The supervisor captures its own output in session-scoped private log files.
+
+On Nobara with PengVIn bd66bedc-fe183255 and VISE 0.9.1, both catalog libraries compiled with the locked quick profile. A simulated USB check delivered previous, play/pause and next after video disconnect and the helper removed its sockets on EOF. Real ordinary launcher startup was then checked with the existing user Android 16 Play profile. The corrected host helper started, the identified guest reported sys.boot_completed=1, and the phone recorded approximately 29 to 30 accepted updates per second. The owner confirmed the Android picture and touch. The supervisor stderr log was empty at that point.
+
+The installed library SHA256 values were:
+- libfruitbridge.so: f2138f055de239ee3600c7809bcf873030ac864749d83e7f31f45bd37ad38cec
+- libfruitbridge_supervisor.so: 0af9c44e4822d77596791a76410658164bcb26912dcde827503edbc8e8010658
+
+Real background music commands, physical mode, orderly shutdown and the full restart gate remain to be validated on this correction.
+
+### Background volume correction
+
+Top-row 3 and 4 formerly used the visible phone's frame connection. In the next candidate they use the same authenticated provider media socket as 5, 6 and 7. The virtual provider retains its Android volume adjustment path; the physical provider sends the Android volume key to its verified USB serial. The old touch packets remain accepted for compatibility.
+
+Both catalog crates built with Cargo quick, locked and offline. A simulated provider received all five commands in order after the video connection was closed. The real launcher session again booted the identified virtual guest and painted Android. While no further video updates were arriving, the guest's audio diagnostics recorded both ADJUST_RAISE and ADJUST_LOWER for STREAM_MUSIC, and the observed speaker index moved from 10 to 12. The owner subsequently confirmed that all five controls worked. Physical-device acceptance remains separate.
+
+The previous host-helper session left no owned provider, emulator or audio process after exit, but its runtime directory remained when the launcher was closed. The directory was archived after verifying those processes had exited. Complete shutdown cleanup and restart acceptance remain pending.
+
+Installed library SHA256:
+- libfruitbridge.so: 3daf1794c59dda96af0c01e10461c929cc00e3e34d8accd30513228c2120ed0f
+- libfruitbridge_supervisor.so: 47c501ee5eff8f901afde03d518348e1415606f80600d99f50ac89fb16038c82
+
+
+### Supervisor termination follow-up
+
+The owner confirmed all controls with the background volume candidate. After exit, its owned processes were gone, but the title-scoped socket directory was still present. A direct isolated SIGTERM test reproduced this: the previous supervisor exited with status -15 and retained the directory. The correction handles SIGTERM and SIGINT on the attached supervisor and exits its selection loop through the same provider shutdown and socket cleanup used for EOF. The providers ignore a second SIGTERM once they begin unwinding. Abrupt uncatchable termination can still leave runtime names; the session remains scoped to its own PID.
+
+With a simulated selected USB provider, the corrected attached supervisor exited successfully and removed its session directory in each of three cases: lifetime pipe EOF, SIGTERM, and SIGINT. Only the supervisor setup scripts changed; the two installed native binary hashes are the same as the background volume candidate. Actual close of the game and launcher is still a separate acceptance check.
+
+
+In the combined real test with the signal-handling candidate, the owner confirmed that both modes worked through the normal launcher. The private supervisor log recorded scrcpy on the authorized USB device; the virtual guest also booted and produced frames. All title-owned provider, supervisor and emulator processes were gone after exit. The socket directory still remained.
+
+PengVIn bd66bedc enforces SUSPEND_DEADLINE = 1 second and EXIT_DEADLINE = 4 seconds in psm.rs and kills the title process group after title exit in run/child.rs. A graceful guest power-off can exceed those limits. The next setup-only correction closes listeners and removes the private IPC names before waiting on provider shutdown. The runtime can still interrupt an orderly emulator power-off or filesystem cleanup with SIGKILL. Userdata persistence is established over successful reboots; a guaranteed graceful shutdown under forced termination is not established. The mod does not change PengVIn's process group or network isolation.
+
+In the isolated follow-up with a selected simulated provider, early IPC retirement took 0.040 seconds on lifetime pipe EOF and 0.200 seconds on SIGTERM; the provider exited in both cases. This validates the changed ordering. It does not extend the title's exit deadline.
+
+
+### Complete 0.1.2 installer and updated catalog base
+
+The standalone review archive now installs both native mods and shared provider tools, matching the catalog architecture. The archive contains the exact native libraries verified in the background volume and combined device tests. Its scripts include the early IPC retirement correction. An isolated install with an existing prepared Play profile and the pinned official scrcpy archive passed file verification, created both native mod directories, required no desktop shortcut, and uninstalled while retaining the Android profile. The builder also completed a separate compilation from the external catalog SDK. Rebuild hashes can differ; the rebuilt libraries are not used in the owner-tested package.
+
+The refreshed catalog is based on community main 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0. Both native crates compiled against this base with locked offline Cargo. The release packages do not establish three consecutive restarts with the final setup scripts or guarantee graceful guest shutdown if PengVIn forcibly ends the process group.

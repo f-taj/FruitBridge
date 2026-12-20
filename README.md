@@ -4,13 +4,13 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.2](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.2) · [Changelog](CHANGELOG.md)
 
 ## Installing for the first time?
 
-**FruitBridge 0.1.1 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
+**FruitBridge 0.1.2 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
 
-If you are upgrading from 0.1.0 and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
+If you are upgrading from an earlier release and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
 
 If you don't have too much experience with Linux, I suggest you use an AI agent to help you with the installation. It will make things much more easier.
 
@@ -51,16 +51,7 @@ FruitBridge mode selector (screenshot from version 0.1.0).
 
 ## Installation and requirements
 
-**Starting version 0.1.1.** The current launch method is experimental. Open **FruitBridge (PengVIn)** from your Linux applications menu. This shortcut starts the supervisor, which prepares the local Android connections and then starts PengVIn with your enabled mods. If you start the game from the ordinary launcher, the FruitBridge icon can still appear in iFruit, but the game does not receive those connections and the phone can remain on the waiting screen.
-
-**Plan for the next update:** support starting the game from the ordinary launcher through two entries in the PengVIn mod catalog:
-
-- **FruitBridge Mod** will depend on **VISE** and **FruitBridge Supervisor**.
-- **FruitBridge Supervisor** will appear as a separate component installable from the launcher's mod catalog.
-
-These two entries describe the planned design for a future version.
-
-The proposed PengVIn Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
+**0.1.2:** enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. Version 0.1.1 still uses its old desktop shortcut. The Browse listing is pending. [Step-by-step guide](INSTALL.md).
 
 The 0.1.0 reference used Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook was present in that run and is not a declared dependency. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PulseAudio-compatible session. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
 
@@ -76,7 +67,8 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Android view | Tab or D-pad up | Return to the mode menu |
 | Microphone list | Tab or top face button | Back |
 | Android view | 8, top number row | Toggle the touch cursor |
-| Focused live Android view | 3 / 4, top number row | Volume down / up |
+| Game focused, Android provider active | 3 / 4, top number row | Volume down / up, including with the handset stowed |
+| Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
 ## Troubleshooting and limitations

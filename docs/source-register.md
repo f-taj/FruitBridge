@@ -8,3 +8,9 @@
 | [FruitBridge v0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0) | ftaj. Published tag c82ed59131cee99453a7c346f7bc6deb90b10f9e. Published native archive SHA256 ffd39f88af5511bc2199e3233e55dfec6eea60f336ce0dfbf1b773b337c023ca. Published source archive SHA256 20f8c6509ae755414b7028cac2018fc5af9365116ea2d73a2e05d6d0e8afce6f. Baseline only. |
 
 Gboard physical keyboard toolbar: Zebra Technologies, support article 000033863 (October 22, 2025), confirms the Gboard physical keyboard setting on its devices. Technical reference only; no code or assets incorporated. [Support article](https://support.zebra.com/article/000033863)
+
+For the 0.1.2 launcher fix, reviewed pengvin-mod/src/programs.rs, pengvin-loader/src/mods/programs.rs, pengvin-linux/src/programs.rs and apps/pengvin/src/title.rs at PengVIn bd66bedc. These document the supported ABI 1.4 program helper and manifest-declared network access. Technical reference; no additional upstream implementation copied.
+
+Shutdown follow-up: reviewed PengVIn bd66bedc crates/pengvin-win32/src/psm.rs and apps/pengvin/src/run/child.rs. These establish the title suspend/exit deadlines and final process group termination. Technical reference for early retirement of the private IPC directory. No runtime source incorporated or changed.
+
+Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1.2 submission. Both standalone Cargo recipes compiled against its adjacent SDK. The source change uses the same catalog staging format and upstream notices. Reference: PengVIn community mod catalog, main; current public fork is managed independently of the FruitBridge repository.

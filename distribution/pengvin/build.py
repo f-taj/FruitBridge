@@ -34,45 +34,56 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New private output directory")
     parser.add_argument("--fetch-crates", action="store_true",
                         help="Let Cargo fetch missing locked registry sources from crates.io before building")
+    parser.add_argument("--catalog-build", type=Path,
+                        help="Use already-built quick-profile libraries from a matching catalog source tree")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     out = args.out.resolve()
     version = tomllib.loads((P / "mod.toml").read_text())["version"]
     out.mkdir(parents=True, exist_ok=False)
     bundle = out / f"FruitBridge-PengVIn-{version}-review"
-    mod = bundle / "mod"
+    from prepare_catalog import populate_mods
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        obj = work / "probe.o"
-        subprocess.run(["g++", "-std=c++20", "-O2", "-fPIC", f'-DFRUITBRIDGE_VERSION="{version}"',
-                        "-I", sdk / "vise-bridge/sdk/include", "-c", P / "screen-test/probe.cpp", "-o", obj], check=True)
-        manifest = f"""[workspace]
-[package]
-name = "fruitbridge-probe"
-version = "{version}"
-edition = "2024"
-[lib]
-path = {json.dumps(str(P / "screen-test/bridge.rs"))}
-crate-type = ["cdylib"]
-[dependencies]
-vise-bridge = {{path = {json.dumps(str(sdk / "vise-bridge"))}}}
-pengvin-mod = {{path = {json.dumps(str(sdk / "sdk/pengvin-mod"))}}}
-serde_json = "1"
-"""
-        (work / "Cargo.toml").write_text(manifest)
-        copy(HERE / "Cargo.lock", work / "Cargo.lock")
-        env = dict(os.environ, CARGO_TARGET_DIR=str(work / "target"),
-                   RUSTFLAGS=f"--remap-path-prefix={Path.home()}=/build --remap-path-prefix={work}=/build/work")
-        if args.fetch_crates:
-            subprocess.run(["cargo", "fetch", "--locked"], cwd=work, env=env, check=True)
-        subprocess.run(["cargo", "rustc", "--offline", "--locked", "--release", "--",
-                        "-C", f"link-arg={obj}", "-C", "link-arg=-lstdc++"], cwd=work, env=env, check=True)
-        copy(work / "target/release/libfruitbridge_probe.so", mod / "libfruitbridge_probe.so")
-    copy(P / "mod.toml", mod / "mod.toml")
-    copy(P / "screen-test/fruitbridge_bars.luau", mod / "scripts/fruitbridge_bars.luau")
-    copy(ROOT / "assets/fruitbridge-icon-256.png", mod / "scripts/lib/fruitbridge-icon.png")
-    ui = mod / "scripts/fruitbridge_bars.luau"
-    ui.write_text(ui.read_text().replace("@FRUITBRIDGE_VERSION@", version))
+        populate_mods(work, version)
+        for slug, folder in (("fruitbridge", "mod"), ("fruitbridge-supervisor", "supervisor")):
+            src = work / slug
+            manifest = src / "Cargo.toml"
+            library = tomllib.loads((src/"mod.toml").read_text())["library"]
+            if args.catalog_build:
+                built = args.catalog_build.resolve() / slug
+                for name in ("Cargo.toml", "Cargo.lock"):
+                    if (src/name).read_bytes() != (built/name).read_bytes():
+                        raise ValueError(f"Catalog build differs: {slug}/{name}")
+                for file in (src/"src").rglob("*"):
+                    if file.is_file() and file.read_bytes() != (built/file.relative_to(src)).read_bytes():
+                        raise ValueError(f"Catalog build differs: {slug}/{file.relative_to(src)}")
+                if (src/"build.rs").is_file() and (src/"build.rs").read_bytes() != (built/"build.rs").read_bytes():
+                    raise ValueError(f"Catalog build differs: {slug}/build.rs")
+                binary = built/"target/quick"/library
+            else:
+                # Resolve Cargo path dependencies in their real SDK workspace. The
+                # adjacent header link is used only by the C++ build recipe.
+                content = manifest.read_text()
+                for relative in ("sdk/pengvin-mod", "vise-bridge"):
+                    content = content.replace(json.dumps("../"+relative), json.dumps(str(sdk/relative)))
+                manifest.write_text(content)
+                header_link = work/"vise-bridge"
+                if not header_link.exists():
+                    header_link.symlink_to(sdk/"vise-bridge", target_is_directory=True)
+                env = dict(os.environ, RUSTFLAGS=f"--remap-path-prefix={Path.home()}=/build --remap-path-prefix={work}=/build/work")
+                if args.fetch_crates:
+                    subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=src, env=env, check=True)
+                subprocess.run(["cargo", "build", "--offline", "--locked", "--profile", "quick",
+                                "--manifest-path", manifest, "--target-dir", src/"target"], cwd=src, env=env, check=True)
+                binary = src/"target/quick"/library
+            target = bundle/folder
+            copy(binary, target/library)
+            for name in ("mod.toml", "README.md"):
+                copy(src/name, target/name)
+            for name in ("scripts", "setup"):
+                if (src/name).is_dir():
+                    shutil.copytree(src/name, target/name)
     for name in HELPERS:
         copy(P / name, bundle / "runtime/poc/pengvin" / name)
     for name in DOCS:
@@ -87,18 +98,10 @@ serde_json = "1"
             copy(ROOT / name, base / name)
     for name in ("local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):
         copy(HERE / name, bundle / name)
-    for name in ("bridge.rs", "live.rs", "probe.cpp", "fruitbridge_bars.luau"):
-        copy(P / "screen-test" / name, bundle / "source/poc/pengvin/screen-test" / name)
-    for name in ("Cargo.lock", "build.py", "install.py", "local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):
-        copy(HERE / name, bundle / "source/distribution/pengvin" / name)
-    copy(ROOT / "docs/pengvin-release-build.md", bundle / "BUILD.md")
-    for name in HELPERS:
-        copy(P / name, bundle / "source/poc/pengvin" / name)
-    for name in DOCS:
-        copy(ROOT / name, bundle / "source" / name)
-    for name in ("assets/fruitbridge-icon-256.png", "poc/pengvin/mod.toml",
-                 "docs/pengvin-release-build.md", "references/VISE/LICENSE"):
-        copy(ROOT / name, bundle / "source" / name)
+    from prepare_source_review import FILES
+    for name in FILES:
+        copy(ROOT/name, bundle/"source"/name)
+    copy(ROOT/"docs/pengvin-release-build.md", bundle/"BUILD.md")
     notices = bundle / "notices"
     copy(args.pengvin / "LICENSE", notices / "PengVIn-GPL-3.0.txt")
     copy(ROOT / "references/VISE/LICENSE", notices / "VISE-MIT.txt")

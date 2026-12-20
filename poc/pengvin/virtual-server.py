@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+from endpoint import tool_root, title_peer
 """Private PengVIn MMAP provider for the isolated Nobara AVD."""
 from endpoint import endpoint
-from media import mic_control, playback, private_audio_devices
+from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import contextlib
@@ -17,7 +18,7 @@ import sys
 import tempfile
 import time
 
-LAB = Path(__file__).resolve().parents[2] / "build/pengvin/virtual-lab"
+LAB = tool_root() / "virtual-lab"
 SDK = LAB / "sdk"
 sys.path.insert(0, str(LAB / "proto"))
 import grpc
@@ -117,7 +118,14 @@ def guest():
             with grpc.insecure_channel("127.0.0.1:8566") as channel:
                 stub = EmulatorControllerStub(channel)
                 metadata = (("authorization", "Bearer " + fields["grpc.token"]),)
-                with mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
+                def send_media(key):
+                    if proc.poll() is None and shell("getprop", "ro.boot.qemu.avd_name") == name:
+                        if key in ("KEYCODE_VOLUME_DOWN", "KEYCODE_VOLUME_UP"):
+                            adjust_volume(4 if key == "KEYCODE_VOLUME_DOWN" else 5)
+                        else:
+                            shell("input", "keyevent", key)
+
+                with media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
                     yield stub, metadata
         finally:
             if proc.poll() is None and verified:
@@ -186,7 +194,7 @@ def main():
             client, _ = listener.accept()
             with client:
                 pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-                if uid != os.getuid() or Path(f"/proc/{pid}/exe").resolve().name != "pengvin":
+                if not title_peer(pid, uid):
                     continue
                 if controller is None:
                     controller = lifetime.enter_context(guest())
@@ -196,6 +204,11 @@ def main():
                     print(f"Virtual session ended: {type(error).__name__}", file=sys.stderr)
 
 
+def stop_server(_signum, _frame):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, stop_server)
     main()

@@ -1,0 +1,17 @@
+[workspace]
+
+[package]
+name = "fruitbridge-supervisor"
+version = "0.1.2"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pengvin-mod = { path = "../sdk/pengvin-mod" }
+
+[profile.quick]
+inherits = "release"
+lto = "off"
