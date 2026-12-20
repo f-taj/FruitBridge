@@ -35,6 +35,12 @@ def stop(child):
         child.wait()
 
 
+def retire_directory(directory):
+    # Only called for the private directory created by this supervisor.
+    with contextlib.suppress(FileNotFoundError):
+        shutil.rmtree(directory)
+
+
 def launch():
     attached = len(sys.argv) == 3 and sys.argv[1] == "--attached"
     stopping = False
@@ -60,7 +66,7 @@ def launch():
         if attached:
             directory = Path(os.environ["XDG_RUNTIME_DIR"]) / ("fruitbridge-title-" + sys.argv[2])
             directory.mkdir(mode=0o700)
-            stack.callback(shutil.rmtree, directory)
+            stack.callback(retire_directory, directory)
             os.environ["FRUITBRIDGE_TOOL_ROOT"] = str(data / "fruitbridge-pengvin/runtime/build/pengvin")
         else:
             directory = stack.enter_context(tempfile.TemporaryDirectory(dir=os.environ["XDG_RUNTIME_DIR"], prefix="fruitbridge-"))
@@ -142,7 +148,18 @@ def launch():
                         conn.close()
             return 0 if attached else game.returncode
         finally:
-            stop(child)
+            if attached:
+                # PengVIn has a short shutdown deadline. Retire IPC names before waiting
+                # for the guest to shut down, while the existing open descriptors unwind.
+                try:
+                    for listener in listeners:
+                        listener.close()
+                    picker_socket.close()
+                    retire_directory(directory)
+                finally:
+                    stop(child)
+            else:
+                stop(child)
 
 
 if __name__ == "__main__":
