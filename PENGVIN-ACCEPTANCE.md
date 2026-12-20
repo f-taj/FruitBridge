@@ -47,3 +47,17 @@ PengVIn ran its built-in spin camera route twice with its native --light capture
 | Guest running, capture idle | 2,215 | 55.38 | 18.06 | 20.39 | 21.58 | 41.73 |
 
 Computed from adjacent native capture frame timestamps, using the same 40-second portion of each capture (49 to 9 seconds before its final frame). Both portions fall within the route's camera sweep. Percentiles use nearest rank; the 1% low is 1000 divided by the mean of the slowest 1% of intervals in milliseconds. These are runtime frame intervals. The calculation does not add generated frames or establish display scanout FPS. Each condition ran once, in fixed order. The tail difference cannot be attributed to Android from this pair.
+
+## 0.1.2 launcher correction
+
+The initial catalog split loaded both libraries through the ordinary PengVIn launcher, but Virtual Android remained on its waiting page. The supervisor and its virtual provider were running in the title's isolated user and network namespaces. No new guest boot log appeared. The title had started its programs helper in offline mode.
+
+The corrected supervisor declares network access in mod.toml and starts its Python helper through the supported PengVIn programs API (ABI 1.4), with a lifetime pipe from the native module. The title keeps its isolated network namespace. The attached helper and provider operate in the host network namespace. The video, picker, microphone and media endpoints check the current title PID for attached sessions. The supervisor captures its own output in session-scoped private log files.
+
+On Nobara with PengVIn bd66bedc-fe183255 and VISE 0.9.1, both catalog libraries compiled with the locked quick profile. A simulated USB check delivered previous, play/pause and next after video disconnect and the helper removed its sockets on EOF. Real ordinary launcher startup was then checked with the existing user Android 16 Play profile. The corrected host helper started, the identified guest reported sys.boot_completed=1, and the phone recorded approximately 29 to 30 accepted updates per second. The owner confirmed the Android picture and touch. The supervisor stderr log was empty at that point.
+
+The installed library SHA256 values were:
+- libfruitbridge.so: f2138f055de239ee3600c7809bcf873030ac864749d83e7f31f45bd37ad38cec
+- libfruitbridge_supervisor.so: 0af9c44e4822d77596791a76410658164bcb26912dcde827503edbc8e8010658
+
+Real background music commands, physical mode, orderly shutdown and the full restart gate remain to be validated on this correction.

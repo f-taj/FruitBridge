@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from endpoint import tool_root
+from endpoint import tool_root, title_peer
 """Private PengVIn MMAP provider for the isolated Nobara AVD."""
 from endpoint import endpoint
 from media import music_controls, mic_control, playback, private_audio_devices
@@ -191,7 +191,7 @@ def main():
             client, _ = listener.accept()
             with client:
                 pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-                if uid != os.getuid() or Path(f"/proc/{pid}/exe").resolve().name != "pengvin":
+                if not title_peer(pid, uid):
                     continue
                 if controller is None:
                     controller = lifetime.enter_context(guest())

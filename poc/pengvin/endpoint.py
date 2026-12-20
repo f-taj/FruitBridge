@@ -2,7 +2,6 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
-from pathlib import Path
 import socket
 import tempfile
 
@@ -26,3 +25,14 @@ def endpoint():
 def tool_root():
     override = os.environ.get("FRUITBRIDGE_TOOL_ROOT")
     return Path(override) if override else Path(__file__).resolve().parents[2] / "build/pengvin"
+
+
+def title_peer(pid, uid):
+    """Check the local game peer and, for attached mode, its exact session."""
+    title = os.environ.get("FRUITBRIDGE_TITLE_PID")
+    if uid != os.getuid() or (title is not None and str(pid) != title):
+        return False
+    try:
+        return Path(f"/proc/{pid}/exe").resolve(strict=True).name == "pengvin"
+    except OSError:
+        return False

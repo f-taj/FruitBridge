@@ -3,3 +3,4 @@ version = "0.1.2"
 author = "ftaj"
 library = "libfruitbridge_supervisor.so"
 requires = []
+network = true

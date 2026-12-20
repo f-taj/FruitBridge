@@ -1,5 +1,5 @@
 """Private single-user capture endpoint for the PengVIn preview."""
-from endpoint import tool_root
+from endpoint import tool_root, title_peer
 import argparse
 import os
 from pathlib import Path
@@ -40,7 +40,7 @@ with endpoint() as server, physical_audio(args.serial) as connect_audio, music_c
         client, _ = server.accept()
         with client:
             pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-            if uid != os.getuid() or Path(f"/proc/{pid}/exe").resolve().name != "pengvin":
+            if not title_peer(pid, uid):
                 continue
             try:
                 connect_audio()

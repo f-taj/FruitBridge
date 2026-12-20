@@ -1,5 +1,5 @@
 """Session-scoped Linux media routes for the private PengVIn preview."""
-from endpoint import tool_root
+from endpoint import tool_root, title_peer
 from audio_activity import activity_meter, watch_scrcpy
 import contextlib
 import json
@@ -173,7 +173,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                 if not creds or creds[0][:2] != (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
                     continue
                 game_pid, uid, _ = struct.unpack("3i", creds[0][2])
-                if uid != os.getuid() or Path(f"/proc/{game_pid}/exe").resolve().name != "pengvin":
+                if not title_peer(game_pid, uid):
                     continue
                 if msg == b"toggle" and recorder is None:
                     try:
@@ -240,8 +240,7 @@ def music_controls(dispatch):
                         if level != socket.SOL_SOCKET or kind != socket.SCM_CREDENTIALS:
                             continue
                         pid, uid, _ = struct.unpack("3i", value)
-                        if (not flags and msg in keys and uid == os.getuid()
-                                and Path(f"/proc/{pid}/exe").resolve().name == "pengvin"):
+                        if (not flags and msg in keys and title_peer(pid, uid)):
                             dispatch(keys[msg])
                 except (OSError, subprocess.SubprocessError):
                     continue

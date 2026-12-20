@@ -26,6 +26,6 @@ The recipe compiles the Rust cdylib and VISE C++ entry against adjacent pengvin-
 
 ## Supervisor lifecycle
 
-Browse installs the two native components. The separate supervisor mod starts an attached helper for this title only. A private directory under XDG_RUNTIME_DIR uses the title PID. The helper watches its parent pipe for EOF, including abnormal title exit. If the legacy launcher already supplied sockets, the native supervisor defers to it. The current provider listens for media commands separately from capture, and it stops before the next provider starts.
+Browse installs the two native components. The separate supervisor mod starts an attached helper for this title only using the PengVIn programs API (ABI 1.4). Its manifest declares network access for Android and ADB. The title retains its network isolation. A private directory under XDG_RUNTIME_DIR uses the title PID. The helper watches its parent pipe for EOF, including abnormal title exit. If the legacy launcher already supplied sockets, the native supervisor defers to it. The current provider listens for media commands separately from capture, and it stops before the next provider starts.
 
 One-time setup still installs or selects the provider tools and imports the user's own image. Follow the supervisor README. No ROM, private configuration, device serial, or game executable is part of either package. Validate normal launcher and game exit, media handling after stowing the phone in both modes, and guest persistence on the target build before release.

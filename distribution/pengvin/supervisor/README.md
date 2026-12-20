@@ -1,6 +1,6 @@
 # FruitBridge Supervisor
 
-Enable this component in the launcher's mod list. It follows the running game, starts only the selected Android provider and leaves Android userdata in the per-user FruitBridge directory. No background service or second game instance is needed.
+Enable this component in the launcher's mod list. It follows the running game, starts only the selected Android provider and leaves Android userdata in the per-user FruitBridge directory. No background service or second game instance is needed. The supervisor requests network access through PengVIn’s supported programs API (ABI 1.4), so Android and host ADB can communicate while the game stays network-isolated. Enable this component only if you want that Android access.
 
 If your existing installation has working USB tools or a virtual profile linked under fruitbridge-pengvin/runtime/build/pengvin in your user data directory, keep them. Before moving an existing **standalone mod** into Browse, uninstall it with its own installer to avoid conflicting ownership. Keep its virtual profile, then configure this component again.
 

@@ -3,6 +3,7 @@
 ## 0.1.2 (development)
 
 - Split the catalog UI and title-scoped supervisor into separate mods.
+- Start the supervisor through PengVIn’s manifest-authorized program helper so Android and ADB can use the host network while the game stays isolated.
 - Add focused top-row music controls for the current Android provider, including when the handset is hidden.
 
 ## 0.1.1 (unreleased)

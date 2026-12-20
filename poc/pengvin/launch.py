@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Supervise the PengVIn game and its selected Android provider."""
-from endpoint import tool_root
+from endpoint import tool_root, title_peer
 import contextlib
 import json
 import struct
@@ -35,7 +35,15 @@ def stop(child):
 
 
 def launch():
-    attached = len(sys.argv) == 3 and sys.argv[1] == "--attached" and sys.argv[2] == str(os.getppid())
+    attached = len(sys.argv) == 3 and sys.argv[1] == "--attached"
+    if attached:
+        title = sys.argv[2]
+        if (not title.isdecimal() or int(title) <= 1
+                or Path(f"/proc/{title}").stat().st_uid != os.getuid()
+                or Path(f"/proc/{title}/exe").resolve(strict=True).name != "pengvin"):
+            raise ValueError("Invalid attached title")
+        os.environ["FRUITBRIDGE_TITLE_PID"] = title
+        os.umask(0o077)
     if not attached and sys.argv[1:] not in ([], ["--virtual"]):
         raise ValueError("Usage: launch.py [--virtual]")
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -100,7 +108,7 @@ def launch():
                         packet, creds, _, _ = listener.recvmsg(8, socket.CMSG_SPACE(12))
                         if len(packet) == 1 and packet[0] < len(devices) and creds and creds[0][:2] == (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
                             pid, uid, _ = struct.unpack("3i", creds[0][2])
-                            if uid == os.getuid() and Path(f"/proc/{pid}/exe").resolve().name == "pengvin":
+                            if title_peer(pid, uid):
                                 target = Path(env["FRUITBRIDGE_SOURCE_FILE"])
                                 temp = target.with_suffix(".new")
                                 temp.write_text(devices[packet[0]][0])
