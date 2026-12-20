@@ -4,3 +4,4 @@ author = "ftaj"
 library = "libfruitbridge_supervisor.so"
 requires = []
 network = true
+description = "Starts the selected Android provider with PengVIn. Configure your USB phone or Virtual Android once using the setup instructions below."

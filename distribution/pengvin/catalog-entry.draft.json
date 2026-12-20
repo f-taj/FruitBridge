@@ -5,7 +5,7 @@
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical Android or a persistent local Android with Google Play on the native iFruit screen.",
-  "description": "Use a USB phone or persistent local Android inside iFruit. Supply your own compatible Android image.",
+  "description": "Mirror your USB Android or persistent Virtual Android on iFruit. Installing FruitBridge also installs VISE and FruitBridge Supervisor. First-time Android setup is required before opening the app.",
   "library": "libfruitbridge.so",
   "workspace": false,
   "cxx": true,
@@ -14,7 +14,7 @@
     "fruitbridge-supervisor"
   ],
   "hotkeys": "Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: previous, play/pause, next",
-  "notes": "Enable the supervisor and VISE. Configure your Android provider once, then launch PengVIn normally.",
+  "notes": "After installation, select FruitBridge in Installed and read its README. Close PengVIn and follow the English or Spanish setup guide. USB requires scrcpy and USB debugging; Virtual Android requires Android SDK tools and a compatible user-supplied Google Play image. Configure once, then start PengVIn normally.",
   "upstream": "https://github.com/f-taj/FruitBridge",
   "path": "fruitbridge"
 }

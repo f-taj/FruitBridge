@@ -1,14 +1,15 @@
 # FruitBridge Supervisor
 
-Enable this component in the launcher's mod list. It follows the running game, starts only the selected Android provider and leaves Android userdata in the per-user FruitBridge directory. No background service or second game instance is needed. The supervisor requests network access through PengVIn’s supported programs API (ABI 1.4), so Android and host ADB can communicate while the game stays network-isolated. Enable this component only if you want that Android access.
+This required component manages Android during the running PengVIn title. It requests network access through PengVIn's supported programs API so Android and host ADB can communicate while the game stays isolated. It does not start Android until you select a provider in FruitBridge.
 
-If your existing installation has working USB tools or a virtual profile linked under fruitbridge-pengvin/runtime/build/pengvin in your user data directory, keep them. Before moving an existing **standalone mod** into Browse, uninstall it with its own installer to avoid conflicting ownership. Keep its virtual profile, then configure this component again.
+## Configure Android once
 
-For first-time setup, close PengVIn. In a terminal:
+Select FruitBridge under Installed for the setup walkthrough. Before starting the game, close PengVIn, open Konsole (or Terminal), and paste:
 
 ```bash
-cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/setup"
-python3 install.py verify
+cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/setup" && python3 install.py verify
 ```
 
-Use INSTALL.md or INSTALL.es.md in this folder for the dependencies, local ROM picker and USB selection. Use this supervisor setup folder for those commands. Run `python3 install.py install` for USB only, or provide `--virtual-lab` with the prepared profile for both providers. Open the ordinary PengVIn launcher after setup. Before removing the supervisor through Browse, run `python3 install.py uninstall` here to remove managed user tools while retaining the guest.
+Follow the [English installation guide](https://github.com/f-taj/FruitBridge/blob/v0.1.2/INSTALL.md) or [guía en español](https://github.com/f-taj/FruitBridge/blob/v0.1.2/INSTALL.es.md). Both guides are also in the setup folder. For USB only, follow the Physical Android section. For Virtual Android, prepare the SDK and Python tools, select your own compatible ZIP and install the prepared profile. After setup, launch PengVIn normally with FruitBridge, FruitBridge Supervisor and VISE enabled.
+
+If you already prepared Android, reuse that profile. To upgrade a managed standalone installation, uninstall it with its original installer first. Before removing this component through Browse, close PengVIn and run `python3 install.py uninstall` from the setup folder. This retains the Android profile and associated userdata.

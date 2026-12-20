@@ -64,9 +64,9 @@ def prepare(upstream, destination):
             "id": supervisor.name, "path": supervisor.name, "name": "FruitBridge Supervisor",
             "version": version, "author": "ftaj", "category": "Runtime",
             "summary": "Owns the Android provider session for the running PengVIn title.",
-            "description": "Starts provider supervision with the title and preserves local guest data.",
+            "description": "Required by FruitBridge. Starts the selected Android provider with PengVIn. Complete the one-time Android setup in the installed README before playing.",
             "library": "libfruitbridge_supervisor.so", "workspace": False, "cxx": False,
-            "requires": [], "notes": "See the installed README for one-time Android setup.",
+            "requires": [], "notes": "Select this mod or FruitBridge under Installed for the setup instructions. Close PengVIn, open the setup directory and follow INSTALL.md or INSTALL.es.md. After setup, enable all three mods and launch normally.",
             "hotkeys": "", "upstream": entry["upstream"],
         }, entry])
         (overlay / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False)+"\n")
