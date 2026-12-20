@@ -19,6 +19,8 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 **Solo la primera vez:** compruebas que el PC puede ejecutar Android, preparas las herramientas y eliges la imagen. **Cada vez que juegues:** abre **FruitBridge (PengVIn)** desde el menú de aplicaciones de Linux. Se cargarán los mods que ya activaste.
 
+**¿Solo quieres conectar tu móvil por USB?** Consulta [Physical Android](#physical-android-usar-tu-propio-móvil).
+
 ## 1. Abre una terminal y comprueba tu PC
 
 En el escritorio KDE probado, abre el menú de aplicaciones y busca **Konsole**. En otro escritorio, busca **Terminal**. Es una ventana en la que puedes pegar comandos. Pega cada bloque con **Ctrl+Mayús+V** y pulsa **Enter**. Espera a que vuelva a aparecer la línea para escribir antes de pegar el siguiente bloque. Empieza con este comando para usar Bash, el intérprete de esta guía. Normalmente aparecerá una nueva línea para escribir. Si falta Bash, instálalo desde tu distribución antes de continuar.
@@ -180,6 +182,23 @@ Debe aparecer **Installed. Enable FruitBridge and VISE in PengVIn, then use Frui
 2. En el menú de aplicaciones del escritorio, busca **FruitBridge (PengVIn)** y abre esa entrada. Este acceso directo abre la misma instalación de PengVIn con los mods que ya tienes activados y también inicia el programa que conecta Android. Puedes seguir activando o desactivando otros mods desde el launcher de PengVIn como siempre. Si usas solo el acceso directo normal del juego, el teléfono puede quedarse esperando.
 3. Carga una escena jugable y abre el iFruit del personaje con tu control habitual del juego. Abre **FruitBridge**, marca **Virtual Android** con las flechas o la cruceta y confirma con **Enter** o el botón frontal inferior del mando. En el primer arranque pueden aparecer **Starting Virtual Android** y **Waiting for first frame**.
 4. Cuando aparezca Android en la pantalla 3D, pulsa **8 en la fila superior del teclado** para activar el cursor táctil. Mueve el ratón y haz clic izquierdo en un icono de Android. Si se abre la aplicación, funcionan tanto la imagen como el toque. Pulsa **8** otra vez para soltar el cursor; **Tab** o **arriba en la cruceta** vuelve al selector de FruitBridge. Puedes terminar la prueba sin iniciar sesión en Google.
+
+## Physical Android: usar tu propio móvil
+
+Este modo muestra en iFruit la pantalla **en directo de tu Android conectado por USB**. Al tocar una aplicación en el teléfono del juego, esa aplicación se abre en tu móvil real. Las cuentas, aplicaciones, archivos y cambios siguen en ese dispositivo. Tenlo presente si compartes la pantalla. Para usar solo este modo no necesitas una ROM, Google Play en el PC, KVM ni un emulador.
+
+1. **Instala el transporte USB.** En una instalación nueva, cierra PengVIn y abre la terminal en la carpeta de `install.py` del paso 5. Para instalar **solo el modo físico**, ejecuta `python3 install.py install`. Para instalar **ambos modos**, prepara primero el perfil virtual y usa el comando del paso 8 quitando `--skip-physical`. Cuando el instalador te ofrezca scrcpy 5.1, revisa la fuente y escribe `DOWNLOAD` si aceptas. El instalador verifica el archivo e instala las herramientas para tu usuario. Si ya instalaste solo el modo virtual, sigue las instrucciones de desinstalación de esta guía antes de reinstalar ambos modos; conserva tu perfil Android.
+2. **Autoriza tu móvil.** Activa las opciones de desarrollador en los ajustes de Android (en muchos modelos, pulsa siete veces **Número de compilación**). Dentro de esas opciones activa **Depuración USB**. Conecta el móvil desbloqueado con un cable que admita datos y acepta **Permitir depuración USB** si reconoces tu PC.
+3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando enumera los dispositivos. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb" devices -l
+read -rp 'USB serial: ' serial
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
+(umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
+```
+
+4. **Abre tu móvil en iFruit.** Activa FruitBridge y VISE, inicia **FruitBridge (PengVIn)** y elige **iFruit → FruitBridge → Physical Android**. Pulsa **8** en la fila superior, haz clic en Ajustes y comprueba que también se abre en el móvil. Pulsa **8** otra vez para soltar el cursor.
 
 ## Si algo sale mal
 

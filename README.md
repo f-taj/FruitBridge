@@ -28,16 +28,7 @@ The 0.1.0 reference used Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VIS
 
 ## Configure physical USB
 
-When installing both modes, omit `--skip-physical` and obtain the pinned tools through the installer.
-
-On your own Android phone enable Developer options and USB debugging, connect a data-capable cable and accept the computer's ADB authorization on the phone. Run the following in Bash to select the device. The serial stays in a private local file. Choose only the authorized physical USB entry.
-
-   ```bash
-   "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb" devices -l
-   read -rp 'Selected USB serial: ' serial
-   cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
-   (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
-   ```
+Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone.
 
 ## Controls
 
