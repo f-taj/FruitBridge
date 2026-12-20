@@ -87,3 +87,10 @@ In the combined real test with the signal-handling candidate, the owner confirme
 PengVIn bd66bedc enforces SUSPEND_DEADLINE = 1 second and EXIT_DEADLINE = 4 seconds in psm.rs and kills the title process group after title exit in run/child.rs. A graceful guest power-off can exceed those limits. The next setup-only correction closes listeners and removes the private IPC names before waiting on provider shutdown. The runtime can still interrupt an orderly emulator power-off or filesystem cleanup with SIGKILL. Userdata persistence is established over successful reboots; a guaranteed graceful shutdown under forced termination is not established. The mod does not change PengVIn's process group or network isolation.
 
 In the isolated follow-up with a selected simulated provider, early IPC retirement took 0.040 seconds on lifetime pipe EOF and 0.200 seconds on SIGTERM; the provider exited in both cases. This validates the changed ordering. It does not extend the title's exit deadline.
+
+
+### Complete 0.1.2 installer and updated catalog base
+
+The standalone review archive now installs both native mods and shared provider tools, matching the catalog architecture. The archive contains the exact native libraries verified in the background volume and combined device tests. Its scripts include the early IPC retirement correction. An isolated install with an existing prepared Play profile and the pinned official scrcpy archive passed file verification, created both native mod directories, required no desktop shortcut, and uninstalled while retaining the Android profile. The builder also completed a separate compilation from the external catalog SDK. Rebuild hashes can differ; the rebuilt libraries are not used in the owner-tested package.
+
+The refreshed catalog is based on community main 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0. Both native crates compiled against this base with locked offline Cargo. The release packages do not establish three consecutive restarts with the final setup scripts or guarantee graceful guest shutdown if PengVIn forcibly ends the process group.

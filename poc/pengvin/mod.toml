@@ -2,4 +2,4 @@ name = "FruitBridge"
 version = "0.1.2"
 author = "ftaj"
 library = "libfruitbridge.so"
-requires = ["vise"]
+requires = ["vise", "fruitbridge-supervisor"]

@@ -7,19 +7,19 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Installing FruitBridge today?** The published version is [0.1.1 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1). Under **Assets**, download `FruitBridge-PengVIn-0.1.1-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
+**Install FruitBridge 0.1.2.** Use the complete `FruitBridge-PengVIn-0.1.2-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available. Version 0.1.1 remains available with its own instructions.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
 
 | My situation | What to do |
 |---|---|
 | First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
-| I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.1, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
-| I already prepared Android with the previous installer | Before switching to Browse, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
+| I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.2, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
+| I already prepared Android with the previous installer | Before upgrading, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
 
-**First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** open **FruitBridge (PengVIn)** from the Linux applications menu. It loads the mods you already enabled.
+**First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** use the ordinary PengVIn launcher with FruitBridge, FruitBridge Supervisor and VISE enabled.
 
-**Only connecting your own USB phone?** See [Physical Android](#physical-android-use-your-own-phone).
+**Only connecting your own USB phone?** See [Physical Android](#physical-android-use-your-own-phone). You may skip the KVM and Python 3.14 requirements, steps 4, 6 and 7, and the virtual command in step 8; follow the USB procedure in that section. You need Python 3.11 or newer, FFmpeg, the audio tools and PengVIn.
 
 ## 1. Open a terminal and check your PC
 
@@ -55,7 +55,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The 0.1.0 reference used 0.8.0. The installer also accepts 0.9.0 and 0.9.1 for evaluation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The 0.1.0 reference used 0.8.0. Version 0.1.2 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -88,6 +88,8 @@ These are two different downloads. **Android SDK tools** are programs on your PC
 
 ### From Browse
 
+Once FruitBridge is listed, open **Mods → Browse**, install **FruitBridge** with its VISE and FruitBridge Supervisor dependencies, then close the launcher. Check that all three are present in Mods.
+
 Open a terminal and run this block. On success continue at step 6. The archive instructions below are only for the standalone package.
 
 ```bash
@@ -96,7 +98,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.1-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.2-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -106,7 +108,7 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 Continue only if the installable archive name is followed by **OK**. If a file is missing, check the folder and names. If verification fails, get a matching, intact pair from the maintainer. Do not install that copy.
 
-Use the file manager's extract action on the **FruitBridge .tar.gz**. Open the extracted folder that contains **install.py**, **mod** and **runtime** together. Open a terminal **in that folder** as above. Keep this terminal open through step 8. Run the following to verify the extracted files. Success is silent and returns you to the prompt. If Python says it cannot find install.py, open the correct folder; if it reports a checksum mismatch, extract the verified archive again into a new empty folder.
+Use the file manager's extract action on the **FruitBridge .tar.gz**. Open the extracted folder that contains **install.py**, **mod**, **supervisor** and **runtime** together. Open a terminal **in that folder** as above. Keep this terminal open through step 8. Run the following to verify the extracted files. Success is silent and returns you to the prompt. If Python says it cannot find install.py, open the correct folder; if it reports a checksum mismatch, extract the verified archive again into a new empty folder.
 
 ```bash
 python3 install.py verify
@@ -170,19 +172,16 @@ python3 install.py import-rom --rom "$fb_rom" --android-sdk "$fb_sdk" --python "
 
 ## 8. Install FruitBridge and try it in the game
 
-**0.1.2 catalog:** run setup from the supervisor setup folder. Enable FruitBridge, FruitBridge Supervisor and VISE, then launch PengVIn normally. The desktop shortcut instructions below apply to standalone installs.
-
-
-With the game and its launcher closed, run this in the **install.py terminal**. With Browse, this installs only the supervisor and shortcut. In a standalone install it also installs the plugin and connects the virtual profile you just created. `--skip-physical` skips the USB tools; if you want both modes, omit just that option and follow the USB setup in the [README](README.md).
+With the game and launcher closed, run this command in the setup folder opened in step 5. The standalone package installs both mods and the tools. If you installed both mods through Browse, this only configures the tools and Android profile. For both Android modes, omit `--skip-physical` and follow the Physical Android section.
 
 ```bash
 python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"
 ```
 
-Expect **Installed. Enable FruitBridge and VISE in PengVIn, then use FruitBridge (PengVIn).** If it reports an existing installation, stop and read the rollback section below. If it reports missing tools or the wrong VISE version, fix the named requirement and retry.
+Expect **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** If it reports an existing installation, stop and read the rollback section below. If it reports missing tools or the wrong VISE version, fix the named requirement and retry.
 
-1. Open PengVIn's launcher and enable **FruitBridge** and **VISE** on the Mods page. Close the launcher when done.
-2. In your desktop application menu search for **FruitBridge (PengVIn)** and start that entry. This shortcut starts the same PengVIn installation with the mods you already enabled. It also starts the helper that connects Android. You can still enable or disable other mods in the PengVIn launcher as usual. Starting the ordinary game shortcut alone can leave the phone waiting.
+1. Open PengVIn's launcher and enable **FruitBridge**, **FruitBridge Supervisor** and **VISE** in Mods.
+2. Start the game from the normal launcher. The supervisor uses PengVIn's program helper with network permission for Android. The old desktop shortcut is no longer needed.
 3. Load a playable scene and open the character's iFruit phone using your usual game control. Open **FruitBridge**, highlight **Virtual Android** with the arrow keys or D-pad, and confirm with **Enter** or the bottom face button. **Starting Virtual Android** / **Waiting for first frame** can appear during the first boot.
 4. When Android appears on the 3D handset, press **8 on the top number row** to enable the touch cursor. Move the mouse and left-click a harmless Android icon. If the app opens, both the picture and touch work. Press **8** again to release the cursor; **Tab** or **D-pad up** returns to the FruitBridge mode menu. You can stop here without signing in to Google.
 
@@ -201,7 +200,7 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
 ```
 
-4. **Open your phone in iFruit.** Enable FruitBridge and VISE, launch **FruitBridge (PengVIn)** and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
+4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
 ## If something goes wrong
 
@@ -218,7 +217,7 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Symptom | What to do |
 |---|---|
 | The installer cannot find PengVIn or VISE | Compare the folder and manifest versions in step 2. Close all PengVIn windows before installing. |
-| Android waits forever or the phone is blank | Use **FruitBridge (PengVIn)**, check KVM and the SDK tools, allow the first boot to finish and make sure another emulator is not using ports 5584/5585 or 8566. Close only a competing instance you recognize. |
+| Android waits forever or the phone is blank | Enable all three mods, check KVM and the SDK tools, allow the first boot to finish and make sure another emulator is not using ports 5584/5585 or 8566. Close only a competing instance you recognize. |
 | Android appears but clicks affect the game | Focus the game window, wait for a live Android frame and toggle the cursor with the top-row **8**. |
 | The image is rejected | Obtain the original revision 7 ZIP. Renaming, unpacking or recompressing another image cannot make it compatible. |
 | Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |

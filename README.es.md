@@ -12,7 +12,7 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 **FruitBridge 0.1.1 ya está disponible como instalador completo.** Puedes instalarla directamente aunque nunca hayas usado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
 
-Si actualizas desde 0.1.0 y ya tienes un perfil Android, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
+Si actualizas desde una versión anterior y ya tienes un perfil Android, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
 
 Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA que te ayude con la instalación. Esto hará que todo sea mucho más sencillo.
 
@@ -51,13 +51,11 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 ## Instalar y probar
 
-**Cómo iniciar la versión 0.1.1.** El método actual es experimental: abre **FruitBridge (PengVIn)** desde el menú de aplicaciones de Linux. El acceso directo inicia el supervisor, que prepara las conexiones locales de Android y luego arranca PengVIn con tus mods habilitados. Si arrancas el juego desde el launcher normal, el icono de FruitBridge puede aparecer en iFruit, pero el juego no recibe esas conexiones y el teléfono puede quedarse en espera.
+**0.1.2:** activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicial, inicia el juego desde el launcher normal. El supervisor solicita acceso de red para Android mediante la API del runtime. FruitBridge 0.1.1 sigue usando el antiguo acceso directo. La inclusión de los dos mods en Browse está pendiente.
 
-En la rama de desarrollo 0.1.2, los dos componentes del catálogo son **FruitBridge** (requiere VISE y FruitBridge Supervisor) y **FruitBridge Supervisor**. Tras configurar Android, inicia PengVIn normalmente con ambos activados. Elige un proveedor una vez. Con el juego en primer plano, usa las teclas superiores **5** para la canción anterior, **6** para pausar o reanudar y **7** para la siguiente, incluso con iFruit guardado. La aplicación Android debe admitir el comando. La versión publicada 0.1.1 sigue usando su acceso del escritorio.
-
-1. La propuesta para Browse instala el plugin y los archivos de configuración. Una vez disponible, cierra PengVIn tras instalarlo y abre el README del mod para configurar el supervisor. El paquete independiente sigue un recorrido separado.
+1. Instala ambos mods mediante el paquete completo o, cuando estén disponibles, desde Browse.
 2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.
-3. Inicia **FruitBridge (PengVIn)** desde el menú de aplicaciones. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen incluso con el teléfono guardado, mientras el juego esté en primer plano y **F5** controla el silencio del micrófono virtual.
+3. Inicia PengVIn normalmente desde su launcher. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen incluso con el teléfono guardado, mientras el juego esté en primer plano y **F5** controla el silencio del micrófono virtual.
 4. Para usar tu teléfono USB, sigue los pasos de **Physical Android** de la [guía en español](INSTALL.es.md#physical-android-usar-tu-propio-móvil). Puedes elegir el micrófono del PC en el selector del modo virtual. Al guardar el teléfono puede continuar el audio; cambiar de proveedor puede cerrar la sesión virtual. El almacenamiento es persistente.
 
 ## Compatibilidad y límites

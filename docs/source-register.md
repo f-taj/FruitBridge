@@ -12,3 +12,5 @@ Gboard physical keyboard toolbar: Zebra Technologies, support article 000033863 
 For the 0.1.2 launcher fix, reviewed pengvin-mod/src/programs.rs, pengvin-loader/src/mods/programs.rs, pengvin-linux/src/programs.rs and apps/pengvin/src/title.rs at PengVIn bd66bedc. These document the supported ABI 1.4 program helper and manifest-declared network access. Technical reference; no additional upstream implementation copied.
 
 Shutdown follow-up: reviewed PengVIn bd66bedc crates/pengvin-win32/src/psm.rs and apps/pengvin/src/run/child.rs. These establish the title suspend/exit deadlines and final process group termination. Technical reference for early retirement of the private IPC directory. No runtime source incorporated or changed.
+
+Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1.2 submission. Both standalone Cargo recipes compiled against its adjacent SDK. The source change uses the same catalog staging format and upstream notices. Reference: PengVIn community mod catalog, main; current public fork is managed independently of the FruitBridge repository.

@@ -10,7 +10,7 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 **FruitBridge 0.1.1 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
 
-If you are upgrading from 0.1.0 and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
+If you are upgrading from an earlier release and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
 
 If you don't have too much experience with Linux, I suggest you use an AI agent to help you with the installation. It will make things much more easier.
 
@@ -51,11 +51,7 @@ FruitBridge mode selector (screenshot from version 0.1.0).
 
 ## Installation and requirements
 
-**Starting version 0.1.1.** The current launch method is experimental. Open **FruitBridge (PengVIn)** from your Linux applications menu. This shortcut starts the supervisor, which prepares the local Android connections and then starts PengVIn with your enabled mods. If you start the game from the ordinary launcher, the FruitBridge icon can still appear in iFruit, but the game does not receive those connections and the phone can remain on the waiting screen.
-
-In the 0.1.2 development branch, the catalog packages are **FruitBridge** (requires VISE and FruitBridge Supervisor) and **FruitBridge Supervisor**. After configuring Android, launch PengVIn normally with both enabled. Select a provider once. With PengVIn focused, use the top-row **5** for previous track, **6** for play/pause and **7** for next track, including when iFruit is put away. The Android media app must handle the command. The published 0.1.1 still uses its desktop entry.
-
-The proposed PengVIn Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
+**0.1.2:** enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. Version 0.1.1 still uses its old desktop shortcut. The Browse listing is pending. [Step-by-step guide](INSTALL.md).
 
 The 0.1.0 reference used Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook was present in that run and is not a declared dependency. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PulseAudio-compatible session. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
 
@@ -72,6 +68,7 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Microphone list | Tab or top face button | Back |
 | Android view | 8, top number row | Toggle the touch cursor |
 | Game focused, Android provider active | 3 / 4, top number row | Volume down / up, including with the handset stowed |
+| Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
 ## Troubleshooting and limitations
