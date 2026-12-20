@@ -6,6 +6,14 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 [Español](README.es.md) · [Installation](INSTALL.md) · [Published 0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
 
+## Installing for the first time?
+
+**0.1.1 is designed as a full installation.** Once released, you can start directly with that version even if you have never installed FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
+
+For now, [0.1.0 is the available download](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). If you already have an Android profile and plan to move to 0.1.1, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
+
+**For developers:** [standalone build instructions](docs/pengvin-release-build.md), [catalog recipe](docs/pengvin-catalog-request.md) and [contributing](CONTRIBUTING.md).
+
 ## Features
 
 - Choose Physical Android or Virtual Android in a single native app. Navigate with the touch cursor.

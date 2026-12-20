@@ -8,6 +8,14 @@ Soy ftaj. FruitBridge es mi proyecto personal de código abierto. Lo hice con ay
 
 **0.1.1 está en desarrollo y pendiente de pruebas.** FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
+## ¿Es tu primera instalación?
+
+**0.1.1 está preparada como instalación completa.** Cuando esté publicada, podrás empezar directamente con esa versión aunque nunca hayas instalado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
+
+Por ahora, la [descarga disponible es 0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Si ya tienes un perfil Android preparado y quieres pasar a 0.1.1, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
+
+**Para desarrolladores:** [compilación independiente](docs/pengvin-release-build.md), [receta del catálogo](docs/pengvin-catalog-request.md) y [cómo contribuir](CONTRIBUTING.md).
+
 ## Funciones y requisitos
 
 El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y audio compatible con PulseAudio. VISE es obligatorio. ViceHook estaba instalado en las pruebas de 0.1.0.

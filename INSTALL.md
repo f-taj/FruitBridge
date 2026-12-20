@@ -9,7 +9,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 **Installing FruitBridge today?** The published version is [0.1.0 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Under **Assets**, download `FruitBridge-PengVIn-0.1.0-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
 
-**Trying 0.1.1?** This guide covers the development candidate. Choose your route:
+**Trying 0.1.1?** This guide covers the development candidate. The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
 
 | My situation | What to do |
 |---|---|
