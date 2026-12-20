@@ -12,6 +12,8 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 If you are upgrading from 0.1.0 and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
 
+If you don't have too much experience with Linux, I suggest you use an AI agent to help you with the installation. It will make things much more easier.
+
 **For developers:** [standalone build instructions](docs/pengvin-release-build.md), [catalog recipe](docs/pengvin-catalog-request.md) and [contributing](CONTRIBUTING.md).
 
 ## Screenshots from PengVIn
