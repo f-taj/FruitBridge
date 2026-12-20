@@ -150,7 +150,8 @@ def main():
                 raise ValueError("Invalid installation receipt")
             backup = HOME/name
             preserved = Path(tempfile.mkdtemp(prefix="removed-", dir=HOME))
-            for idx in ((1, 2) if record.get("catalog") else (0, 1, 2)):
+            indices = (1,) if record.get("supervisor_only") else ((1, 2) if record.get("catalog") else (0, 1, 2))
+            for idx in indices:
                 target = DEST[idx]
                 if os.path.lexists(target):
                     move(target, preserved/str(idx), rollback)
@@ -164,11 +165,11 @@ def main():
         verify()
         if RECEIPT.exists():
             raise ValueError("Already installed. Uninstall before changing versions.")
-        catalog = PACKAGE == (DEST[0] / "setup").resolve()
-        indices = (1, 2) if catalog else (0, 1, 2)
+        catalog = PACKAGE == (MODS / "fruitbridge-supervisor/setup").resolve()
+        indices = (1,) if catalog else (0, 1, 2)
         if not catalog and (DEST[0]/".pengvin-browser.json").exists():
             raise ValueError("Use the installed catalog setup or remove the mod through Browse first.")
-        if catalog and not (DEST[0]/"mod.toml").is_file():
+        if catalog and not (PACKAGE.parent/"mod.toml").is_file():
             raise ValueError("Install the native mod through Browse before setup.")
         if any(os.path.lexists(DEST[i]) for i in indices) and not args.replace_existing:
             raise ValueError("Existing installation found. Review it and pass --replace-existing to back it up.")
@@ -215,9 +216,12 @@ def main():
                     if os.path.lexists(target):
                         move(target, backup/str(idx), transaction)
                     move(stage/source, target, transaction)
-                (stage/"receipt").write_text(json.dumps({"backup":backup.name, "catalog":catalog})+"\n")
+                (stage/"receipt").write_text(json.dumps({"backup":backup.name, "catalog":catalog, "supervisor_only":catalog})+"\n")
                 move(stage/"receipt", RECEIPT, transaction)
                 transaction.pop_all()
+        if catalog:
+            print("Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.")
+            return
         print("Installed. Enable FruitBridge and VISE in PengVIn, then use FruitBridge (PengVIn).")
         if physical:
             print("Select your USB serial in the private configuration as described in README.")

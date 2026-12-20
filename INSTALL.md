@@ -91,7 +91,7 @@ These are two different downloads. **Android SDK tools** are programs on your PC
 Open a terminal and run this block. On success continue at step 6. The archive instructions below are only for the standalone package.
 
 ```bash
-cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-probe/setup" && python3 install.py verify
+cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/setup" && python3 install.py verify
 ```
 
 ### Standalone archive
@@ -169,6 +169,9 @@ python3 install.py import-rom --rom "$fb_rom" --android-sdk "$fb_sdk" --python "
 ```
 
 ## 8. Install FruitBridge and try it in the game
+
+**0.1.2 catalog:** run setup from the supervisor setup folder. Enable FruitBridge, FruitBridge Supervisor and VISE, then launch PengVIn normally. The desktop shortcut instructions below apply to standalone installs.
+
 
 With the game and its launcher closed, run this in the **install.py terminal**. With Browse, this installs only the supervisor and shortcut. In a standalone install it also installs the plugin and connects the virtual profile you just created. `--skip-physical` skips the USB tools; if you want both modes, omit just that option and follow the USB setup in the [README](README.md).
 

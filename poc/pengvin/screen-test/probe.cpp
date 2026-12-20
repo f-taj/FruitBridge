@@ -2,6 +2,8 @@
 #include <cstdlib>
 #include <cstdint>
 #include <ctime>
+#include <fstream>
+#include <string>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -19,8 +21,26 @@ extern "C" void fruitbridge_ui_retry() {
 #ifndef FRUITBRIDGE_VERSION
 #define FRUITBRIDGE_VERSION "dev"
 #endif
+static std::string endpoint_path(const char* key, const char* filename) {
+    if (key) {
+        if (const char* value = std::getenv(key)) return value;
+    }
+    const char* root = std::getenv("XDG_RUNTIME_DIR");
+    return root ? std::string(root) + "/fruitbridge-title-" + std::to_string(getpid()) + "/" + filename : "";
+}
 static void VISE_CALL check_radio(void* context, vise_str_view_t, vise_str_view_t entry) {
-    if (!audio_clock) return;
+    if (!audio_clock) {
+        auto path = endpoint_path("FRUITBRIDGE_AUDIO_CLOCK", "audio-clock");
+        int fd = path.empty() ? -1 : open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return;
+        struct stat st{};
+        if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == getuid() && st.st_size == 8) {
+            void* ptr = mmap(nullptr, 8, PROT_READ, MAP_SHARED, fd, 0);
+            if (ptr != MAP_FAILED) audio_clock = static_cast<const uint64_t*>(ptr);
+        }
+        close(fd);
+        if (!audio_clock) return;
+    }
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC, &now);
     uint64_t current = uint64_t(now.tv_sec) * 1000000000ULL + now.tv_nsec;
@@ -32,15 +52,20 @@ static void VISE_CALL pick(void* context, vise_str_view_t, vise_str_view_t paylo
     const auto value = vise::view(payload);
     fruitbridge_pick_microphone(value.data(), value.size());
     const char* labels = std::getenv("FRUITBRIDGE_SOURCE_LABELS");
+    std::string saved;
+    if (!labels) {
+        std::ifstream file(endpoint_path(nullptr, "labels"));
+        if (std::getline(file, saved)) labels = saved.c_str();
+    }
     if (labels) vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.microphone.sources", labels);
 }
 static void open_provider(int mode, const char* socket_key) {
-    if (std::getenv(socket_key)) {
+    if (access(endpoint_path(socket_key, mode == 1 ? "physical" : "virtual").c_str(), F_OK) == 0) {
         fruitbridge_screen_active(mode);
         return;
     }
     if (display_host) {
-        const char* status = std::getenv("FRUITBRIDGE_PICKER_SOCKET")
+        const char* status = access(endpoint_path("FRUITBRIDGE_PICKER_SOCKET", "choose").c_str(), F_OK) == 0
             ? (mode == 1 ? R"({"missing":"usb"})" : R"({"missing":"virtual"})")
             : R"({"missing":"launcher"})";
         vise::Host(display_host).emit_event("fruitbridge.setup.required", status);
@@ -74,20 +99,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
             api.unsubscribe_event(closed);
         }
     }
-    if (s == VISE_OK) {
-        const char* path = std::getenv("FRUITBRIDGE_AUDIO_CLOCK");
-        int fd = path ? open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW) : -1;
-        struct stat st{};
-        if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == getuid() && st.st_size == 8) {
-            void* ptr = mmap(nullptr, 8, PROT_READ, MAP_SHARED, fd, 0);
-            if (ptr != MAP_FAILED) {
-                if (api.subscribe_event("fruitbridge.radio.check",check_radio,const_cast<vise_host_api_v1*>(host),&radio) == VISE_OK)
-                    audio_clock = static_cast<const uint64_t*>(ptr);
-                else munmap(ptr, 8);
-            }
-        }
-        if (fd >= 0) close(fd);
-    }
+    if (s == VISE_OK)
+        s = api.subscribe_event("fruitbridge.radio.check",check_radio,const_cast<vise_host_api_v1*>(host),&radio);
     if (s == VISE_OK) display_host = host;
     return s;
 }
@@ -95,8 +108,8 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
     vise::Host api(host);
     display_host = nullptr;
     fruitbridge_screen_active(0);
+    api.unsubscribe_event(radio);
     if (audio_clock) {
-        api.unsubscribe_event(radio);
         munmap(const_cast<uint64_t*>(audio_clock), 8);
         audio_clock = nullptr;
     }

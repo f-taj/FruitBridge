@@ -1,5 +1,10 @@
 # FruitBridge for PengVIn
 
+## 0.1.2 (development)
+
+- Split the catalog UI and title-scoped supervisor into separate mods.
+- Add focused top-row music controls for the current Android provider, including when the handset is hidden.
+
 ## 0.1.1 (unreleased)
 
 - Add a standalone PengVIn mod catalog source recipe, package layout and per-user supervisor setup.
@@ -9,7 +14,7 @@
 
 ## 0.1.0
 
-First local packaging candidate for ftaj's personal AI-assisted project. Version comes from the PengVIn mod manifest.
+First local packaging candidate for PengVIn. Version comes from the PengVIn mod manifest.
 
 - Packages the native iFruit tile and unchanged circular FruitBridge icon, physical USB video and touch, and the optional private persistent virtual provider.
 - Includes the mode selector, device picker, virtual microphone toggle, volume keys, background playback and the existing radio-off request during Android playback.

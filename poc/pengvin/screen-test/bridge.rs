@@ -51,12 +51,20 @@ extern "C" fn fruitbridge_pick_microphone(data: *const u8, len: usize) {
     let payload = unsafe { std::slice::from_raw_parts(data, len) };
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(payload) else { return };
     let Some(index) = value["index"].as_u64().filter(|n| (1..=64).contains(n)) else { return };
-    if let Some(path) = std::env::var_os("FRUITBRIDGE_PICKER_SOCKET")
+    if let Some(path) = endpoint("FRUITBRIDGE_PICKER_SOCKET", "choose")
         && let Ok(sock) = std::os::unix::net::UnixDatagram::unbound()
         && sock.set_nonblocking(true).is_ok()
     {
         let _ = sock.send_to(&[(index-1) as u8], path);
     }
+}
+fn endpoint(key: &str, filename: &str) -> Option<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os(key) {
+        return Some(path.into());
+    }
+    let dir = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?)
+        .join(format!("fruitbridge-title-{}", std::process::id()));
+    Some(dir.join(filename))
 }
 fn x(i: usize) -> usize {
     (2 * i + 1) * W as usize / 14
@@ -132,8 +140,17 @@ impl NativeMod for Probe {
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
     fn on_key(&self, vk: u8, down: bool, repeats: u16, _: u8) -> bool {
+        if (0x35..=0x37).contains(&vk) && self.host.input().window_focused() && down && repeats == 0 {
+            if let Some(path) = endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music")
+                && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
+                && socket.set_nonblocking(true).is_ok()
+            {
+                return socket.send_to(&[vk], path).is_ok();
+            }
+            return false;
+        }
         if vk == 0x74 && self.host.input().window_focused() {
-            if let Some(path) = std::env::var_os("FRUITBRIDGE_MIC_SOCKET")
+            if let Some(path) = endpoint("FRUITBRIDGE_MIC_SOCKET", "mic")
                 && down && repeats == 0
                 && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
                 && socket.set_nonblocking(true).is_ok()
@@ -276,7 +293,7 @@ impl NativeMod for Probe {
             t.press = false;
         }
         let mut fresh = false;
-        let live_mode = std::env::var_os(if virtual_mode { "FRUITBRIDGE_VIRTUAL_SOCKET" } else { "FRUITBRIDGE_VIDEO_SOCKET" });
+        let live_mode = if virtual_mode { endpoint("FRUITBRIDGE_VIRTUAL_SOCKET", "virtual") } else { endpoint("FRUITBRIDGE_VIDEO_SOCKET", "physical") };
         let (rect, pixels) = if let Some(path) = live_mode {
             // scrcpy caps the source at 30 FPS; consume each latest frame at most once.
             if t.live.as_ref().is_some_and(live::Live::ended) {

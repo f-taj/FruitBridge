@@ -1,19 +1,20 @@
 {
   "id": "fruitbridge-probe",
   "name": "FruitBridge",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical Android or a persistent local Android with Google Play on the native iFruit screen.",
-  "description": "ftaj's personal AI-assisted PengVIn mod, inspired by Pocket-iOS. Select a USB phone or a virtual Android on Linux. Virtual mode requires a compatible user-supplied image and separately installed tools.",
+  "description": "Use a USB phone or persistent local Android inside iFruit. Supply your own compatible Android image.",
   "library": "libfruitbridge_probe.so",
   "workspace": false,
   "cxx": true,
   "requires": [
-    "vise"
+    "vise",
+    "fruitbridge-supervisor"
   ],
-  "hotkeys": "Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone",
-  "notes": "Install from Browse, then open the installed README and run the one-time supervisor setup. Start the game with FruitBridge (PengVIn). Provide your own compatible Google Play image.",
+  "hotkeys": "Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: previous, play/pause, next",
+  "notes": "Enable the supervisor and VISE. Configure your Android provider once, then launch PengVIn normally.",
   "upstream": "https://github.com/f-taj/FruitBridge",
   "path": "fruitbridge-probe"
 }

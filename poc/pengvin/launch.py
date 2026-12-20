@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Supervise the PengVIn game and its selected Android provider."""
+from endpoint import tool_root
 import contextlib
 import json
 import struct
@@ -18,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 
 def command(mode):
     if mode == "virtual":
-        python = HERE.parents[1] / "build/pengvin/virtual-lab/venv/bin/python"
+        python = tool_root() / "virtual-lab/venv/bin/python"
         return [python, HERE / "virtual-server.py"]
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "fruitbridge"
     serial = (config / "usb-serial").read_text().strip()
@@ -34,16 +35,24 @@ def stop(child):
 
 
 def launch():
-    if sys.argv[1:] not in ([], ["--virtual"]):
+    attached = len(sys.argv) == 3 and sys.argv[1] == "--attached" and sys.argv[2] == str(os.getppid())
+    if not attached and sys.argv[1:] not in ([], ["--virtual"]):
         raise ValueError("Usage: launch.py [--virtual]")
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    with tempfile.TemporaryDirectory(dir=os.environ["XDG_RUNTIME_DIR"], prefix="fruitbridge-") as directory, contextlib.ExitStack() as stack:
+    with contextlib.ExitStack() as stack:
+        if attached:
+            directory = Path(os.environ["XDG_RUNTIME_DIR"]) / ("fruitbridge-title-" + sys.argv[2])
+            directory.mkdir(mode=0o700)
+            stack.callback(shutil.rmtree, directory)
+            os.environ["FRUITBRIDGE_TOOL_ROOT"] = str(data / "fruitbridge-pengvin/runtime/build/pengvin")
+        else:
+            directory = stack.enter_context(tempfile.TemporaryDirectory(dir=os.environ["XDG_RUNTIME_DIR"], prefix="fruitbridge-"))
         listeners = {}
         env = dict(os.environ, FRUITBRIDGE_MIC_SOCKET=str(Path(directory) / "mic"))
         for mode, key in (("physical", "FRUITBRIDGE_VIDEO_SOCKET"), ("virtual", "FRUITBRIDGE_VIRTUAL_SOCKET")):
             # Only advertise a provider that this installation can start.
             env.pop(key, None)
-            tools = HERE.parents[1] / "build/pengvin"
+            tools = tool_root()
             if mode == "physical":
                 usb = tools / "scrcpy-linux-x86_64-v5.1"
                 config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config") / "fruitbridge/usb-serial"
@@ -75,14 +84,18 @@ def launch():
         picker_socket.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
         devices = sources()
         env["FRUITBRIDGE_SOURCE_LABELS"] = json.dumps({"labels": [label for _, label in devices]})
-        game = subprocess.Popen([data / "PengVIn/current/pengvin", "run"], env=env)
+        (Path(directory) / "labels").write_text(env["FRUITBRIDGE_SOURCE_LABELS"])
+        env["FRUITBRIDGE_MEDIA_SOCKET"] = str(Path(directory) / "music")
+        game = None if attached else subprocess.Popen([data / "PengVIn/current/pengvin", "run"], env=env)
         active = child = None
         try:
-            while game.poll() is None:
+            while game is None or game.poll() is None:
                 if child is not None and child.poll() is not None:
                     active = child = None
-                ready, _, _ = select.select([picker_socket, *(s for s in listeners if s != active)], [], [], .2)
+                ready, _, _ = select.select([picker_socket, *([sys.stdin.buffer] if attached else []), *(s for s in listeners if s != active)], [], [], .2)
                 for listener in ready:
+                    if attached and listener is sys.stdin.buffer:
+                        return 0
                     if listener is picker_socket:
                         packet, creds, _, _ = listener.recvmsg(8, socket.CMSG_SPACE(12))
                         if len(packet) == 1 and packet[0] < len(devices) and creds and creds[0][:2] == (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
@@ -95,6 +108,8 @@ def launch():
                         continue
                     stop(child)
                     active = child = None
+                    # A crashed provider can leave its bound socket name behind.
+                    (Path(directory) / "music").unlink(missing_ok=True)
                     fd = listener.fileno()
                     try:
                         child = subprocess.Popen(command(listeners[listener]), pass_fds=(fd,),

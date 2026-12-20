@@ -193,6 +193,7 @@ local function draw(dt)
                 text("8   Toggle touch cursor",left,700,23,ink,false)
                 text("3   Volume down     4   Volume up",left,757,23,ink,false)
                 text("F5   Toggle virtual microphone",left,814,23,ink,false)
+                text("5 Previous   6 Play/pause   7 Next",left,872,22,ink,false)
             end
             text("Vibe coded by ftaj",left,948,20,muted,false)
             if version:sub(1,1) ~= "@" then Draw.text("v"..version,w-left,948,{size=20,color=muted,align="right"}) end
@@ -206,7 +207,7 @@ local function draw(dt)
             elseif session.setupRequired == "virtual" then
                 text("Check KVM, tools and Android profile.",left,419,22,muted,false)
             else
-                text("Start FruitBridge (PengVIn).",left,419,23,muted,false)
+                text("Check the supervisor or launcher.",left,419,23,muted,false)
             end
             text("See the installed mod README.",left,470,23,muted,false)
         elseif selected == 2 then

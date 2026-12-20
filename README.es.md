@@ -4,7 +4,7 @@
 
 Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Descargar FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1)
 
-Soy ftaj. FruitBridge es mi proyecto personal de código abierto. Lo hice con ayuda de IA desde el principio: yo elegí las funciones, tomé las decisiones y las probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6). Estoy aprendiendo a programar y agradezco los informes de errores.
+Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6). Estoy aprendiendo a programar y agradezco los informes de errores.
 
 FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
@@ -53,12 +53,7 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 **Cómo iniciar la versión 0.1.1.** El método actual es experimental: abre **FruitBridge (PengVIn)** desde el menú de aplicaciones de Linux. El acceso directo inicia el supervisor, que prepara las conexiones locales de Android y luego arranca PengVIn con tus mods habilitados. Si arrancas el juego desde el launcher normal, el icono de FruitBridge puede aparecer en iFruit, pero el juego no recibe esas conexiones y el teléfono puede quedarse en espera.
 
-**Plan para la próxima actualización:** permitir el arranque desde el launcher normal mediante dos entradas en el catálogo de mods de PengVIn:
-
-- **FruitBridge Mod** dependerá de **VISE** y de **FruitBridge Supervisor**.
-- **FruitBridge Supervisor** aparecerá como componente independiente que se podrá instalar desde el catálogo de mods del launcher.
-
-Estas dos entradas forman parte del diseño previsto para una versión futura.
+En la rama de desarrollo 0.1.2, los dos componentes del catálogo son **FruitBridge** (requiere VISE y FruitBridge Supervisor) y **FruitBridge Supervisor**. Tras configurar Android, inicia PengVIn normalmente con ambos activados. Elige un proveedor una vez. Con el juego en primer plano, usa las teclas superiores **5** para la canción anterior, **6** para pausar o reanudar y **7** para la siguiente, incluso con iFruit guardado. La aplicación Android debe admitir el comando. La versión publicada 0.1.1 sigue usando su acceso del escritorio.
 
 1. La propuesta para Browse instala el plugin y los archivos de configuración. Una vez disponible, cierra PengVIn tras instalarlo y abre el README del mod para configurar el supervisor. El paquete independiente sigue un recorrido separado.
 2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.

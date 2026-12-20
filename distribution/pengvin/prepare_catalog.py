@@ -13,7 +13,7 @@ def prepare(upstream, destination):
     entry = json.loads((HERE / "catalog-entry.draft.json").read_text())
     catalog = json.loads((upstream / "catalog.json").read_text())
     slug = entry["id"]
-    if catalog["schema_version"] != 1 or any(mod["id"] == slug for mod in catalog["mods"]):
+    if catalog["schema_version"] != 1 or any(mod["id"] in (slug, "fruitbridge-supervisor") for mod in catalog["mods"]):
         raise ValueError("Expected a schema 1 catalog without an existing FruitBridge entry")
     script = (upstream / "build.sh").read_text()
     anchor = "STANDALONE_MODS=(\n"
@@ -38,7 +38,14 @@ def prepare(upstream, destination):
         template = (P / "screen-test/fruitbridge_bars.luau").read_text()
         (mod / "scripts/fruitbridge_bars.luau").write_text(template.replace("@FRUITBRIDGE_VERSION@", version))
         copy(HERE / "catalog/README.md", mod / "README.md")
-        setup = mod / "setup"
+        supervisor = overlay / "fruitbridge-supervisor"
+        for name in ("Cargo.toml", "Cargo.lock", "mod.toml", "README.md"):
+            copy(HERE / "supervisor" / name, supervisor / name)
+        copy(HERE / "supervisor/lib.rs", supervisor / "src/lib.rs")
+        native_manifest = mod / "mod.toml"
+        native_manifest.write_text(native_manifest.read_text().replace('requires = ["vise"]',
+                                    'requires = ["vise", "fruitbridge-supervisor"]'))
+        setup = supervisor / "setup"
         for name in ("install.py", "local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):
             copy(HERE / name, setup / name)
         for name in HELPERS:
@@ -51,9 +58,17 @@ def prepare(upstream, destination):
         copy(ROOT / "references/VISE/LICENSE", setup / "notices/VISE-MIT.txt")
         sums = [f"{digest(p)}  {p.relative_to(setup)}\n" for p in sorted(setup.rglob("*")) if p.is_file()]
         (setup / "SHA256SUMS").write_text("".join(sums))
-        catalog["mods"].append(entry)
+        catalog["mods"].extend([{
+            "id": supervisor.name, "path": supervisor.name, "name": "FruitBridge Supervisor",
+            "version": version, "author": "ftaj", "category": "Runtime",
+            "summary": "Owns the Android provider session for the running PengVIn title.",
+            "description": "Starts provider supervision with the title and preserves local guest data.",
+            "library": "libfruitbridge_supervisor.so", "workspace": False, "cxx": False,
+            "requires": [], "notes": "See the installed README for one-time Android setup.",
+            "hotkeys": "", "upstream": entry["upstream"],
+        }, entry])
         (overlay / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False)+"\n")
-        (overlay / "build.sh").write_text(script.replace(anchor, anchor+f'  "{slug}:{entry["library"]}"\n'))
+        (overlay / "build.sh").write_text(script.replace(anchor, anchor+'  "fruitbridge-supervisor:libfruitbridge_supervisor.so"\n'+f'  "{slug}:{entry["library"]}"\n'))
         shutil.copymode(upstream / "build.sh", overlay / "build.sh")
         overlay.rename(destination)
 

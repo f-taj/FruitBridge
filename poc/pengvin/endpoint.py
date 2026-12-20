@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+from pathlib import Path
 import socket
 import tempfile
 
@@ -20,3 +21,8 @@ def endpoint():
             listener.listen(1)
             print(path, flush=True)
             yield listener
+
+
+def tool_root():
+    override = os.environ.get("FRUITBRIDGE_TOOL_ROOT")
+    return Path(override) if override else Path(__file__).resolve().parents[2] / "build/pengvin"

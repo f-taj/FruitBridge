@@ -1,4 +1,5 @@
 """Private single-user capture endpoint for the PengVIn preview."""
+from endpoint import tool_root
 import argparse
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import struct
 import sys
 import subprocess
 from endpoint import endpoint
-from media import physical_audio
+from media import physical_audio, music_controls
 import touch
 
 def stop_server(_signum, _frame):
@@ -26,8 +27,15 @@ parser.add_argument("--raw", action="store_true", help="Use the direct H.264 pre
 args = parser.parse_args()
 capture = ([sys.executable, str(Path(__file__).with_name("capture-raw.py").resolve())] if args.raw
            else [str(Path(__file__).with_name("capture-physical.sh").resolve())])
+def send_music(key):
+    adb = str(tool_root() / "scrcpy-linux-x86_64-v5.1/adb")
+    devices = subprocess.check_output([adb, "devices", "-l"], text=True, timeout=2)
+    if any(row.split()[:2] == [args.serial, "device"] and " usb:" in row for row in devices.splitlines()):
+        subprocess.run([adb, "-s", args.serial, "shell", "input", "keyevent", key], timeout=2, check=True)
+
+
 os.umask(0o077)
-with endpoint() as server, physical_audio(args.serial) as connect_audio:
+with endpoint() as server, physical_audio(args.serial) as connect_audio, music_controls(send_music):
     while True:
         client, _ = server.accept()
         with client:
@@ -43,7 +51,7 @@ with endpoint() as server, physical_audio(args.serial) as connect_audio:
                 with selectors.DefaultSelector() as events:
                     events.register(client, selectors.EVENT_READ)
                     pending = bytearray()
-                    adb = [str(Path(__file__).resolve().parents[2] / "build/pengvin/scrcpy-linux-x86_64-v5.1/adb"), "-s", args.serial]
+                    adb = [str(tool_root() / "scrcpy-linux-x86_64-v5.1/adb"), "-s", args.serial]
                     while proc.poll() is None:
                         if not events.select(0.25):
                             continue

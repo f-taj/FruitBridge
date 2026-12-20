@@ -2,7 +2,7 @@
 
 **Repository:** f-taj/FruitBridge
 
-**Description:** ftaj's personal, AI-assisted Android phone mod for PengVIn on Linux. Mirror a USB phone or use a persistent virtual Android inside iFruit. Inspired by Pocket-iOS.
+**Description:** Android on the native iFruit phone in PengVIn for Linux. Mirror a USB phone or use a persistent virtual Android inside iFruit. Inspired by Pocket-iOS.
 
 **Topics:** pengvin, vise, android, linux, nobara, scrcpy, game-mod, rust, luau
 
