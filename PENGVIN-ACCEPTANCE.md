@@ -66,10 +66,17 @@ Real background music commands, physical mode, orderly shutdown and the full res
 
 Top-row 3 and 4 formerly used the visible phone's frame connection. In the next candidate they use the same authenticated provider media socket as 5, 6 and 7. The virtual provider retains its Android volume adjustment path; the physical provider sends the Android volume key to its verified USB serial. The old touch packets remain accepted for compatibility.
 
-Both catalog crates built with Cargo quick, locked and offline. A simulated provider received all five commands in order after the video connection was closed. The real launcher session again booted the identified virtual guest and painted Android. While no further video updates were arriving, the guest's audio diagnostics recorded both ADJUST_RAISE and ADJUST_LOWER for STREAM_MUSIC, and the observed speaker index moved from 10 to 12. Real playback and owner confirmation for each key remain separate from those measurements.
+Both catalog crates built with Cargo quick, locked and offline. A simulated provider received all five commands in order after the video connection was closed. The real launcher session again booted the identified virtual guest and painted Android. While no further video updates were arriving, the guest's audio diagnostics recorded both ADJUST_RAISE and ADJUST_LOWER for STREAM_MUSIC, and the observed speaker index moved from 10 to 12. The owner subsequently confirmed that all five controls worked. Physical-device acceptance remains separate.
 
 The previous host-helper session left no owned provider, emulator or audio process after exit, but its runtime directory remained when the launcher was closed. The directory was archived after verifying those processes had exited. Complete shutdown cleanup and restart acceptance remain pending.
 
 Installed library SHA256:
 - libfruitbridge.so: 3daf1794c59dda96af0c01e10461c929cc00e3e34d8accd30513228c2120ed0f
 - libfruitbridge_supervisor.so: 47c501ee5eff8f901afde03d518348e1415606f80600d99f50ac89fb16038c82
+
+
+### Supervisor termination follow-up
+
+The owner confirmed all controls with the background volume candidate. After exit, its owned processes were gone, but the title-scoped socket directory was still present. A direct isolated SIGTERM test reproduced this: the previous supervisor exited with status -15 and retained the directory. The correction handles SIGTERM and SIGINT on the attached supervisor and exits its selection loop through the same provider shutdown and socket cleanup used for EOF. The providers ignore a second SIGTERM once they begin unwinding. Abrupt uncatchable termination can still leave runtime names; the session remains scoped to its own PID.
+
+With a simulated selected USB provider, the corrected attached supervisor exited successfully and removed its session directory in each of three cases: lifetime pipe EOF, SIGTERM, and SIGINT. Only the supervisor setup scripts changed; the two installed native binary hashes are the same as the background volume candidate. Actual close of the game and launcher is still a separate acceptance check.

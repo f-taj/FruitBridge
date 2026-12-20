@@ -204,6 +204,11 @@ def main():
                     print(f"Virtual session ended: {type(error).__name__}", file=sys.stderr)
 
 
+def stop_server(_signum, _frame):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, stop_server)
     main()

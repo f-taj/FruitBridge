@@ -5,6 +5,7 @@
 - Split the catalog UI and title-scoped supervisor into separate mods.
 - Start the supervisor through PengVIn’s manifest-authorized program helper so Android and ADB can use the host network while the game stays isolated.
 - Add focused top-row volume and music controls (3 through 7) for the current Android provider, including when the handset is hidden.
+- Route supervisor termination signals through provider shutdown and socket cleanup.
 
 ## 0.1.1 (unreleased)
 

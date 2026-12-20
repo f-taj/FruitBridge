@@ -8,6 +8,7 @@ from mic_sources import sources
 import os
 from pathlib import Path
 import select
+import signal
 import shutil
 import socket
 import subprocess
@@ -36,7 +37,15 @@ def stop(child):
 
 def launch():
     attached = len(sys.argv) == 3 and sys.argv[1] == "--attached"
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
     if attached:
+        signal.signal(signal.SIGTERM, request_stop)
+        signal.signal(signal.SIGINT, request_stop)
         title = sys.argv[2]
         if (not title.isdecimal() or int(title) <= 1
                 or Path(f"/proc/{title}").stat().st_uid != os.getuid()
@@ -97,11 +106,13 @@ def launch():
         game = None if attached else subprocess.Popen([data / "PengVIn/current/pengvin", "run"], env=env)
         active = child = None
         try:
-            while game is None or game.poll() is None:
+            while not stopping and (game is None or game.poll() is None):
                 if child is not None and child.poll() is not None:
                     active = child = None
                 ready, _, _ = select.select([picker_socket, *([sys.stdin.buffer] if attached else []), *(s for s in listeners if s != active)], [], [], .2)
                 for listener in ready:
+                    if stopping:
+                        break
                     if attached and listener is sys.stdin.buffer:
                         return 0
                     if listener is picker_socket:
@@ -116,6 +127,8 @@ def launch():
                         continue
                     stop(child)
                     active = child = None
+                    if stopping:
+                        break
                     # A crashed provider can leave its bound socket name behind.
                     (Path(directory) / "music").unlink(missing_ok=True)
                     fd = listener.fileno()
@@ -127,7 +140,7 @@ def launch():
                         print(exc, file=sys.stderr)
                         conn, _ = listener.accept()
                         conn.close()
-            return game.returncode
+            return 0 if attached else game.returncode
         finally:
             stop(child)
 

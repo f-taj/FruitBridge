@@ -15,6 +15,7 @@ import touch
 
 def stop_server(_signum, _frame):
     # Unwind the active capture before the game launcher reaps this helper.
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
     raise SystemExit(0)
 
 
