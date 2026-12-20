@@ -59,3 +59,8 @@ Las pruebas de 0.1.0 se hicieron en Nobara con PengVIn bd66bedcb0c3-fe183255, VI
 La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
 
 Para pedir ayuda, incluye las versiones, el paso exacto y unas líneas de registro sin datos personales. La guía explica cómo encontrarlas y desinstalar conservando tus datos. [Privacidad](PRIVACY.md) · [Créditos](CREDITS.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de Android virtual](VIRTUAL_ANDROID.md)
+
+## Contacto
+
+- Fluxer: `Ftaj#4162`
+- Discord: `ftaj_`

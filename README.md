@@ -77,3 +77,8 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 Send a sanitized report with FruitBridge version, PengVIn/VISE versions, OS, hardware, selected mode, settings, reproduction steps and relevant log excerpts. I can fix things more easily when I can reproduce them. See [contributing](CONTRIBUTING.md), [privacy](PRIVACY.md), [credits](CREDITS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 FruitBridge is independent of Rockstar Games, PengVIn, VISE, Google and Pocket-iOS. Visible credit to ftaj is appreciated. The project license decision and third-party notice review remain open.
+
+## Contact
+
+- Fluxer: `Ftaj#4162`
+- Discord: `ftaj_`
