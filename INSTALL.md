@@ -7,13 +7,13 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Installing FruitBridge today?** The published version is [0.1.0 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Under **Assets**, download `FruitBridge-PengVIn-0.1.0-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
+**Installing FruitBridge today?** The published version is [0.1.1 for PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1). Under **Assets**, download `FruitBridge-PengVIn-0.1.1-review.tar.gz` and `SHA256SUMS`. Extract the mod archive and open **INSTALL.md** for that version's instructions. The Android image is a separate download.
 
-**Trying 0.1.1?** This guide covers the development candidate. The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
+The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
 
 | My situation | What to do |
 |---|---|
-| First install, and I have the test archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
+| First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
 | I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.1, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
 | I already prepared Android with the previous installer | Before switching to Browse, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
 

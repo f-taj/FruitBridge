@@ -2,17 +2,17 @@
 
 ![Icono de FruitBridge](assets/fruitbridge-icon-256.png)
 
-Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Versión publicada 0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0)
+Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Descargar FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1)
 
 Soy ftaj. FruitBridge es mi proyecto personal de código abierto. Lo hice con ayuda de IA desde el principio: yo elegí las funciones, tomé las decisiones y las probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6). Estoy aprendiendo a programar y agradezco los informes de errores.
 
-**0.1.1 está en desarrollo y pendiente de pruebas.** FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
+FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
 ## ¿Es tu primera instalación?
 
-**0.1.1 está preparada como instalación completa.** Cuando esté publicada, podrás empezar directamente con esa versión aunque nunca hayas instalado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
+**FruitBridge 0.1.1 ya está disponible como instalador completo.** Puedes instalarla directamente aunque nunca hayas usado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
 
-Por ahora, la [descarga disponible es 0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). Si ya tienes un perfil Android preparado y quieres pasar a 0.1.1, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
+Si actualizas desde 0.1.0 y ya tienes un perfil Android, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
 
 **Para desarrolladores:** [compilación independiente](docs/pengvin-release-build.md), [receta del catálogo](docs/pengvin-catalog-request.md) y [cómo contribuir](CONTRIBUTING.md).
 

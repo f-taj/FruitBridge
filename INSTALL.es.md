@@ -7,13 +7,13 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**¿Quieres instalar FruitBridge hoy?** La versión publicada es [0.1.0 para PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). En **Assets**, descarga `FruitBridge-PengVIn-0.1.0-review.tar.gz` y `SHA256SUMS`. Extrae el paquete del mod y abre **INSTALL.es.md** para seguir las instrucciones de esa versión. La imagen de Android se descarga por separado.
+**¿Quieres instalar FruitBridge hoy?** La versión publicada es [0.1.1 para PengVIn](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1). En **Assets**, descarga `FruitBridge-PengVIn-0.1.1-review.tar.gz` y `SHA256SUMS`. Extrae el paquete del mod y abre **INSTALL.es.md** para seguir las instrucciones de esa versión. La imagen de Android se descarga por separado.
 
-**¿Estás probando 0.1.1?** Esta guía corresponde al candidato en desarrollo. El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. No necesitas instalar 0.1.0 antes. Elige tu caso:
+El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. No necesitas instalar 0.1.0 antes. Elige tu caso:
 
 | Mi situación | Qué hago |
 |---|---|
-| Primera instalación, tengo el paquete de prueba | Sigue los pasos 1 a 8. En el paso 5 elige **Paquete independiente**. |
+| Primera instalación, tengo el instalador | Sigue los pasos 1 a 8. En el paso 5 elige **Paquete independiente**. |
 | Instalé FruitBridge desde **Mods → Browse** | Cuando el catálogo ofrezca 0.1.1, usa **Desde Browse** en el paso 5. El catálogo instala el mod; tú preparas Android una vez. |
 | Ya preparé Android con el instalador anterior | Antes de pasar a Browse, cierra PengVIn y desinstala el mod con su instalador original. Conserva tu perfil. Si las herramientas y el perfil siguen instalados, pasa del paso 5 al 8. |
 

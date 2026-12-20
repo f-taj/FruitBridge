@@ -4,13 +4,13 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I vibe-coded this personal project with AI assistance from day one, made the design decisions and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Installation](INSTALL.md) · [Published 0.1.0](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.1](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.1) · [Changelog](CHANGELOG.md)
 
 ## Installing for the first time?
 
-**0.1.1 is designed as a full installation.** Once released, you can start directly with that version even if you have never installed FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
+**FruitBridge 0.1.1 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
 
-For now, [0.1.0 is the available download](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.0). If you already have an Android profile and plan to move to 0.1.1, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
+If you are upgrading from 0.1.0 and already have an Android profile, follow the [upgrade route](INSTALL.md#start-here) to keep your data.
 
 **For developers:** [standalone build instructions](docs/pengvin-release-build.md), [catalog recipe](docs/pengvin-catalog-request.md) and [contributing](CONTRIBUTING.md).
 
@@ -58,7 +58,7 @@ FruitBridge mode selector (screenshot from version 0.1.0).
 
 These two entries describe the planned design for a future version.
 
-**0.1.1 is an untested development revision.** The proposed PengVIn Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
+The proposed PengVIn Browse integration stages the plugin and a setup folder. After installation, close PengVIn, follow the installed README to configure the supervisor, then use **FruitBridge (PengVIn)** from the desktop menu. This starts the same game and enabled mods. The standalone installer is a separate route. [Step-by-step guide](INSTALL.md)
 
 The 0.1.0 reference used Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook was present in that run and is not a declared dependency. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PulseAudio-compatible session. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
 
