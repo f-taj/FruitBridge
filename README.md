@@ -14,6 +14,29 @@ For now, [0.1.0 is the available download](https://github.com/f-taj/FruitBridge/
 
 **For developers:** [standalone build instructions](docs/pengvin-release-build.md), [catalog recipe](docs/pengvin-catalog-request.md) and [contributing](CONTRIBUTING.md).
 
+## Screenshots from PengVIn
+
+| FruitBridge in the iFruit menu | Connected USB phone |
+|---|---|
+| [![FruitBridge in the iFruit menu](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg) | [![Connected USB phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) |
+
+<details>
+<summary>View the other six screenshots</summary>
+
+| Virtual Android home screen | Virtual Android app drawer |
+|---|---|
+| [![Virtual Android home screen](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg) | [![Virtual Android app drawer](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-apps.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-apps.jpg) |
+
+| Waiting for a USB phone | Starting Virtual Android |
+|---|---|
+| [![Waiting for a USB phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-waiting.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-waiting.jpg) | [![Starting Virtual Android](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-loading.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-loading.jpg) |
+
+| Microphone selection | Android version settings |
+|---|---|
+| [![Microphone selection](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg) | [![Android version settings](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg) |
+
+</details>
+
 ## Features
 
 - Choose Physical Android or Virtual Android in a single native app. Navigate with the touch cursor.

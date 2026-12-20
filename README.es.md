@@ -16,6 +16,29 @@ Por ahora, la [descarga disponible es 0.1.0](https://github.com/f-taj/FruitBridg
 
 **Para desarrolladores:** [compilación independiente](docs/pengvin-release-build.md), [receta del catálogo](docs/pengvin-catalog-request.md) y [cómo contribuir](CONTRIBUTING.md).
 
+## Capturas dentro de PengVIn
+
+| FruitBridge en el menú de iFruit | Móvil conectado por USB |
+|---|---|
+| [![FruitBridge en el menú de iFruit](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg) | [![Móvil conectado por USB](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) |
+
+<details>
+<summary>Ver las otras seis capturas</summary>
+
+| Pantalla de inicio de Android virtual | Aplicaciones de Android virtual |
+|---|---|
+| [![Pantalla de inicio de Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg) | [![Aplicaciones de Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-apps.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-apps.jpg) |
+
+| Esperando un móvil USB | Arranque de Android virtual |
+|---|---|
+| [![Esperando un móvil USB](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-waiting.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-waiting.jpg) | [![Arranque de Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-loading.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-loading.jpg) |
+
+| Selección de micrófono | Versión de Android en Ajustes |
+|---|---|
+| [![Selección de micrófono](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg) | [![Versión de Android en Ajustes](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg) |
+
+</details>
+
 ## Funciones y requisitos
 
 El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y audio compatible con PulseAudio. VISE es obligatorio. ViceHook estaba instalado en las pruebas de 0.1.0.
