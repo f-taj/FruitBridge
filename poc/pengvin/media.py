@@ -218,13 +218,14 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
 
 
 @contextlib.contextmanager
-def music_controls(dispatch):
-    """Accept only media keys from the game while this provider owns the session."""
+def media_controls(dispatch):
+    """Accept volume and playback keys from the game while this provider owns the session."""
     path = os.environ.get("FRUITBRIDGE_MEDIA_SOCKET")
     if not path:
         yield
         return
-    keys = {b"5": "KEYCODE_MEDIA_PREVIOUS", b"6": "KEYCODE_MEDIA_PLAY_PAUSE",
+    keys = {b"3": "KEYCODE_VOLUME_DOWN", b"4": "KEYCODE_VOLUME_UP",
+            b"5": "KEYCODE_MEDIA_PREVIOUS", b"6": "KEYCODE_MEDIA_PLAY_PAUSE",
             b"7": "KEYCODE_MEDIA_NEXT"}
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as control:
         control.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)

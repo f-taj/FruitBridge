@@ -140,7 +140,7 @@ impl NativeMod for Probe {
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
     fn on_key(&self, vk: u8, down: bool, repeats: u16, _: u8) -> bool {
-        if (0x35..=0x37).contains(&vk) && self.host.input().window_focused() && down && repeats == 0 {
+        if (0x33..=0x37).contains(&vk) && self.host.input().window_focused() && down && repeats == 0 {
             if let Some(path) = endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music")
                 && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
                 && socket.set_nonblocking(true).is_ok()
@@ -161,21 +161,12 @@ impl NativeMod for Probe {
             }
             return false;
         }
-        if !matches!(vk, 0x33 | 0x34 | 0x38) || !self.host.input().window_focused() {
+        if vk != 0x38 || !self.host.input().window_focused() {
             return false;
         }
         let mut t = self.trial.lock().unwrap();
         let m = MATCH.lock().unwrap();
         if !m.active || m.ambiguous || m.generation != t.generation || t.cached.is_empty() {
-            return false;
-        }
-        if vk == 0x33 || vk == 0x34 {
-            if let Some(live) = &t.live {
-                if down && repeats == 0 {
-                    live.gesture([if vk == 0x33 { 4 } else { 5 }, 0, 0]);
-                }
-                return true;
-            }
             return false;
         }
         if down && repeats == 0 {

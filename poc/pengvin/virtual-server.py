@@ -2,7 +2,7 @@
 from endpoint import tool_root, title_peer
 """Private PengVIn MMAP provider for the isolated Nobara AVD."""
 from endpoint import endpoint
-from media import music_controls, mic_control, playback, private_audio_devices
+from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import contextlib
@@ -118,11 +118,14 @@ def guest():
             with grpc.insecure_channel("127.0.0.1:8566") as channel:
                 stub = EmulatorControllerStub(channel)
                 metadata = (("authorization", "Bearer " + fields["grpc.token"]),)
-                def send_music(key):
+                def send_media(key):
                     if proc.poll() is None and shell("getprop", "ro.boot.qemu.avd_name") == name:
-                        shell("input", "keyevent", key)
+                        if key in ("KEYCODE_VOLUME_DOWN", "KEYCODE_VOLUME_UP"):
+                            adjust_volume(4 if key == "KEYCODE_VOLUME_DOWN" else 5)
+                        else:
+                            shell("input", "keyevent", key)
 
-                with music_controls(send_music), mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
+                with media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
                     yield stub, metadata
         finally:
             if proc.poll() is None and verified:

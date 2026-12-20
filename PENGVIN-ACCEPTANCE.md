@@ -61,3 +61,15 @@ The installed library SHA256 values were:
 - libfruitbridge_supervisor.so: 0af9c44e4822d77596791a76410658164bcb26912dcde827503edbc8e8010658
 
 Real background music commands, physical mode, orderly shutdown and the full restart gate remain to be validated on this correction.
+
+### Background volume correction
+
+Top-row 3 and 4 formerly used the visible phone's frame connection. In the next candidate they use the same authenticated provider media socket as 5, 6 and 7. The virtual provider retains its Android volume adjustment path; the physical provider sends the Android volume key to its verified USB serial. The old touch packets remain accepted for compatibility.
+
+Both catalog crates built with Cargo quick, locked and offline. A simulated provider received all five commands in order after the video connection was closed. The real launcher session again booted the identified virtual guest and painted Android. While no further video updates were arriving, the guest's audio diagnostics recorded both ADJUST_RAISE and ADJUST_LOWER for STREAM_MUSIC, and the observed speaker index moved from 10 to 12. Real playback and owner confirmation for each key remain separate from those measurements.
+
+The previous host-helper session left no owned provider, emulator or audio process after exit, but its runtime directory remained when the launcher was closed. The directory was archived after verifying those processes had exited. Complete shutdown cleanup and restart acceptance remain pending.
+
+Installed library SHA256:
+- libfruitbridge.so: 3daf1794c59dda96af0c01e10461c929cc00e3e34d8accd30513228c2120ed0f
+- libfruitbridge_supervisor.so: 47c501ee5eff8f901afde03d518348e1415606f80600d99f50ac89fb16038c82

@@ -71,7 +71,7 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Android view | Tab or D-pad up | Return to the mode menu |
 | Microphone list | Tab or top face button | Back |
 | Android view | 8, top number row | Toggle the touch cursor |
-| Focused live Android view | 3 / 4, top number row | Volume down / up |
+| Game focused, Android provider active | 3 / 4, top number row | Volume down / up, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
 ## Troubleshooting and limitations

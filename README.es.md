@@ -57,7 +57,7 @@ En la rama de desarrollo 0.1.2, los dos componentes del catálogo son **FruitBri
 
 1. La propuesta para Browse instala el plugin y los archivos de configuración. Una vez disponible, cierra PengVIn tras instalarlo y abre el README del mod para configurar el supervisor. El paquete independiente sigue un recorrido separado.
 2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.
-3. Inicia **FruitBridge (PengVIn)** desde el menú de aplicaciones. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen y **F5** controla el silencio del micrófono virtual.
+3. Inicia **FruitBridge (PengVIn)** desde el menú de aplicaciones. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen incluso con el teléfono guardado, mientras el juego esté en primer plano y **F5** controla el silencio del micrófono virtual.
 4. Para usar tu teléfono USB, sigue los pasos de **Physical Android** de la [guía en español](INSTALL.es.md#physical-android-usar-tu-propio-móvil). Puedes elegir el micrófono del PC en el selector del modo virtual. Al guardar el teléfono puede continuar el audio; cambiar de proveedor puede cerrar la sesión virtual. El almacenamiento es persistente.
 
 ## Compatibilidad y límites
