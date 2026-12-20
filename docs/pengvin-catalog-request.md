@@ -1,6 +1,6 @@
 # PengVIn mod catalog integration for 0.1.2
 
-FruitBridge 0.1.0 shipped as a standalone review archive. Browse expects a different layout. The proposed schema 1 source entry uses id and path `fruitbridge`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
+Browse uses its catalog source layout for both FruitBridge components. The proposed schema 1 source entry uses id and path `fruitbridge`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
 
 ## Prepare the catalog change
 

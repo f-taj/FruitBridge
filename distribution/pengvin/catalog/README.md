@@ -25,6 +25,6 @@ If it returns without errors, open the matching full guide in that folder. Use [
 
 After setup, start PengVIn normally with all three mods enabled. Open iFruit, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away.
 
-If Android does not start, check the setup, device authorization and enabled mods. The old FruitBridge desktop entry is unnecessary in 0.1.2.
+If Android does not start, check the setup, device authorization and enabled mods.
 
-**Upgrading from 0.1.1:** uninstall the older standalone mod with its original installer before installing the catalog version. Keep the Android profile; the setup guide explains how to reuse it. For removing the catalog version, run the setup uninstaller first, then remove the mods in Browse. Your Android userdata remains on disk.
+If you already have a managed standalone installation, uninstall it with its installer before switching to Browse. Keep your Android profile. To remove the catalog version, run the setup uninstaller first, then remove the mods in Browse. Your Android userdata remains on disk.

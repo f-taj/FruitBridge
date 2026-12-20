@@ -12,7 +12,6 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 **FruitBridge 0.1.2 ya está disponible como instalador completo.** Puedes instalarla directamente aunque nunca hayas usado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
 
-Si actualizas desde una versión anterior y ya tienes un perfil Android, consulta la [ruta de actualización](INSTALL.es.md#empieza-aquí) para conservar tus datos.
 
 Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA que te ayude con la instalación. Esto hará que todo sea mucho más sencillo.
 
@@ -20,9 +19,9 @@ Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA
 
 ## Capturas dentro de PengVIn
 
-<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg" alt="Selector de modos de FruitBridge (captura de la versión 0.1.0)" width="360"></a>
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mode-selector.jpg" alt="Selector de modos de FruitBridge" width="360"></a>
 
-Selector de modos de FruitBridge (captura de la versión 0.1.0).
+Selector de modos de FruitBridge.
 
 | FruitBridge en el menú de iFruit | Móvil conectado por USB |
 |---|---|
@@ -47,11 +46,11 @@ Selector de modos de FruitBridge (captura de la versión 0.1.0).
 
 ## Funciones y requisitos
 
-El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y audio compatible con PulseAudio. VISE es obligatorio. ViceHook estaba instalado en las pruebas de 0.1.0.
+El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y audio compatible con PulseAudio. VISE es obligatorio. ViceHook es opcional.
 
 ## Instalar y probar
 
-**0.1.2:** activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicial, inicia el juego desde el launcher normal. El supervisor solicita acceso de red para Android mediante la API del runtime. FruitBridge 0.1.1 sigue usando el antiguo acceso directo. La inclusión de los dos mods en Browse está pendiente.
+**0.1.2:** activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicial, inicia el juego desde el launcher normal. El supervisor solicita acceso de red para Android mediante la API del runtime. La inclusión de los dos mods en Browse está pendiente.
 
 1. Instala ambos mods mediante el paquete completo o, cuando estén disponibles, desde Browse.
 2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.
@@ -64,7 +63,7 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 **Juegos Android:** El soporte para juegos en Android virtual sigue en desarrollo. La compatibilidad con el emulador varía según el título, así que no puedo garantizar que cada juego arranque o funcione correctamente. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
-Las pruebas de 0.1.0 se hicieron en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0, ViceHook, Ryzen 7 7700 y Radeon RX 9070 XT. El propietario confirmó imagen y toque; se registraron tres arranques. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
+Probé la versión actual en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Confirmé el arranque desde el launcher, imagen y toque en ambos modos y los controles multimedia. El registro de aceptación describe las pruebas pendientes. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
 
 La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
 

@@ -1,6 +1,6 @@
 # PengVIn local acceptance record
 
-## Candidate and installation
+## Historical laboratory baseline (different native binary)
 
 Nobara Linux x86_64, Ryzen 7 7700, Radeon RX 9070 XT, 32 GiB system RAM, PengVIn bd66bedcb0c3-fe183255, VISE 0.8.0 with ViceHook installed. Native library SHA256 a80065f8f5529e210b103d14cbe5ed0a5efcfc4892c9a6b25bb5fc66b38832d3. Android 16 Play x86_64 revision 7, KVM, host graphics, 2 vCPUs, 3072 MiB, 512 × 1024 at a target of 30 updates/s.
 

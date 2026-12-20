@@ -7,15 +7,15 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.2.** Use the complete `FruitBridge-PengVIn-0.1.2-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available. Version 0.1.1 remains available with its own instructions.
+**Install FruitBridge 0.1.2.** Use the complete `FruitBridge-PengVIn-0.1.2-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
-The standalone package installs FruitBridge on a PC that has never had the mod. You can start here without installing 0.1.0 first. Choose your route:
+The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
 | My situation | What to do |
 |---|---|
 | First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
 | I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.2, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
-| I already prepared Android with the previous installer | Before upgrading, close PengVIn and uninstall the mod with its original installer. Keep your profile. If the tools and profile are still installed, go from step 5 to step 8. |
+| I already have a compatible Android profile | Keep the profile and reuse it at step 8. |
 
 **First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** use the ordinary PengVIn launcher with FruitBridge, FruitBridge Supervisor and VISE enabled.
 
@@ -55,7 +55,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The 0.1.0 reference used 0.8.0. Version 0.1.2 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.2 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -181,7 +181,7 @@ python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME
 Expect **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** If it reports an existing installation, stop and read the rollback section below. If it reports missing tools or the wrong VISE version, fix the named requirement and retry.
 
 1. Open PengVIn's launcher and enable **FruitBridge**, **FruitBridge Supervisor** and **VISE** in Mods.
-2. Start the game from the normal launcher. The supervisor uses PengVIn's program helper with network permission for Android. The old desktop shortcut is no longer needed.
+2. Start the game from the normal launcher. The supervisor uses PengVIn's program helper with network permission for Android.
 3. Load a playable scene and open the character's iFruit phone using your usual game control. Open **FruitBridge**, highlight **Virtual Android** with the arrow keys or D-pad, and confirm with **Enter** or the bottom face button. **Starting Virtual Android** / **Waiting for first frame** can appear during the first boot.
 4. When Android appears on the 3D handset, press **8 on the top number row** to enable the touch cursor. Move the mouse and left-click a harmless Android icon. If the app opens, both the picture and touch work. Press **8** again to release the cursor; **Tab** or **D-pad up** returns to the FruitBridge mode menu. You can stop here without signing in to Google.
 

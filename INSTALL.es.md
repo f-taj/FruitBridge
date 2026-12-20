@@ -7,15 +7,15 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.2.** Usa el paquete completo `FruitBridge-PengVIn-0.1.2-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles. La versión 0.1.1 sigue disponible con sus propias instrucciones.
+**Instalar FruitBridge 0.1.2.** Usa el paquete completo `FruitBridge-PengVIn-0.1.2-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
-El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. No necesitas instalar 0.1.0 antes. Elige tu caso:
+El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
 | Mi situación | Qué hago |
 |---|---|
 | Primera instalación, tengo el instalador | Sigue los pasos 1 a 8. En el paso 5 elige **Paquete independiente**. |
 | Instalé FruitBridge desde **Mods → Browse** | Cuando el catálogo ofrezca 0.1.2, usa **Desde Browse** en el paso 5. El catálogo instala el mod; tú preparas Android una vez. |
-| Ya preparé Android con el instalador anterior | Antes de actualizar, cierra PengVIn y desinstala el mod con su instalador original. Conserva tu perfil. Si las herramientas y el perfil siguen instalados, pasa del paso 5 al 8. |
+| Ya tengo un perfil Android compatible | Conserva el perfil y reutilízalo en el paso 8. |
 
 **Solo la primera vez:** compruebas que el PC puede ejecutar Android, preparas las herramientas y eliges la imagen. **Cada vez que juegues:** abre PengVIn normalmente desde su launcher y deja activados FruitBridge, FruitBridge Supervisor y VISE.
 
@@ -55,7 +55,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La referencia 0.1.0 usó VISE 0.8.0. La versión 0.1.2 se ha probado con VISE 0.9.1. Las otras versiones admitidas por el instalador requieren validación independiente. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La versión 0.1.2 se ha probado con VISE 0.9.1. Las otras versiones admitidas por el instalador requieren validación independiente. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
 ## 3. Comprueba las herramientas de Linux
 
@@ -181,7 +181,7 @@ python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME
 Debe aparecer **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** Si indica que ya hay una instalación, detente y lee la sección de restauración. Si falta una herramienta o la versión de VISE no coincide, corrige lo que indique el mensaje y vuelve a intentar.
 
 1. Abre el launcher de PengVIn y activa **FruitBridge**, **FruitBridge Supervisor** y **VISE** en Mods.
-2. Inicia el juego desde el launcher habitual. El supervisor usa la API de PengVIn con permiso de red para Android; no hace falta el acceso directo antiguo.
+2. Inicia el juego desde el launcher habitual. El supervisor usa la API de PengVIn con permiso de red para Android.
 3. Carga una escena jugable y abre el iFruit del personaje con tu control habitual del juego. Abre **FruitBridge**, marca **Virtual Android** con las flechas o la cruceta y confirma con **Enter** o el botón frontal inferior del mando. En el primer arranque pueden aparecer **Starting Virtual Android** y **Waiting for first frame**.
 4. Cuando aparezca Android en la pantalla 3D, pulsa **8 en la fila superior del teclado** para activar el cursor táctil. Mueve el ratón y haz clic izquierdo en un icono de Android. Si se abre la aplicación, funcionan tanto la imagen como el toque. Pulsa **8** otra vez para soltar el cursor; **Tab** o **arriba en la cruceta** vuelve al selector de FruitBridge. Puedes terminar la prueba sin iniciar sesión en Google.
 
