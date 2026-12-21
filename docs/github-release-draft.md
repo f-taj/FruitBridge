@@ -8,4 +8,4 @@
 
 **Release title:** FruitBridge 0.1.3 for PengVIn
 
-The 0.1.3 release candidate includes the full installer with both native mods. Android profiles from earlier versions can be reused. See [installation](../INSTALL.md), [changelog](../CHANGELOG.md) and [acceptance results](../PENGVIN-ACCEPTANCE.md).
+The 0.1.3 release includes the full installer with both native mods. Android profiles from earlier versions can be reused. See [installation](../INSTALL.md), [changelog](../CHANGELOG.md) and [acceptance results](../PENGVIN-ACCEPTANCE.md).

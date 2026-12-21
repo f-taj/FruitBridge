@@ -52,7 +52,7 @@ FruitBridge mode selector.
 
 enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. [Step-by-step guide](INSTALL.md).
 
-The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
+The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md) The owner also confirmed the 0.1.3 virtual image, touch and media controls, with an average of 29.79 accepted video updates per second.
 
 ## Configure physical USB
 
