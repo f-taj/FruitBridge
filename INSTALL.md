@@ -202,6 +202,37 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
+## Optional: access Android through ADB
+
+FruitBridge 0.1.3 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
+
+For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
+
+```bash
+ps -u "$(id -un)" -o pid,args | grep '[a]db -L tcp:.*nodaemon server'
+```
+
+Find the FruitBridge process whose path contains `fruitbridge-pengvin/runtime/build/pengvin`. For Virtual Android the path contains `virtual-lab`; for Physical Android it contains `scrcpy-linux-x86_64-v5.1`. Copy the number after `-L tcp:`. The number changes between sessions. If there is no matching server, open the selected Android provider first. If several match, identify the correct provider before continuing.
+
+For **Virtual Android**, run the following block in the same terminal. Paste the port when prompted. It should list `emulator-5584` as a device. The last command checks whether Android has completed booting and should print `1`.
+
+```bash
+read -rp 'FruitBridge ADB port: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/virtual-lab/sdk/platform-tools/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
+```
+
+For **Physical Android**, use the ADB executable from scrcpy instead:
+
+```bash
+read -rp 'FruitBridge ADB port: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+```
+
+Use the serial of your own authorized phone for any further ADB command. If a USB device is already held by another ADB application, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
+
 ## If something goes wrong
 
 ### Supervisor reports "Network is unreachable"
@@ -252,4 +283,4 @@ Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/d
 python3 install.py uninstall
 ```
 
-**Still to confirm before publication:** the official FruitBridge package and checksum download location, and a maintainer-verified way for new users to obtain the exact signed PengVIn build if upstream has moved on. Other distributions need independent testing.
+**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). The guide identifies the PengVIn build used for testing. If your launcher supplies a different build, compatibility requires separate validation. Other Linux distributions also require independent testing.

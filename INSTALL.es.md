@@ -191,7 +191,7 @@ Este modo muestra en iFruit la pantalla **en directo de tu Android conectado por
 
 1. **Instala el transporte USB.** En una instalación nueva, cierra PengVIn y abre la terminal en la carpeta de `install.py` del paso 5. Para instalar **solo el modo físico**, ejecuta `python3 install.py install`. Para instalar **ambos modos**, prepara primero el perfil virtual y usa el comando del paso 8 quitando `--skip-physical`. Cuando el instalador te ofrezca scrcpy 5.1, revisa la fuente y escribe `DOWNLOAD` si aceptas. El instalador verifica el archivo e instala las herramientas para tu usuario. Si ya instalaste solo el modo virtual, sigue las instrucciones de desinstalación de esta guía antes de reinstalar ambos modos; conserva tu perfil Android.
 2. **Autoriza tu móvil.** Activa las opciones de desarrollador en los ajustes de Android (en muchos modelos, pulsa siete veces **Número de compilación**). Dentro de esas opciones activa **Depuración USB**. Conecta el móvil desbloqueado con un cable que admita datos y acepta **Permitir depuración USB** si reconoces tu PC.
-3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando enumera los dispositivos. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
+3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando inicia un servidor ADB temporal de FruitBridge. Pulsa Enter cuando el móvil esté conectado y autorizado para mostrar los dispositivos USB. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
 
 ```bash
 python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
@@ -201,6 +201,37 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 ```
 
 4. **Abre tu móvil en iFruit.** Activa FruitBridge, FruitBridge Supervisor y VISE, inicia PengVIn normalmente y elige **iFruit → FruitBridge → Physical Android**. Pulsa **8** en la fila superior, haz clic en Ajustes y comprueba que también se abre en el móvil. Pulsa **8** otra vez para soltar el cursor.
+
+## Opcional: acceder a Android mediante ADB
+
+FruitBridge 0.1.3 inicia un servidor ADB independiente para el modo Android seleccionado, en un puerto privado de la interfaz local. No necesitas iniciar ADB manualmente para jugar. El comando de detección USB anterior también crea un servidor temporal y lo cierra al terminar. Android Studio y otras aplicaciones conservan sus propias sesiones de ADB.
+
+Para realizar comprobaciones avanzadas mientras FruitBridge está abierto, entra en Android desde iFruit, abre una terminal de Linux y ejecuta:
+
+```bash
+ps -u "$(id -un)" -o pid,args | grep '[a]db -L tcp:.*nodaemon server'
+```
+
+Busca el proceso de FruitBridge cuya ruta contenga `fruitbridge-pengvin/runtime/build/pengvin`. En Android virtual contiene `virtual-lab`; en Android físico contiene `scrcpy-linux-x86_64-v5.1`. Copia el número que aparece después de `-L tcp:`. Ese número cambia entre sesiones. Si no aparece el servidor, abre primero el modo Android que quieres consultar. Si aparecen varios, identifica el que corresponda antes de continuar.
+
+Para **Android virtual**, ejecuta este bloque en la misma terminal. Introduce el puerto cuando se te pida. Debe aparecer `emulator-5584` como dispositivo. El último comando comprueba si Android ha terminado de arrancar y debe mostrar `1`.
+
+```bash
+read -rp 'Puerto ADB de FruitBridge: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/virtual-lab/sdk/platform-tools/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
+```
+
+Para **Android físico**, usa el ejecutable ADB de scrcpy:
+
+```bash
+read -rp 'Puerto ADB de FruitBridge: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+```
+
+Para cualquier otro comando ADB, selecciona el identificador de tu propio teléfono autorizado. Si otra aplicación ADB está usando el dispositivo USB, ciérrala o libera su conexión antes de volver a conectar el móvil. Ejecuta estos comandos solo mientras esté activo el servidor correspondiente de FruitBridge. FruitBridge cierra su servidor al terminar el modo Android. Evita ejecutar `adb kill-server` contra el servidor ADB del sistema o exponer el puerto a la red.
 
 ## Si algo sale mal
 
@@ -235,8 +266,6 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 
 Las teclas de volumen, música y micrófono son configurables en **Hotkeys** de PengVIn. No consumen las pulsaciones del juego.
 
-Si otra aplicación ADB tiene el móvil por USB, ciérrala y libera el dispositivo antes de repetir la detección. El comando abre un servidor temporal; pulsa Enter cuando el móvil esté listo.
-
 **Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
 
 ```bash
@@ -252,4 +281,4 @@ Indica versiones de FruitBridge, PengVIn y VISE, distribución, GPU y controlado
 python3 install.py uninstall
 ```
 
-**Por confirmar antes de publicar:** la ubicación oficial para descargar el paquete de FruitBridge y su suma de verificación, y una vía verificada por el responsable para obtener la compilación firmada exacta de PengVIn si el proyecto ya distribuye otra. Falta probar otras distribuciones de forma independiente.
+**Descargas y compatibilidad.** Obtén el instalador, las fuentes y las sumas de verificación desde [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). La guía identifica la compilación de PengVIn que se probó. Si tu lanzador proporciona otra, deberá validarse por separado. Otras distribuciones de Linux también requieren pruebas independientes.

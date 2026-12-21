@@ -56,7 +56,7 @@ The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe18
 
 ## Configure physical USB
 
-Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone.
+Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. FruitBridge 0.1.3 owns a separate local ADB server for each Android provider. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
 
 ## Default controls
 
@@ -70,13 +70,15 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
+Media and microphone keys can be reassigned in PengVIn’s **Hotkeys** tab. They no longer consume normal game key presses.
+
 ## Troubleshooting and limitations
 
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
 
 **Android games:** Game support in Virtual Android is still in development. Emulator compatibility varies by title, so I can’t guarantee that a game will launch or run correctly. In Physical Android mode, games run on your own phone.
 
-- **No phone image.** Start the FruitBridge launcher, check mod enablement and USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
+- **No phone image.** Start PengVIn normally with the three required mods enabled, and check USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
 - **Audio or microphone issues.** Check desktop audio routing and the selected recording source. Calls in the native Fluxer app can sound low-quality. In a PengVIn test, the other person’s voice was clear, but the microphone audio they received was distorted and cut out. Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
