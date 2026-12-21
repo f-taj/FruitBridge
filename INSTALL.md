@@ -55,7 +55,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.2 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.3 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 

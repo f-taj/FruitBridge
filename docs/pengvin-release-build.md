@@ -1,6 +1,6 @@
 # Building FruitBridge for PengVIn
 
-Use Linux x86_64, Python 3.11+, GCC C++20, Rust 1.100.1 and Cargo. The catalog SDK supplies pengvin-mod and vise-bridge. Use the PengVIn source checkout at bd66bedc for the GPL text. The reference catalog revision for the verified binaries is f47c6a6.
+Use Linux x86_64, Python 3.11+, GCC C++20, Rust 1.100.1 and Cargo. The catalog SDK supplies pengvin-mod and vise-bridge. Use the PengVIn source checkout at bd66bedc for the GPL text. The verified 0.1.3 binaries link the catalog SDK at [f3ec0e14786e1981fb9481d2fe420dad84fb577f](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f). The corresponding [pengvin-mod source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f/sdk/pengvin-mod) and [vise-bridge source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f/vise-bridge) are available at that revision. The locked registry dependencies are recorded in the two Cargo.lock files and are available from crates.io.
 
 Build both native components using the same source layout as the catalog:
 
