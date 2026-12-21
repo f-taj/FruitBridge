@@ -14,3 +14,11 @@ For the 0.1.2 launcher fix, reviewed pengvin-mod/src/programs.rs, pengvin-loader
 Shutdown follow-up: reviewed PengVIn bd66bedc crates/pengvin-win32/src/psm.rs and apps/pengvin/src/run/child.rs. These establish the title suspend/exit deadlines and final process group termination. Technical reference for early retirement of the private IPC directory. No runtime source incorporated or changed.
 
 Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1.2 submission. Both standalone Cargo recipes compiled against its adjacent SDK. The source change uses the same catalog staging format and upstream notices. Reference: PengVIn community mod catalog, main; current public fork is managed independently of the FruitBridge repository.
+
+
+## Catalog review updates
+
+- ftaj approved GPL-3.0-or-later for original FruitBridge code. The full license text comes from the inspected PengVIn repository LICENSE (GNU GPL v3, FSF 2007). VISE's MIT text remains verbatim.
+- PengVIn community catalogue, `f3ec0e14786e1981fb9481d2fe420dad84fb577f`: SDK action API, native host program API and packaging layout consulted. [Repository](https://git.gtahub.st/pengvin-community/pengvin-community-mods).
+- PipeWire developers, pw-cli manual (1.6.12), accessed 2026-12-21. Reference for interactive client-owned nodes. No external code copied. [Manual](https://docs.pipewire.org/page_man_pw-cli_1.html). The runtime uses locally installed PipeWire tools.
+- Google LLC Android SDK License Agreement §§3.1, 3.4 and 3.5, reviewed 2026-12-21. [Terms](https://developer.android.com/studio/terms). No SDK component is bundled.

@@ -1,6 +1,6 @@
 # Building FruitBridge for PengVIn
 
-Use Linux x86_64, Python 3.11+, GCC C++20, Rust 1.100.1 and Cargo. The catalog SDK supplies pengvin-mod and vise-bridge. Use the PengVIn source checkout at bd66bedc for the GPL text. The reference catalog revision for the verified binaries is f47c6a6.
+Use Linux x86_64, Python 3.11+, GCC C++20, Rust 1.100.1 and Cargo. The catalog SDK supplies pengvin-mod and vise-bridge. Use the PengVIn source checkout at bd66bedc for the GPL text. The verified 0.1.3 binaries link the catalog SDK at [f3ec0e14786e1981fb9481d2fe420dad84fb577f](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f). The corresponding [pengvin-mod source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f/sdk/pengvin-mod) and [vise-bridge source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f3ec0e14786e1981fb9481d2fe420dad84fb577f/vise-bridge) are available at that revision. The locked registry dependencies are recorded in the two Cargo.lock files and are available from crates.io.
 
 Build both native components using the same source layout as the catalog:
 
@@ -13,4 +13,4 @@ Use a populated locked Cargo cache; add --fetch-crates if necessary. To package 
 
 The complete installer contains mod/ and supervisor/ plus user setup scripts. It installs both native components into PengVIn's Mods folder, preserves the user's Android profile and leaves mod enablement to the launcher. The catalog's setup action installs only per-user tools. Source review files, build scripts, notices and SHA256 manifests accompany the package.
 
-The public artifacts must preserve applicable notices and provide corresponding source for linked dependencies. External SDK tools, Android images, and user data stay outside the package. The project license decision and external image terms remain documented in the notices and VIRTUAL_ANDROID.md.
+The public artifacts must preserve applicable notices and provide corresponding source for linked dependencies. External SDK tools, Android images, and user data stay outside the package. The GPL-3.0-or-later license and external image terms are documented in the notices and VIRTUAL_ANDROID.md.

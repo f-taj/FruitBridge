@@ -1,6 +1,6 @@
 # Privacy and local data
 
-The reviewed PengVIn launcher creates a private temporary directory under XDG_RUNTIME_DIR. It passes Unix socket paths to the game and starts the selected helper on demand. Microphone selection uses Unix sender credentials. The USB helper enumerates ADB devices, checks the configured USB serial and communicates with the authorized device, including staging the scrcpy server. Local ADB may also be used by other software. Do not expose ADB, emulator control or game sockets to a network.
+The reviewed PengVIn launcher creates a private temporary directory under XDG_RUNTIME_DIR. It passes Unix socket paths to the game and starts the selected helper on demand. Microphone selection uses Unix sender credentials. The USB helper enumerates ADB devices, checks the configured USB serial and communicates with the authorized device, including staging the scrcpy server. Each provider uses a separate loopback-only ADB server and stops its own server. Other applications retain their own ADB sessions. Do not expose ADB, emulator control or game sockets to a network.
 
 The virtual helper starts its managed emulator with token-protected gRPC and -no-metrics. The AVD stores files, apps, account tokens and settings outside the mod package. Its apps, Google services when installed, PengVIn and the operating system follow their own network and privacy settings. The physical device stays under its owner's settings.
 

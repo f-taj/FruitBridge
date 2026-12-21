@@ -13,8 +13,8 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 P = ROOT / "poc/pengvin"
-HELPERS = "launch.py physical-server.py virtual-server.py capture-physical.sh capture-raw.py direct_touch.py touch.py endpoint.py media.py mic_sources.py audio_activity.py".split()
-DOCS = "README.md README.es.md INSTALL.es.md CREDITS.md THIRD_PARTY_NOTICES.md CHANGELOG.md PRIVACY.md CONTRIBUTING.md VIRTUAL_ANDROID.md INSTALL.md SECURITY.md PENGVIN-ACCEPTANCE.md".split()
+HELPERS = "launch.py physical-server.py virtual-server.py capture-raw.py direct_touch.py private_adb.py endpoint.py media.py mic_sources.py audio_activity.py".split()
+DOCS = "LICENSE README.md README.es.md INSTALL.es.md CREDITS.md THIRD_PARTY_NOTICES.md CHANGELOG.md PRIVACY.md CONTRIBUTING.md VIRTUAL_ANDROID.md INSTALL.md SECURITY.md PENGVIN-ACCEPTANCE.md".split()
 
 
 def copy(src, dst):
@@ -79,9 +79,9 @@ def main():
                 binary = src/"target/quick"/library
             target = bundle/folder
             copy(binary, target/library)
-            for name in ("mod.toml", "README.md"):
+            for name in ("mod.toml", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"):
                 copy(src/name, target/name)
-            for name in ("scripts", "setup"):
+            for name in ("scripts", "setup", "notices"):
                 if (src/name).is_dir():
                     shutil.copytree(src/name, target/name)
     for name in HELPERS:
@@ -96,7 +96,7 @@ def main():
         for name in ("docs/source-register.md", "docs/pengvin-release-build.md", "docs/github-release-draft.md", "docs/pengvin-catalog-request.md",
                      "distribution/pengvin/catalog-entry.draft.json"):
             copy(ROOT / name, base / name)
-    for name in ("local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):
+    for name in ("local_rom.py", "virtual-wheels.json"):
         copy(HERE / name, bundle / name)
     from prepare_source_review import FILES
     for name in FILES:

@@ -1,20 +1,20 @@
 # Install FruitBridge on Linux
 
-[Español](INSTALL.es.md) · [Project overview](README.md)
+[Español](INSTALL.es.md) · [Project overview](https://github.com/f-taj/FruitBridge)
 
 FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide sets up **Virtual Android with Google Play**. You do not need a physical phone, root access to Android, or a Google login to check that the screen and touch work.
 
 
 ## Start here
 
-**Install FruitBridge 0.1.2.** Use the complete `FruitBridge-PengVIn-0.1.2-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.3.** Use the complete `FruitBridge-PengVIn-0.1.3-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
 | My situation | What to do |
 |---|---|
 | First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
-| I installed FruitBridge from **Mods → Browse** | Once the catalog offers 0.1.2, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
+| I installed FruitBridge from **Mods → Browse** | Once the catalog offers FruitBridge, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
 | I already have a compatible Android profile | Keep the profile and reuse it at step 8. |
 
 **First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** use the ordinary PengVIn launcher with FruitBridge, FruitBridge Supervisor and VISE enabled.
@@ -55,23 +55,23 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.2 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.3 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
-**Nobara / Fedora.** In the same terminal, run the block below. Python runs the installer (3.11 or newer); the preselected Android helper downloads specifically need **CPython 3.14**. FFmpeg handles video in physical mode and is checked even for a virtual-only installation. The PulseAudio-compatible tools connect sound and microphone to your desktop audio session.
+**Nobara / Fedora.** In the same terminal, run the block below. Python runs the installer (3.11 or newer); the preselected Android helper downloads specifically need **CPython 3.14**. FFmpeg handles video in physical mode and is checked even for a virtual-only installation. PipeWire and its PulseAudio-compatible tools connect sound and microphone to your desktop audio session. Virtual Android uses PipeWire for temporary audio devices.
 
 ```bash
 python3 --version
 python3.14 --version
-for tool in ffmpeg pactl pacat parec; do command -v "$tool" || echo "Missing: $tool"; done
+for tool in ffmpeg pactl pacat parec pw-cli; do command -v "$tool" || echo "Missing: $tool"; done
 pactl info
 ```
 
-Look for both Python versions, four program paths and audio server information. If `pactl info` cannot connect, log into your normal desktop and check that audio works there. For missing programs, use your distribution's graphical software manager, or use DNF below **only on Nobara/Fedora**. It asks the system package manager for the programs by filename. Review its proposed changes. Your Linux password may be requested and will not appear as you type. If your repositories cannot provide Python 3.14 or propose removing your multimedia stack, cancel and ask for help. Run the checks again after installing.
+Look for both Python versions, five program paths and audio server information. If `pactl info` cannot connect, log into your normal desktop and check that audio works there. For missing programs, use your distribution's graphical software manager, or use DNF below **only on Nobara/Fedora**. It asks the system package manager for the programs by filename. Review its proposed changes. Your Linux password may be requested and will not appear as you type. If your repositories cannot provide Python 3.14 or propose removing your multimedia stack, cancel and ask for help. Run the checks again after installing.
 
 ```bash
-sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec
+sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec /usr/bin/pw-cli
 ```
 
 **Other distributions.** Only Nobara was tested end to end. Use your distribution's software manager to find those same executables and Python's `venv` support. Package names, KVM permissions and audio setup vary. Run the read-only checks above; continue only when they pass and your PengVIn build runs the game. Fedora package availability also depends on the release and enabled repositories.
@@ -98,7 +98,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.2-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.3-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -191,10 +191,10 @@ This mode shows the **live screen of your USB-connected Android phone** inside i
 
 1. **Install the USB tools.** For a fresh install, close PengVIn and open a terminal in the `install.py` folder from step 5. For **physical only**, run `python3 install.py install`. For **both modes**, prepare the virtual profile first and use the step 8 command without `--skip-physical`. When offered scrcpy 5.1, review the source and type `DOWNLOAD` if you agree. The installer verifies the archive and installs the tools for your user. If you already installed virtual-only mode, follow this guide's uninstall instructions before reinstalling both modes; keep your Android profile.
 2. **Authorize your phone.** Enable Developer options in Android Settings (on many phones, tap **Build number** seven times). Enable **USB debugging** in Developer options. Unlock your phone, connect a data-capable USB cable and accept **Allow USB debugging** if you recognize the PC.
-3. **Select the device.** Run the block below in a Bash terminal. The first command lists devices. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
+3. **Select the device.** Run the block below in a Bash terminal. The first command opens FruitBridge’s temporary ADB server and lists USB devices after you press Enter. If another ADB application already owns the USB phone, close that application and release its device before trying again. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
 
 ```bash
-"${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb" devices -l
+python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
 read -rp 'USB serial: ' serial
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
@@ -202,7 +202,48 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
+## Optional: access Android through ADB
+
+FruitBridge 0.1.3 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
+
+For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
+
+```bash
+ps -u "$(id -un)" -o pid,args | grep '[a]db -L tcp:.*nodaemon server'
+```
+
+Find the FruitBridge process whose path contains `fruitbridge-pengvin/runtime/build/pengvin`. For Virtual Android the path contains `virtual-lab`; for Physical Android it contains `scrcpy-linux-x86_64-v5.1`. Copy the number after `-L tcp:`. The number changes between sessions. If there is no matching server, open the selected Android provider first. If several match, identify the correct provider before continuing.
+
+For **Virtual Android**, run the following block in the same terminal. Paste the port when prompted. It should list `emulator-5584` as a device. The last command checks whether Android has completed booting and should print `1`.
+
+```bash
+read -rp 'FruitBridge ADB port: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/virtual-lab/sdk/platform-tools/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
+```
+
+For **Physical Android**, use the ADB executable from scrcpy instead:
+
+```bash
+read -rp 'FruitBridge ADB port: ' fb_adb_port
+fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb"
+"$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
+```
+
+Use the serial of your own authorized phone for any further ADB command. If a USB device is already held by another ADB application, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
+
 ## If something goes wrong
+
+### Supervisor reports "Network is unreachable"
+
+In PengVIn, open **Mods** and ensure FruitBridge, FruitBridge Supervisor and VISE are enabled. If the supervisor log still reports that network access is unavailable, use **Choose folder** (or **Change folder**) to explicitly select the mod directory shown in step 2, then launch again. The tested command-line equivalent, for a standard install, is:
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin" run --set "title.mods=${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"
+```
+
+This selects the existing mod directory for the run. It does not change the title's network isolation. Use the graphical launcher normally once the folder is configured.
 
 ### Gboard only shows a toolbar when you tap a text field
 
@@ -223,6 +264,8 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 
+The media and microphone keys are defaults. Change them in PengVIn’s **Hotkeys** tab. They do not consume the game’s key presses.
+
 **Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
 
 ```bash
@@ -230,7 +273,9 @@ logdir="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/.pengvin/logs"
 tail -n 30 "$logdir/fruitbridge.log" "$logdir/vise.log"
 ```
 
-Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/driver, Android image revision, step number and exact error. Say what you expected and what happened. Share only the few relevant lines after removing private paths, device IDs, names and tokens. Never attach your ROM, game files, Google credentials or guest disk. The installer does not collect Google credentials; Android can retain account sessions in its own data. [Bug report template](.github/ISSUE_TEMPLATE/bug_report.md) · [Privacy](PRIVACY.md)
+For startup errors, also inspect the latest `session-*.log` under `PengVIn/mods/.pengvin/data/fruitbridge-supervisor`.
+
+Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/driver, Android image revision, step number and exact error. Say what you expected and what happened. Share only the few relevant lines after removing private paths, device IDs, names and tokens. Never attach your ROM, game files, Google credentials or guest disk. The installer does not collect Google credentials; Android can retain account sessions in its own data. [Bug report template](https://github.com/f-taj/FruitBridge/issues/new/choose) · [Privacy](PRIVACY.md)
 
 **Backups and rollback.** Before replacing an installation, close the game and back up important data. The guest is under `fruitbridge-pengvin/virtual/android36-play-r7` in your user data folder. Keep this backup private. An unmanaged existing installation requires an explicit decision to rerun the step 8 command with `--replace-existing`; the installer keeps backups under `fruitbridge-pengvin/previous-…`. For an already managed install, uninstall before installing a different version. To uninstall, close PengVIn, open a terminal in the extracted **install.py** folder and run the command below. Expect **Uninstalled.** The installer restores previous entries where available and keeps your guest data. If it fails, keep the backups and report the error before changing files.
 
@@ -238,4 +283,4 @@ Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/d
 python3 install.py uninstall
 ```
 
-**Still to confirm before publication:** the official FruitBridge package and checksum download location, and a maintainer-verified way for new users to obtain the exact signed PengVIn build if upstream has moved on. Other distributions need independent testing.
+**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). The guide identifies the PengVIn build used for testing. If your launcher supplies a different build, compatibility requires separate validation. Other Linux distributions also require independent testing.

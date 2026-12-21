@@ -4,11 +4,11 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge 0.1.2](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.2) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge](https://github.com/f-taj/FruitBridge/releases/latest) · [Changelog](CHANGELOG.md)
 
 ## Installing for the first time?
 
-**FruitBridge 0.1.2 is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
+**FruitBridge is available as a full installer.** You can install it directly on a PC that has never had FruitBridge. Under **Releases → Assets**, choose the PengVIn installer archive and `SHA256SUMS`, extract the archive and open `INSTALL.md`. Obtain the Android image with Google Play separately. Choose the source archive if you want to build FruitBridge yourself.
 
 
 If you don't have too much experience with Linux, I suggest you use an AI agent to help you with the installation. It will make things much more easier.
@@ -50,15 +50,15 @@ FruitBridge mode selector.
 
 ## Installation and requirements
 
-**0.1.2:** enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. The Browse listing is pending. [Step-by-step guide](INSTALL.md).
+enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. [Step-by-step guide](INSTALL.md).
 
-The current version was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PulseAudio-compatible session. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md)
+The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md) The owner also confirmed the 0.1.3 virtual image, touch and media controls, with an average of 29.79 accepted video updates per second.
 
 ## Configure physical USB
 
-Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone.
+Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. FruitBridge 0.1.3 owns a separate local ADB server for each Android provider. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
 
-## Controls
+## Default controls
 
 | Where | Input | Action |
 |---|---|---|
@@ -70,13 +70,15 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
+Media and microphone keys can be reassigned in PengVIn’s **Hotkeys** tab. They no longer consume normal game key presses.
+
 ## Troubleshooting and limitations
 
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
 
 **Android games:** Game support in Virtual Android is still in development. Emulator compatibility varies by title, so I can’t guarantee that a game will launch or run correctly. In Physical Android mode, games run on your own phone.
 
-- **No phone image.** Start the FruitBridge launcher, check mod enablement and USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
+- **No phone image.** Start PengVIn normally with the three required mods enabled, and check USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
 - **Audio or microphone issues.** Check desktop audio routing and the selected recording source. Calls in the native Fluxer app can sound low-quality. In a PengVIn test, the other person’s voice was clear, but the microphone audio they received was distorted and cut out. Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
@@ -84,7 +86,7 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 
 Send a sanitized report with FruitBridge version, PengVIn/VISE versions, OS, hardware, selected mode, settings, reproduction steps and relevant log excerpts. I can fix things more easily when I can reproduce them. See [contributing](CONTRIBUTING.md), [privacy](PRIVACY.md), [credits](CREDITS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-FruitBridge is independent of Rockstar Games, PengVIn, VISE, Google and Pocket-iOS. Visible credit to ftaj is appreciated. The project license decision and third-party notice review remain open.
+FruitBridge is independent of Rockstar Games, PengVIn, VISE, Google and Pocket-iOS. Visible credit to ftaj is appreciated. FruitBridge's original code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Contact
 

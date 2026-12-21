@@ -2,7 +2,7 @@
 
 ![Selector de FruitBridge en el teléfono frente al Ocean View Hotel de noche](https://raw.githubusercontent.com/f-taj/FruitBridge/8f2e100873cc3ad940cbb5ecbd9713416918e94e/assets/banner/fruitbridge.png)
 
-Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Descargar FruitBridge 0.1.2](https://github.com/f-taj/FruitBridge/releases/tag/v0.1.2)
+Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D de iFruit. [Guía de instalación](INSTALL.es.md) · [English](README.md) · [Descargar FruitBridge](https://github.com/f-taj/FruitBridge/releases/latest)
 
 Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6). Estoy aprendiendo a programar y agradezco los informes de errores.
 
@@ -10,7 +10,7 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 ## ¿Es tu primera instalación?
 
-**FruitBridge 0.1.2 ya está disponible como instalador completo.** Puedes instalarla directamente aunque nunca hayas usado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
+**FruitBridge está disponible como instalador completo.** Puedes instalarla directamente aunque nunca hayas usado FruitBridge. En **Releases → Assets**, elige el paquete instalable de PengVIn y `SHA256SUMS`, extráelo y abre `INSTALL.es.md`. El ZIP de Android con Google Play se obtiene por separado. El archivo de fuentes está destinado a quienes quieran compilar.
 
 
 Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA que te ayude con la instalación. Esto hará que todo sea mucho más sencillo.
@@ -46,16 +46,18 @@ Selector de modos de FruitBridge.
 
 ## Funciones y requisitos
 
-El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y audio compatible con PulseAudio. VISE es obligatorio. ViceHook es opcional.
+El selector ofrece Android por USB y un Android virtual con Google Play que conserva las aplicaciones y sus datos. Puedes manejar el teléfono con el cursor táctil, escuchar audio en segundo plano y seleccionar el micrófono del PC. Para el modo virtual necesitas Linux x86_64 con KVM, aceleración gráfica, Android Emulator, ADB, las dependencias de Python y PipeWire con compatibilidad PulseAudio. VISE es obligatorio. ViceHook es opcional.
 
 ## Instalar y probar
 
-**0.1.2:** activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicial, inicia el juego desde el launcher normal. El supervisor solicita acceso de red para Android mediante la API del runtime. La inclusión de los dos mods en Browse está pendiente.
+Activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicial, inicia el juego desde el launcher normal. El supervisor solicita acceso de red para Android mediante la API del runtime.
 
 1. Instala ambos mods mediante el paquete completo o, cuando estén disponibles, desde Browse.
 2. Sigue la [guía de instalación en español](INSTALL.es.md). Explica cómo comprobar KVM, preparar las herramientas y seleccionar el ZIP local de Android 16 con Google Play, API 36, x86_64, revisión 7. Tú aportas la imagen. El paquete no incluye la ROM ni archivos del juego.
 3. Inicia PengVIn normalmente desde su launcher. Abre iFruit, elige **FruitBridge** y entra en **Virtual Android**. Pulsa **8** en la fila numérica para activar el cursor y haz clic en una aplicación. **Tab** o la cruceta arriba vuelve al selector. **3** y **4** cambian el volumen incluso con el teléfono guardado, mientras el juego esté en primer plano y **F5** controla el silencio del micrófono virtual.
 4. Para usar tu teléfono USB, sigue los pasos de **Physical Android** de la [guía en español](INSTALL.es.md#physical-android-usar-tu-propio-móvil). Puedes elegir el micrófono del PC en el selector del modo virtual. Al guardar el teléfono puede continuar el audio; cambiar de proveedor puede cerrar la sesión virtual. El almacenamiento es persistente.
+
+FruitBridge 0.1.3 gestiona un servidor ADB local independiente para cada modo Android. Para jugar no tienes que ejecutar ADB manualmente. Si quieres acceder a Android desde la terminal, sigue las [instrucciones de ADB](INSTALL.es.md#opcional-acceder-a-android-mediante-adb). Puedes cambiar las teclas de volumen, música y micrófono en **Hotkeys** de PengVIn; no consumen las pulsaciones normales del juego.
 
 ## Compatibilidad y límites
 
@@ -63,7 +65,7 @@ El selector ofrece Android por USB y un Android virtual con Google Play que cons
 
 **Juegos Android:** El soporte para juegos en Android virtual sigue en desarrollo. La compatibilidad con el emulador varía según el título, así que no puedo garantizar que cada juego arranque o funcione correctamente. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
-Probé la versión actual en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Confirmé el arranque desde el launcher, imagen y toque en ambos modos y los controles multimedia. El registro de aceptación describe las pruebas pendientes. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
+Probé la configuración de referencia en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Ambos modos funcionaron en esa configuración. En el candidato 0.1.3 confirmé la imagen, el toque y los controles multimedia de Android virtual. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google aún no se ha comprobado. [Resultados](PENGVIN-ACCEPTANCE.md)
 
 La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
 
@@ -73,3 +75,5 @@ Para pedir ayuda, incluye las versiones, el paso exacto y unas líneas de regist
 
 - Fluxer: `Ftaj#4162`
 - Discord: `ftaj_`
+
+El código propio de FruitBridge se publica bajo GPL-3.0-or-later. Consulta [LICENSE](LICENSE) y [avisos de terceros](THIRD_PARTY_NOTICES.md).

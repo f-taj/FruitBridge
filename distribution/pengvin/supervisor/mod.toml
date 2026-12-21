@@ -1,5 +1,5 @@
 name = "FruitBridge Supervisor"
-version = "0.1.2"
+version = "0.1.3"
 author = "ftaj"
 library = "libfruitbridge_supervisor.so"
 requires = []

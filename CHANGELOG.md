@@ -1,5 +1,15 @@
 # FruitBridge for PengVIn
 
+## 0.1.3
+
+- Declare GPL-3.0-or-later for FruitBridge's original code and include third-party notices.
+- Use configurable host media and microphone actions that do not consume game input.
+- Isolate each provider's ADB server and use lifetime-bound PipeWire audio devices.
+- Release the supervisor lifetime pipe without blocking title shutdown.
+- Report failed virtual startup in the phone instead of repeatedly restarting the guest.
+- Avoid cloning each rendered video frame just to draw the touch cursor.
+- Streamline the catalog recipes and setup files.
+
 ## 0.1.2
 
 - Use a physical USB phone or persistent Virtual Android with Google Play on the native iFruit handset.

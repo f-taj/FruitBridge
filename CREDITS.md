@@ -12,4 +12,4 @@ The icon was supplied by ftaj. The 256-pixel derivative preserves the original c
 
 If you fork or reuse FruitBridge, a visible credit to ftaj is appreciated whenever practical. It is a courtesy. Use, modification and redistribution carry only the obligations of the applicable licenses, including preservation of required copyright and license notices.
 
-The proposed PengVIn mod recipe follows the community mod catalog staging layout. Its checkout and the relevant upstream releases are recorded in the [source register](docs/source-register.md).
+The proposed PengVIn mod recipe follows the community mod catalog staging layout. Its checkout and the relevant upstream releases are recorded in the [source register](https://github.com/f-taj/FruitBridge/blob/main/docs/source-register.md).

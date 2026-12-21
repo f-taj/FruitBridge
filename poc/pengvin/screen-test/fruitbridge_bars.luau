@@ -1,3 +1,6 @@
+-- FruitBridge application code: Copyright (c) 2026 ftaj, GPL-3.0-or-later.
+-- Phone-folder lifecycle adapted from VISE, Copyright (c) 2026 letilav0 (MIT).
+-- Full upstream notice: notices/VISE-MIT.txt.
 -- Private PengVIn phone-display acceptance probe.
 local Draw = require("ui_kit_draw")
 local phone = vise.gameui.phone
@@ -188,7 +191,7 @@ local function draw(dt)
                     text(if i==1 then "USB device" elseif i==2 then "Local Android" else "Select recording input",
                         left+24,y+51,20,ink,false)
                 end
-                text("Controls",left,578,28,ink,true)
+                text("Default controls",left,578,28,ink,true)
                 text("Tab / D-pad up   Mode menu",left,643,23,ink,false)
                 text("8   Toggle touch cursor",left,700,23,ink,false)
                 text("3   Volume down     4   Volume up",left,757,23,ink,false)
@@ -201,9 +204,11 @@ local function draw(dt)
         end
         text("FruitBridge",left,105,32,ink,true)
         if session.setupRequired then
-            text("Android setup required",left,340,32,ink,true)
+            text(if session.setupRequired == "boot" then "Unable to start Android" else "Android setup required",left,340,32,ink,true)
             if session.setupRequired == "usb" then
                 text("Set up scrcpy and your USB serial.",left,419,23,muted,false)
+            elseif session.setupRequired == "boot" then
+                text("Check logs and restart PengVIn.",left,419,23,muted,false)
             elseif session.setupRequired == "virtual" then
                 text("Check KVM, tools and Android profile.",left,419,22,muted,false)
             else
