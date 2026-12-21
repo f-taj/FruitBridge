@@ -55,7 +55,7 @@ def launch():
         # Redirect before reporting any startup error. The native host closes its pipes.
         logs = Path(sys.argv[4])
         log = logs / f"session-{sys.argv[2]}-{time.time_ns()}.log"
-        with log.open("x", buffering=0) as stream:
+        with log.open("xb", buffering=0) as stream:
             os.dup2(stream.fileno(), 1)
             os.dup2(stream.fileno(), 2)
         # Retain recent session logs, including the current one.

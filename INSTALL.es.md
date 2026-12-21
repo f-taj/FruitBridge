@@ -204,6 +204,16 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 ## Si algo sale mal
 
+### El supervisor muestra "Network is unreachable"
+
+En PengVIn, abre **Mods** y comprueba que FruitBridge, FruitBridge Supervisor y VISE estén activos. Si el registro del supervisor sigue indicando que no tiene acceso a la red, usa **Choose folder** (o **Change folder**) para seleccionar explícitamente la carpeta de mods del paso 2 y vuelve a iniciar el juego. El comando equivalente, comprobado con una instalación estándar, es:
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin" run --set "title.mods=${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"
+```
+
+Selecciona la carpeta existente para esa ejecución y conserva el aislamiento de red del juego. Una vez configurada, usa el lanzador gráfico normalmente.
+
 ### Gboard solo muestra una barra al tocar un campo de texto
 
 Android virtual puede detectar un teclado físico. Si al tocar un campo aparece una barra pequeña en lugar de las teclas, cambia estos ajustes **dentro de Android virtual**:
