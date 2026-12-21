@@ -63,7 +63,7 @@ activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicia
 
 **Juegos Android:** El soporte para juegos en Android virtual sigue en desarrollo. La compatibilidad con el emulador varía según el título, así que no puedo garantizar que cada juego arranque o funcione correctamente. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
-Probé la versión actual en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Confirmé el arranque desde el launcher, imagen y toque en ambos modos y los controles multimedia. El registro de aceptación describe las pruebas pendientes. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google queda pendiente. [Resultados](PENGVIN-ACCEPTANCE.md)
+Probé la configuración de referencia en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Ambos modos funcionaron en esa configuración. En el candidato 0.1.3 confirmé la imagen, el toque y los controles multimedia de Android virtual. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google aún no se ha comprobado. [Resultados](PENGVIN-ACCEPTANCE.md)
 
 La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
 
