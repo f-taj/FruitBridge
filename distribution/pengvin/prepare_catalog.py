@@ -21,20 +21,26 @@ def populate_mods(overlay, version):
     template = (P / "screen-test/fruitbridge_bars.luau").read_text()
     (mod / "scripts/fruitbridge_bars.luau").write_text(template.replace("@FRUITBRIDGE_VERSION@", version))
     copy(HERE / "catalog/README.md", mod / "README.md")
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        copy(ROOT / name, mod / name)
+        copy(ROOT / name, mod / "notices" / name)
     supervisor = overlay / "fruitbridge-supervisor"
     for name in ("Cargo.toml", "Cargo.lock", "mod.toml", "README.md"):
         copy(HERE / "supervisor" / name, supervisor / name)
     copy(HERE / "supervisor/lib.rs", supervisor / "src/lib.rs")
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        copy(ROOT / name, supervisor / name)
+        copy(ROOT / name, supervisor / "notices" / name)
     setup = supervisor / "setup"
-    for name in ("install.py", "local_rom.py", "virtual-wheels.json", "virtual-archives.tsv"):
+    for name in ("install.py", "local_rom.py", "virtual-wheels.json"):
         copy(HERE / name, setup / name)
     for name in HELPERS:
         copy(P / name, setup / "runtime/poc/pengvin" / name)
-    for name in ("INSTALL.md", "INSTALL.es.md", "README.md", "README.es.md", "PENGVIN-ACCEPTANCE.md",
-                 "CHANGELOG.md", "CONTRIBUTING.md", "docs/source-register.md", "docs/pengvin-release-build.md", "docs/pengvin-catalog-request.md", "PRIVACY.md", "VIRTUAL_ANDROID.md",
-                 "SECURITY.md", "THIRD_PARTY_NOTICES.md", "CREDITS.md",
-                 ".github/ISSUE_TEMPLATE/bug_report.md", "assets/fruitbridge-icon-256.png"):
+    for name in ("INSTALL.md", "INSTALL.es.md", "LICENSE", "PRIVACY.md", "VIRTUAL_ANDROID.md",
+                 "THIRD_PARTY_NOTICES.md", "CREDITS.md"):
         copy(ROOT / name, setup / name)
+    copy(ROOT / "references/VISE/LICENSE", mod / "notices/VISE-MIT.txt")
+    copy(ROOT / "references/VISE/LICENSE", supervisor / "notices/VISE-MIT.txt")
     copy(ROOT / "references/VISE/LICENSE", setup / "notices/VISE-MIT.txt")
     sums = [f"{digest(p)}  {p.relative_to(setup)}\n" for p in sorted(setup.rglob("*")) if p.is_file()]
     (setup / "SHA256SUMS").write_text("".join(sums))
@@ -62,7 +68,7 @@ def prepare(upstream, destination):
         supervisor = overlay / "fruitbridge-supervisor"
         catalog["mods"].extend([{
             "id": supervisor.name, "path": supervisor.name, "name": "FruitBridge Supervisor",
-            "version": version, "author": "ftaj", "category": "Runtime",
+            "version": version, "author": "ftaj", "category": "Runtime", "license": "GPL-3.0-or-later",
             "summary": "Owns the Android provider session for the running PengVIn title.",
             "description": "Required by FruitBridge. Starts the selected Android provider with PengVIn. Complete the one-time Android setup in the installed README before playing.",
             "library": "libfruitbridge_supervisor.so", "workspace": False, "cxx": False,
@@ -70,7 +76,19 @@ def prepare(upstream, destination):
             "hotkeys": "", "upstream": entry["upstream"],
         }, entry])
         (overlay / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False)+"\n")
-        (overlay / "build.sh").write_text(script.replace(anchor, anchor+'  "fruitbridge-supervisor:libfruitbridge_supervisor.so"\n'+f'  "{slug}:{entry["library"]}"\n'))
+        # Insert the two entries near their alphabetical neighbors without reordering
+        # unrelated mods.
+        build_anchor = '  "garage-lens:'
+        if script.count(build_anchor) != 1:
+            raise ValueError("Review the upstream standalone build list")
+        (overlay / "build.sh").write_text(script.replace(build_anchor,
+            f'  "{slug}:{entry["library"]}"\n  "fruitbridge-supervisor:libfruitbridge_supervisor.so"\n'+build_anchor))
+        manifest = (upstream / "Cargo.toml").read_text()
+        exclude_anchor = '    "garage-lens",'
+        if manifest.count(exclude_anchor) != 1:
+            raise ValueError("Review the upstream workspace excludes")
+        (overlay / "Cargo.toml").write_text(manifest.replace(exclude_anchor,
+            '    "fruitbridge",\n    "fruitbridge-supervisor",\n'+exclude_anchor))
         shutil.copymode(upstream / "build.sh", overlay / "build.sh")
         overlay.rename(destination)
 

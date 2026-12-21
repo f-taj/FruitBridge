@@ -4,7 +4,7 @@ from endpoint import tool_root, title_peer
 from endpoint import endpoint
 from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
+from private_adb import private_adb
 import contextlib
 import mmap
 import os
@@ -36,36 +36,11 @@ def shell(*args):
                                    stderr=subprocess.DEVNULL).strip()
 
 
-VOLUME_PACKAGE = "org.fruitbridge.volume"
-
-
-def prepare_volume_receiver():
-    apk = LAB.parents[1] / "virtual/volume-ui-tools/FruitBridgeVolume.apk"
-    if not apk.is_file():
-        return
-    digest = "fa33437130b40ce2261016849c8af429369d8149e369c49a05ce74cbd98cf8f9"
-    try:
-        with apk.open("rb") as file:
-            if hashlib.file_digest(file, "sha256").hexdigest() != digest:
-                return
-        installed = shell("pm", "list", "packages", VOLUME_PACKAGE)
-        if "package:"+VOLUME_PACKAGE in installed.splitlines():
-            return
-        subprocess.run([*ADB[:-1], "install", str(apk)], check=True, timeout=25,
-                       stdout=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        print("Android volume receiver unavailable", file=sys.stderr)
-
-
 def adjust_volume(action):
-    direction = "1" if action == 5 else "-1"
     try:
-        reply = shell("am","broadcast","--receiver-foreground","-n",VOLUME_PACKAGE+"/.AdjustVolume",
-                      "-a",VOLUME_PACKAGE+".ADJUST","--ei","direction",direction,"--ez","showUi","true")
-        if "result=-1" not in reply:
-            mode = next((line for line in shell("dumpsys","audio").splitlines() if "Actual mode =" in line), "")
-            call = "MODE_IN_COMMUNICATION" in mode or "MODE_IN_CALL" in mode
-            shell("cmd","audio","adj-volume","0" if call else "3","RAISE" if action == 5 else "LOWER")
+        mode = next((line for line in shell("dumpsys", "audio").splitlines() if "Actual mode =" in line), "")
+        call = "MODE_IN_COMMUNICATION" in mode or "MODE_IN_CALL" in mode
+        shell("cmd", "audio", "adj-volume", "0" if call else "3", "RAISE" if action == 5 else "LOWER")
     except (OSError, subprocess.SubprocessError):
         print("Android volume adjustment unavailable", file=sys.stderr)
 
@@ -87,7 +62,10 @@ def guest():
             probe.listen(1)
     env = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk),
                ANDROID_USER_HOME=str(LAB / "home"), ANDROID_AVD_HOME=str(LAB / "avds"))
-    with private_audio_devices() as (input_sink, discard_sink), (LAB / f"virtual-{time.time_ns()}.log").open("x") as log:
+    for old in sorted(LAB.glob("session-virtual-*.log"), key=lambda file: file.stat().st_mtime, reverse=True)[9:]:
+        old.unlink(missing_ok=True)
+    with contextlib.ExitStack() as audio, (LAB / f"session-virtual-{time.time_ns()}.log").open("x") as log:
+        input_sink, discard_sink = audio.enter_context(private_audio_devices())
         env.update(PULSE_SOURCE=input_sink+".monitor", PULSE_SINK=discard_sink,
                    PULSE_SERVER=os.environ.get("PULSE_SERVER") or "unix:"+str(RUNTIME/"pulse/native"))
         proc = subprocess.Popen([SDK / "emulator/emulator", "-avd", name, "-port", "5584",
@@ -114,7 +92,6 @@ def guest():
                 raise RuntimeError("Missing authenticated emulator endpoint")
             shell("input", "keyevent", "KEYCODE_WAKEUP")
             shell("wm", "dismiss-keyguard")
-            prepare_volume_receiver()
             with grpc.insecure_channel("127.0.0.1:8566") as channel:
                 stub = EmulatorControllerStub(channel)
                 metadata = (("authorization", "Bearer " + fields["grpc.token"]),)
@@ -128,6 +105,8 @@ def guest():
                 with media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
                     yield stub, metadata
         finally:
+            # Release audio routes before waiting for the emulator to power off.
+            audio.close()
             if proc.poll() is None and verified:
                 with contextlib.suppress(subprocess.SubprocessError):
                     if shell("getprop", "ro.boot.qemu.avd_name") == name:
@@ -188,7 +167,7 @@ def stream(client, stub, metadata):
 
 def main():
     os.umask(0o077)
-    with endpoint() as listener, contextlib.ExitStack() as lifetime:
+    with private_adb(ADB[0]), endpoint() as listener, contextlib.ExitStack() as lifetime:
         controller = None
         while True:
             client, _ = listener.accept()

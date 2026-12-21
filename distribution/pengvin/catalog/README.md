@@ -13,12 +13,12 @@ Installing FruitBridge in Browse also installs and enables VISE and FruitBridge 
 cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/setup" && python3 install.py verify
 ```
 
-If it returns without errors, open the matching full guide in that folder. Use [English](https://github.com/f-taj/FruitBridge/blob/v0.1.2/INSTALL.md) or [Español](https://github.com/f-taj/FruitBridge/blob/v0.1.2/INSTALL.es.md). The local guides are INSTALL.md and INSTALL.es.md. You can also open the setup folder in a file manager by pasting its path into the address bar. Keep the terminal in this folder.
+If it returns without errors, open the matching full guide in that folder. Use [English](https://github.com/f-taj/FruitBridge/blob/main/INSTALL.md) or [Español](https://github.com/f-taj/FruitBridge/blob/main/INSTALL.es.md). The local guides are INSTALL.md and INSTALL.es.md. You can also open the setup folder in a file manager by pasting its path into the address bar. Keep the terminal in this folder.
 
 ### Choose your Android mode
 
 - **Physical Android:** install Python 3.11+, FFmpeg and the PulseAudio-compatible tools from your distribution. Run `python3 install.py install` in the setup terminal. Review the scrcpy download prompt and type DOWNLOAD if you agree. Enable USB debugging on your phone, connect a data cable, accept the authorization prompt, and follow the Physical Android section in the guide to save the USB device selection.
-- **Virtual Android:** follow the guide's KVM, Android SDK and Python steps. Obtain the original Android 16 API 36 Google Play x86_64 revision 7 ZIP yourself. Import it using the local file picker, then run the step 8 setup command with the prepared profile. Keep the ZIP compressed. The image and SDK tools are separate downloads.
+- **Virtual Android:** follow the guide's KVM, PipeWire, Android SDK and Python steps. Obtain the compatible Android system image specified in the guide yourself. Import it using the local file picker, then run the step 8 setup command with the prepared profile. Keep the ZIP compressed. The image and SDK tools are separate downloads.
 - **Both:** follow the Virtual Android setup and omit `--skip-physical` from step 8. Configure USB as described in the guide.
 
 ### Play

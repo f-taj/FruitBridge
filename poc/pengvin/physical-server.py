@@ -11,7 +11,7 @@ import sys
 import subprocess
 from endpoint import endpoint
 from media import physical_audio, media_controls
-import touch
+from private_adb import private_adb
 
 def stop_server(_signum, _frame):
     # Unwind the active capture before the game launcher reaps this helper.
@@ -23,11 +23,9 @@ signal.signal(signal.SIGTERM, stop_server)
 parser = argparse.ArgumentParser()
 parser.add_argument("serial")
 parser.add_argument("--direct-touch", action="store_true")
-parser.add_argument("--touch", action="store_true")
-parser.add_argument("--raw", action="store_true", help="Use the direct H.264 preview transport")
+parser.add_argument("--raw", action="store_true", help=argparse.SUPPRESS)
 args = parser.parse_args()
-capture = ([sys.executable, str(Path(__file__).with_name("capture-raw.py").resolve())] if args.raw
-           else [str(Path(__file__).with_name("capture-physical.sh").resolve())])
+capture = [sys.executable, str(Path(__file__).with_name("capture-raw.py").resolve())]
 def send_media(key):
     adb = str(tool_root() / "scrcpy-linux-x86_64-v5.1/adb")
     devices = subprocess.check_output([adb, "devices", "-l"], text=True, timeout=2)
@@ -36,7 +34,7 @@ def send_media(key):
 
 
 os.umask(0o077)
-with endpoint() as server, physical_audio(args.serial) as connect_audio, media_controls(send_media):
+with private_adb(tool_root() / "scrcpy-linux-x86_64-v5.1/adb", usb_serial=args.serial), endpoint() as server, physical_audio(args.serial) as connect_audio, media_controls(send_media):
     while True:
         client, _ = server.accept()
         with client:
@@ -47,32 +45,22 @@ with endpoint() as server, physical_audio(args.serial) as connect_audio, media_c
                 connect_audio()
             except (OSError, subprocess.SubprocessError):
                 print("Physical audio unavailable", file=sys.stderr)
-            proc = subprocess.Popen([*capture, args.serial] + (["--direct-touch"] if args.direct_touch else []), stdin=subprocess.PIPE if args.direct_touch else subprocess.DEVNULL, stdout=client, start_new_session=True)
+            proc = subprocess.Popen([*capture, args.serial] + (["--direct-touch"] if args.direct_touch else []), stdin=subprocess.PIPE if args.direct_touch else subprocess.DEVNULL, stdout=client)
             try:
                 with selectors.DefaultSelector() as events:
                     events.register(client, selectors.EVENT_READ)
-                    pending = bytearray()
-                    adb = [str(tool_root() / "scrcpy-linux-x86_64-v5.1/adb"), "-s", args.serial]
                     while proc.poll() is None:
                         if not events.select(0.25):
                             continue
-                        data = client.recv(4096 if args.direct_touch else touch.PACKET.size-len(pending))
-                        if data and args.direct_touch:
+                        data = client.recv(4096)
+                        if not data:
+                            break
+                        if args.direct_touch:
                             try:
                                 proc.stdin.write(data)
                                 proc.stdin.flush()
                             except BrokenPipeError:
                                 break
-                            continue
-                        if not data or not args.touch:
-                            break
-                        pending.extend(data)
-                        if len(pending) == touch.PACKET.size:
-                            try:
-                                touch.dispatch(adb,pending)
-                            except (OSError,subprocess.SubprocessError):
-                                print("Touch unavailable on selected device", file=sys.stderr)
-                            pending.clear()
             finally:
                 if proc.stdin:
                     try:
@@ -80,5 +68,5 @@ with endpoint() as server, physical_audio(args.serial) as connect_audio, media_c
                     except BrokenPipeError:
                         pass
                 if proc.poll() is None:
-                    os.killpg(proc.pid, signal.SIGTERM)
+                    proc.terminate()
                 proc.wait()

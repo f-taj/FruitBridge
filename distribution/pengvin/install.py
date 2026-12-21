@@ -126,7 +126,7 @@ def main():
         fetch_virtual_wheels()
         return
     if args.action == "install":
-        print("Private review only. Public Virtual Android provisioning is blocked; see VIRTUAL_ANDROID.md.")
+        print("Importing a local Android image. See VIRTUAL_ANDROID.md for supported image details and terms.")
     if args.action == "import-rom":
         import local_rom
         verify()
@@ -188,6 +188,8 @@ def main():
             raise ValueError("Install these system tools with your distribution: "+", ".join(missing))
         lab = args.virtual_lab.resolve() if args.virtual_lab else None
         if lab:
+            if not shutil.which("pw-cli"):
+                raise ValueError("Virtual Android requires PipeWire. Install pw-cli through your distribution.")
             profile = (lab/"active-profile").read_text().strip() if (lab/"active-profile").exists() else "15"
             sdk, guest = ("sdk36","guest-name-36") if profile=="36" else ("sdk","guest-name")
             if profile not in ("36","15") or not all((lab/p).exists() for p in

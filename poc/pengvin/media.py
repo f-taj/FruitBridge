@@ -90,17 +90,33 @@ def playback(stub, metadata, pb):
 def private_audio_devices():
     # QEMU's hidden Qt binary uses Pulse for input and output. Keep its output
     # separate from its microphone. FruitBridge forwards its gRPC output once.
+    # PipeWire owns each node for as long as its creating client is connected.
+    # Even a forced process-group exit releases both private audio devices.
     with contextlib.ExitStack() as stack:
         sinks = []
+        client = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+        def close():
+            if client.poll() is None:
+                client.terminate()
+                client.wait(timeout=3)
+            client.stdin.close()
+        stack.callback(close)
         for direction in ("input", "discard"):
             name = "fruitbridge_" + direction + "_" + secrets.token_hex(6)
-            module = subprocess.check_output(["pactl", "load-module", "module-null-sink",
-                                             "sink_name="+name, "rate=48000"], text=True, timeout=5).strip()
-            if not module.isdecimal():
-                raise RuntimeError("Could not allocate the private audio route")
-            stack.callback(subprocess.run, ["pactl", "unload-module", module], timeout=5, check=False)
+            client.stdin.write("create-node adapter { factory.name = support.null-audio-sink "
+                               f"node.name = {name} media.class = Audio/Sink "
+                               "audio.position = [ FL FR ] object.linger = false }\n")
+            client.stdin.flush()
             sinks.append(name)
-        yield sinks
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and client.poll() is None:
+            rows = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True, timeout=2)
+            if all(name in rows for name in sinks):
+                yield sinks
+                return
+            time.sleep(.1)
+        raise RuntimeError("Could not allocate private PipeWire audio routes")
 
 
 def verify_input_route(pid, sink):

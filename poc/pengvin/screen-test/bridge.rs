@@ -1,4 +1,5 @@
 mod live;
+use pengvin_mod::actions::{ActionFn, KeyChord};
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
 use pengvin_mod::{Host, LogLevel, NativeMod};
 use std::{ffi::c_void, sync::Mutex, time::Instant};
@@ -7,6 +8,7 @@ use vise_bridge::ViseBridgeMod;
 unsafe extern "C" {
     fn vise_plugin_init(host: *const c_void, info: *mut c_void) -> i32;
     fn fruitbridge_ui_retry();
+    fn fruitbridge_ui_boot_failed();
     fn vise_plugin_shutdown(host: *const c_void);
 }
 const W: u32 = 690;
@@ -118,6 +120,27 @@ struct Probe {
     bridge: ViseBridgeMod,
     trial: Mutex<Trial>,
 }
+// The host invokes registered actions on the script thread while the mod is alive.
+unsafe extern "C" fn media_action<const KEY: u8>(user: usize, _: u32) {
+    let probe = unsafe { &*(user as *const Probe) };
+    if !probe.host.input().window_focused() {
+        return;
+    }
+    let (path, command) = if KEY == 0x74 {
+        let m = MATCH.lock().unwrap();
+        let cmd: &[u8] = if m.active && m.virtual_mode { b"toggle" } else { b"mute" };
+        (endpoint("FRUITBRIDGE_MIC_SOCKET", "mic"), cmd)
+    } else {
+        (endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music"), &[KEY][..])
+    };
+    if let Some(path) = path
+        && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
+        && socket.set_nonblocking(true).is_ok()
+    {
+        let _ = socket.send_to(command, path);
+    }
+}
+
 impl NativeMod for Probe {
     fn init(host: Host) -> Result<Self, String> {
         Ok(Self {
@@ -133,34 +156,27 @@ impl NativeMod for Probe {
             trial: Mutex::default(),
         })
     }
-    fn register(&self, _: Host) -> Result<(), String> {
+    fn register(&self, host: Host) -> Result<(), String> {
         self.bridge.register_bridge();
+        let actions: [(&str, &str, u8, ActionFn); 6] = [
+            ("volume-down", "Android volume down", 0x33, media_action::<0x33>),
+            ("volume-up", "Android volume up", 0x34, media_action::<0x34>),
+            ("previous", "Android previous track", 0x35, media_action::<0x35>),
+            ("play-pause", "Android play / pause", 0x36, media_action::<0x36>),
+            ("next", "Android next track", 0x37, media_action::<0x37>),
+            ("microphone", "Virtual Android microphone", 0x74, media_action::<0x74>),
+        ];
+        for (id, label, key, callback) in actions {
+            if host.actions().action(id, label).default_key(KeyChord::key(key))
+                .consume(false).on_trigger(callback, self as *const Self as usize).is_none() {
+                return Err(format!("FruitBridge: cannot register action {id}"));
+            }
+        }
         Ok(())
     }
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
     fn on_key(&self, vk: u8, down: bool, repeats: u16, _: u8) -> bool {
-        if (0x33..=0x37).contains(&vk) && self.host.input().window_focused() && down && repeats == 0 {
-            if let Some(path) = endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music")
-                && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
-                && socket.set_nonblocking(true).is_ok()
-            {
-                return socket.send_to(&[vk], path).is_ok();
-            }
-            return false;
-        }
-        if vk == 0x74 && self.host.input().window_focused() {
-            if let Some(path) = endpoint("FRUITBRIDGE_MIC_SOCKET", "mic")
-                && down && repeats == 0
-                && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
-                && socket.set_nonblocking(true).is_ok()
-            {
-                let m = MATCH.lock().unwrap();
-                let cmd: &[u8] = if m.active && m.virtual_mode { b"toggle" } else { b"mute" };
-                return socket.send_to(cmd, path).is_ok();
-            }
-            return false;
-        }
         if vk != 0x38 || !self.host.input().window_focused() {
             return false;
         }
@@ -285,8 +301,18 @@ impl NativeMod for Probe {
         }
         let mut fresh = false;
         let live_mode = if virtual_mode { endpoint("FRUITBRIDGE_VIRTUAL_SOCKET", "virtual") } else { endpoint("FRUITBRIDGE_VIDEO_SOCKET", "physical") };
-        let (rect, pixels) = if let Some(path) = live_mode {
+        let mut cursor_pixels = Vec::new();
+        let (rect, mut pixels) = if let Some(path) = live_mode {
             // scrcpy caps the source at 30 FPS; consume each latest frame at most once.
+            if t.live.as_ref().is_none_or(live::Live::ended)
+                && virtual_mode && path.parent().map(|dir| dir.join("virtual-error"))
+                    .is_some_and(|p| p.is_file())
+            {
+                api.paint(w, id, (0, 0, 0, 0), &[]);
+                unsafe { fruitbridge_ui_boot_failed() };
+                fruitbridge_screen_active(0);
+                return;
+            }
             if t.live.as_ref().is_some_and(live::Live::ended) {
                 if !t.cached.is_empty() {
                     if !virtual_mode { unsafe { fruitbridge_ui_retry() }; }
@@ -328,7 +354,7 @@ impl NativeMod for Probe {
                 return;
             }
             t.dirty = false;
-            let mut pixels = t.cached.clone();
+            let mut pixels = std::mem::take(&mut t.cached);
             if let Some((cx, cy)) = t.cursor {
                 for dy in -7i32..=7 {
                     for dx in -7i32..=7 {
@@ -340,6 +366,7 @@ impl NativeMod for Probe {
                         let y = cy as i32 * H as i32 / 1024 + dy;
                         if (0..W as i32).contains(&x) && (0..H as i32).contains(&y) {
                             let at = 4 * (y * W as i32 + x) as usize;
+                            cursor_pixels.push((at, <[u8; 4]>::try_from(&pixels[at..at + 4]).unwrap()));
                             pixels[at..at + 4].copy_from_slice(if r >= 36 {
                                 &[0, 0, 0, 255]
                             } else {
@@ -373,7 +400,14 @@ impl NativeMod for Probe {
                 tolerance: 32,
             })
             .collect();
-        if !api.paint_when(w, id, rect, &pixels, 0, &points, 7) {
+        let painted = api.paint_when(w, id, rect, &pixels, 0, &points, 7);
+        if rect == (0, 0, W, H) {
+            for (at, pixel) in cursor_pixels {
+                pixels[at..at+4].copy_from_slice(&pixel);
+            }
+            t.cached = pixels;
+        }
+        if !painted {
             api.unwatch(w);
             t.watch = None;
             t.live = None;

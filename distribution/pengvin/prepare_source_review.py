@@ -16,7 +16,7 @@ FILES = [
     "distribution/pengvin/prepare_source_review.py", "distribution/pengvin/build.py",
     "distribution/pengvin/install.py", "distribution/pengvin/local_rom.py",
     "distribution/pengvin/Cargo.lock", "distribution/pengvin/catalog-entry.draft.json",
-    "distribution/pengvin/virtual-archives.tsv", "distribution/pengvin/virtual-wheels.json",
+    "distribution/pengvin/virtual-wheels.json",
     "references/VISE/LICENSE", "assets/fruitbridge-icon.png", "assets/fruitbridge-icon-256.png",
     "poc/pengvin/mod.toml", *["poc/pengvin/"+n for n in build.HELPERS],
     *["poc/pengvin/screen-test/"+n for n in ("bridge.rs","live.rs","probe.cpp","fruitbridge_bars.luau")],

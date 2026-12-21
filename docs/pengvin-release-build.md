@@ -13,4 +13,4 @@ Use a populated locked Cargo cache; add --fetch-crates if necessary. To package 
 
 The complete installer contains mod/ and supervisor/ plus user setup scripts. It installs both native components into PengVIn's Mods folder, preserves the user's Android profile and leaves mod enablement to the launcher. The catalog's setup action installs only per-user tools. Source review files, build scripts, notices and SHA256 manifests accompany the package.
 
-The public artifacts must preserve applicable notices and provide corresponding source for linked dependencies. External SDK tools, Android images, and user data stay outside the package. The project license decision and external image terms remain documented in the notices and VIRTUAL_ANDROID.md.
+The public artifacts must preserve applicable notices and provide corresponding source for linked dependencies. External SDK tools, Android images, and user data stay outside the package. The GPL-3.0-or-later license and external image terms are documented in the notices and VIRTUAL_ANDROID.md.

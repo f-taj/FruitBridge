@@ -18,6 +18,9 @@ static const vise_host_api_v1* display_host{};
 extern "C" void fruitbridge_ui_retry() {
     if (display_host) vise::Host(display_host).emit_event("fruitbridge.display.retry", "{}");
 }
+extern "C" void fruitbridge_ui_boot_failed() {
+    if (display_host) vise::Host(display_host).emit_event("fruitbridge.setup.required", R"({"missing":"boot"})");
+}
 #ifndef FRUITBRIDGE_VERSION
 #define FRUITBRIDGE_VERSION "dev"
 #endif
@@ -60,6 +63,10 @@ static void VISE_CALL pick(void* context, vise_str_view_t, vise_str_view_t paylo
     if (labels) vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.microphone.sources", labels);
 }
 static void open_provider(int mode, const char* socket_key) {
+    if (mode == 2 && access(endpoint_path(nullptr, "virtual-error").c_str(), F_OK) == 0) {
+        fruitbridge_ui_boot_failed();
+        return;
+    }
     if (access(endpoint_path(socket_key, mode == 1 ? "physical" : "virtual").c_str(), F_OK) == 0) {
         fruitbridge_screen_active(mode);
         return;
@@ -83,25 +90,18 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     vise::Host api(host);
     if (auto s = api.check(); s != VISE_OK) return s;
     if (auto s = vise::fill_info(info, "FruitBridge", FRUITBRIDGE_VERSION, "ftaj"); s != VISE_OK) return s;
-    if (auto s = api.subscribe_event("fruitbridge.screen.open", start, nullptr, &opened); s != VISE_OK) return s;
-    auto s = api.subscribe_event("fruitbridge.screen.virtual", start_virtual, nullptr, &virtual_open);
-    if (s != VISE_OK) { api.unsubscribe_event(opened); return s; }
-    s = api.subscribe_event("fruitbridge.screen.close", stop, nullptr, &closed);
-    if (s != VISE_OK) {
-        api.unsubscribe_event(opened);
-        api.unsubscribe_event(virtual_open);
-    }
-    if (s == VISE_OK) {
-        s = api.subscribe_event("fruitbridge.microphone.pick", pick, const_cast<vise_host_api_v1*>(host), &picker);
-        if (s != VISE_OK) {
-            api.unsubscribe_event(opened);
-            api.unsubscribe_event(virtual_open);
-            api.unsubscribe_event(closed);
-        }
-    }
-    if (s == VISE_OK)
-        s = api.subscribe_event("fruitbridge.radio.check",check_radio,const_cast<vise_host_api_v1*>(host),&radio);
+    auto s = api.subscribe_event("fruitbridge.screen.open", start, nullptr, &opened);
+    if (s == VISE_OK) s = api.subscribe_event("fruitbridge.screen.virtual", start_virtual, nullptr, &virtual_open);
+    if (s == VISE_OK) s = api.subscribe_event("fruitbridge.screen.close", stop, nullptr, &closed);
+    if (s == VISE_OK) s = api.subscribe_event("fruitbridge.microphone.pick", pick, const_cast<vise_host_api_v1*>(host), &picker);
+    if (s == VISE_OK) s = api.subscribe_event("fruitbridge.radio.check", check_radio, const_cast<vise_host_api_v1*>(host), &radio);
     if (s == VISE_OK) display_host = host;
+    else {
+        if (opened.id != 0) api.unsubscribe_event(opened);
+        if (virtual_open.id != 0) api.unsubscribe_event(virtual_open);
+        if (closed.id != 0) api.unsubscribe_event(closed);
+        if (picker.id != 0) api.unsubscribe_event(picker);
+    }
     return s;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {

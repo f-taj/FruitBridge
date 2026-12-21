@@ -1,20 +1,20 @@
 # Instalar FruitBridge en Linux
 
-[English](INSTALL.md) · [Descripción del proyecto](README.es.md)
+[English](INSTALL.md) · [Descripción del proyecto](https://github.com/f-taj/FruitBridge/blob/main/README.es.md)
 
 FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. Esta guía configura **Android virtual con Google Play**. Para comprobar la imagen y el toque no necesitas un teléfono físico, acceso root a Android ni una cuenta de Google.
 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.2.** Usa el paquete completo `FruitBridge-PengVIn-0.1.2-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
+**Instalar FruitBridge 0.1.3.** Usa el paquete completo `FruitBridge-PengVIn-0.1.3-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
 El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
 | Mi situación | Qué hago |
 |---|---|
 | Primera instalación, tengo el instalador | Sigue los pasos 1 a 8. En el paso 5 elige **Paquete independiente**. |
-| Instalé FruitBridge desde **Mods → Browse** | Cuando el catálogo ofrezca 0.1.2, usa **Desde Browse** en el paso 5. El catálogo instala el mod; tú preparas Android una vez. |
+| Instalé FruitBridge desde **Mods → Browse** | Cuando el catálogo ofrezca FruitBridge, usa **Desde Browse** en el paso 5. El catálogo instala el mod; tú preparas Android una vez. |
 | Ya tengo un perfil Android compatible | Conserva el perfil y reutilízalo en el paso 8. |
 
 **Solo la primera vez:** compruebas que el PC puede ejecutar Android, preparas las herramientas y eliges la imagen. **Cada vez que juegues:** abre PengVIn normalmente desde su launcher y deja activados FruitBridge, FruitBridge Supervisor y VISE.
@@ -59,19 +59,19 @@ La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la 
 
 ## 3. Comprueba las herramientas de Linux
 
-**Nobara / Fedora.** Ejecuta el siguiente bloque en la misma terminal. El instalador usa Python 3.11 o posterior; las descargas preparadas para Android requieren específicamente **CPython 3.14**. FFmpeg procesa vídeo en el modo físico y el instalador comprueba su presencia incluso en el modo solo virtual. Las herramientas compatibles con PulseAudio conectan el sonido y el micrófono con la sesión de audio del escritorio.
+**Nobara / Fedora.** Ejecuta el siguiente bloque en la misma terminal. El instalador usa Python 3.11 o posterior; las descargas preparadas para Android requieren específicamente **CPython 3.14**. FFmpeg procesa vídeo en el modo físico y el instalador comprueba su presencia incluso en el modo solo virtual. PipeWire y las herramientas compatibles con PulseAudio conectan el sonido y el micrófono con la sesión de audio del escritorio.
 
 ```bash
 python3 --version
 python3.14 --version
-for tool in ffmpeg pactl pacat parec; do command -v "$tool" || echo "Missing: $tool"; done
+for tool in ffmpeg pactl pacat parec pw-cli; do command -v "$tool" || echo "Missing: $tool"; done
 pactl info
 ```
 
-Deben aparecer las dos versiones de Python, cuatro rutas de programas y datos del servidor de audio. Si `pactl info` no conecta, inicia sesión en tu escritorio habitual y comprueba que allí funciona el sonido. Si falta algún programa, usa el gestor gráfico de software de tu distribución o ejecuta el siguiente comando DNF **solo en Nobara/Fedora**. Pide los programas por su nombre de archivo. Lee los cambios que propone. Puede pedirte la contraseña de Linux; no se verá mientras la escribes. Si los repositorios no ofrecen Python 3.14 o proponen eliminar tus paquetes multimedia, cancela y pide ayuda. Después de instalar, repite las comprobaciones.
+Deben aparecer las dos versiones de Python, cinco rutas de programas y datos del servidor de audio. Si `pactl info` no conecta, inicia sesión en tu escritorio habitual y comprueba que allí funciona el sonido. Si falta algún programa, usa el gestor gráfico de software de tu distribución o ejecuta el siguiente comando DNF **solo en Nobara/Fedora**. Pide los programas por su nombre de archivo. Lee los cambios que propone. Puede pedirte la contraseña de Linux; no se verá mientras la escribes. Si los repositorios no ofrecen Python 3.14 o proponen eliminar tus paquetes multimedia, cancela y pide ayuda. Después de instalar, repite las comprobaciones.
 
 ```bash
-sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec
+sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec /usr/bin/pw-cli
 ```
 
 **Otras distribuciones.** Solo se probó el recorrido completo en Nobara. Busca esos mismos ejecutables y el soporte `venv` de Python en el gestor de software de tu distribución. Los nombres de los paquetes, permisos de KVM y ajustes de audio varían. Ejecuta las comprobaciones de lectura anteriores; continúa cuando funcionen y tu compilación de PengVIn ejecute el juego. En Fedora también influye la versión y qué repositorios estén habilitados.
@@ -98,7 +98,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Paquete independiente
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.2-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.3-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
@@ -194,7 +194,7 @@ Este modo muestra en iFruit la pantalla **en directo de tu Android conectado por
 3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando enumera los dispositivos. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
 
 ```bash
-"${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/pengvin/scrcpy-linux-x86_64-v5.1/adb" devices -l
+python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
 read -rp 'USB serial: ' serial
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
@@ -222,6 +222,10 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 | Se rechaza la imagen | Obtén el ZIP original de revisión 7. Cambiar el nombre, descomprimir o volver a comprimir otra imagen no la hace compatible. |
 | Las llamadas en Fluxer se oyen mal | En la app nativa, la otra persona puede oír tu micrófono distorsionado o entrecortado aunque tú la escuches con claridad. La calidad de las llamadas todavía es irregular. |
 | Spotify rechaza el inicio de sesión en Android virtual | La app nativa no funcionó en los perfiles de emulador probados. Abre Chrome **dentro de Android** y usa el [reproductor web de Spotify](https://open.spotify.com/). Así funcionó en las pruebas de ftaj. |
+
+Las teclas de volumen, música y micrófono son configurables en **Hotkeys** de PengVIn. No consumen las pulsaciones del juego.
+
+Si otra aplicación ADB tiene el móvil por USB, ciérrala y libera el dispositivo antes de repetir la detección. El comando abre un servidor temporal; pulsa Enter cuando el móvil esté listo.
 
 **Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
 
