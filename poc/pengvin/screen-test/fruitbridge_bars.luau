@@ -35,6 +35,19 @@ end)
 vise.events.on("fruitbridge.setup.required", function(payload)
     if session and type(payload) == "table" then session.setupRequired = payload.missing end
 end)
+-- In the large window Android owns the keys and the controller, so Back, Escape
+-- and B must not close the app here. After it closes, wait until they are up.
+local large, leaving = false, false
+vise.events.on("fruitbridge.window.large", function(p)
+    large = type(p) == "table" and p.on == true
+    leaving = not large
+end)
+local function closeAsked()
+    local held = vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B")
+    if large then return false end
+    if leaving then leaving = held; return false end
+    return held
+end
 vise.events.on("fruitbridge.control.menu", function()
     if session and selected then
         selected = nil
@@ -90,6 +103,129 @@ local function invoke(name, signature, ...)
     local ok, value = pcall(vise.native.call, name, signature, ...)
     if ok then return value end
     return nil
+end
+-- Android's front camera looks at the character from arm's length. The face sits
+-- left of centre, clear of the floating Android window.
+local selfie = {wanted=false, shift=0, cam=nil}
+local faceBones = {"SKEL_Head", "FACIAL_L_EyelidUpper", "FACIAL_L_LipCorner"}
+vise.events.on("fruitbridge.camera.selfie", function(p)
+    if type(p) ~= "table" then return end
+    selfie.wanted = p.on == true
+    selfie.shift = (tonumber(p.shift) or 0) / 1000
+end)
+local function vector(name, signature, ...)
+    local ok, x, y, z = pcall(vise.native.call, name, signature, ...)
+    if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then return x, y, z end
+    return nil
+end
+local function bonePosition(ped, name)
+    local hash = vise.joaat(string.lower(name))
+    if hash >= 0x80000000 then hash -= 0x100000000 end
+    local bone = invoke("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, hash)
+    if bone and bone >= 0 then
+        local x, y, z = vector("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+        if x and (x ~= 0 or y ~= 0) then return x, y, z end
+    end
+    return nil
+end
+local function facePosition(ped)
+    for _, name in faceBones do
+        local x, y, z = bonePosition(ped, name)
+        if x then return x, y, z + (if name == "SKEL_Head" then .06 else 0) end
+    end
+    return vector("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", ped, 0, 0, .68)
+end
+-- Holding the phone makes the character look down at it. While the front camera
+-- films, ask the game to turn the eyes and head to the lens instead. The point is
+-- relative to the character, so it follows along without being repeated.
+local function lookAtLens(ped, right, ahead, up)
+    local look = selfie.look
+    if look and math.abs(look.right-right) + math.abs(look.ahead-ahead) + math.abs(look.up-up) < .06 then return end
+    local target = buffer.create(0x80)
+    buffer.writef32(target, 0x00, right)
+    buffer.writef32(target, 0x04, ahead)
+    buffer.writef32(target, 0x08, up)
+    buffer.writestring(target, 0x10, ped)
+    buffer.writei32(target, 0x20, -1) -- no bone: the whole character is the origin
+    buffer.writei32(target, 0x2C, -1) -- until cleared
+    -- The game's own default limits. Anything else selects another code path.
+    for offset, value in {[0x34]=1, [0x38]=1, [0x3C]=1, [0x44]=3, [0x48]=2, [0x4C]=2, [0x5C]=3, [0x60]=2, [0x64]=3, [0x68]=3} do
+        buffer.writei32(target, offset, value)
+    end
+    local ok, problem = pcall(vise.native.call, "TASK::TASK_LOOK_AT_ENTITY", "h,buf,u64,i32,b,i32->", ped, target, 0, 71, false, 0)
+    if not ok and not look then vise.log("FruitBridge: gaze unavailable: " .. tostring(problem)) end
+    selfie.look = {right=right, ahead=ahead, up=up}
+end
+local function endSelfie()
+    local cam = selfie.cam
+    if not cam then return end
+    if selfie.look and selfie.ped and vise.native.handle_valid(selfie.ped) then
+        invoke("TASK::TASK_CLEAR_LOOK_AT", "h->", selfie.ped)
+    end
+    selfie.cam, selfie.at, selfie.shown, selfie.look, selfie.ped, selfie.age = nil, nil, nil, nil, nil, nil
+    if selfie.hidden and vise.native.handle_valid(selfie.hidden) then
+        invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", selfie.hidden, true)
+    end
+    selfie.hidden = nil
+    invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
+    invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, false)
+    invoke("CAMERA::DESTROY_CAM", "i32,b->", cam, false)
+    vise.log("FruitBridge: selfie camera closed")
+end
+local function updateSelfie(dt)
+    if not selfie.wanted then endSelfie(); return end
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    if not ped or not vise.native.handle_valid(ped) then endSelfie(); return end
+    local rx, ry, rz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+    local x, y, z = facePosition(ped)
+    local fx, fy = vector("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ped)
+    local length = if fx then math.sqrt(fx*fx + fy*fy) else 0
+    if not x or not rx or length < .1 then endSelfie(); return end
+    fx, fy = fx/length, fy/length
+    -- Everything below is relative to the character: right, ahead and up.
+    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz}
+    local at = selfie.at or now
+    -- Follow only slow changes of posture; the engine carries the camera along.
+    local blend = math.min(1, dt*2.5)
+    for key, value in now do at[key] += (value-at[key])*blend end
+    selfie.at = at
+    -- Nearer than this the lens can end up inside the head while walking. Slightly
+    -- above the eyes, the hand with the phone stays below the picture.
+    local reach, half = .54, math.rad(20)
+    local lensRight, lensAhead, lensUp = at.right - .04, at.ahead + reach, at.up + .07
+    if not selfie.cam then
+        local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*reach, y + fy*reach, z, 0, 0, math.atan2(fx, -fy), math.deg(half*2), true, 2)
+        if not cam or cam == 0 or cam == -1 then
+            selfie.wanted = false
+            vise.log("FruitBridge: selfie camera unavailable")
+            return
+        end
+        selfie.cam = cam
+    end
+    -- The engine moves and aims the camera with the character in the same frame.
+    -- Doing that from this script trails by a frame and shakes while walking.
+    invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", selfie.cam, ped, lensRight, lensAhead, lensUp, true)
+    -- Aiming to the character's left moves the face left on the screen.
+    invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", selfie.cam, ped,
+        at.right - selfie.shift*math.tan(half)*reach, at.ahead, at.up, true)
+    selfie.ped = ped
+    lookAtLens(ped, lensRight, lensAhead, lensUp)
+    local age = selfie.age or 0
+    selfie.age = age + dt
+    if age < 1.5 and age + dt >= 1.5 then
+        vise.log(string.format("FruitBridge: selfie gaze state %08X", invoke("TASK::_GET_LOOK_AT_STATE", "h->u32", ped) or 0))
+    end
+    if not selfie.shown then
+        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", selfie.cam, true)
+        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
+        selfie.shown = true
+        if session and session.entity and vise.native.handle_valid(session.entity) then
+            selfie.hidden = session.entity
+            invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", selfie.hidden, false)
+        end
+        vise.log("FruitBridge: selfie camera opened")
+    end
 end
 local vehicle, entry = nil, 0
 local vehiclePoll, entryDelay = 0, 0
@@ -195,11 +331,13 @@ local function draw(dt)
                 end
                 text("Default controls",left,562,28,ink,true)
                 text("Change bindings in PengVIn Hotkeys",left,601,19,muted,false)
-                text("Tab / D-pad up   Mode menu",left,643,23,ink,false)
-                text("8   Toggle touch cursor",left,700,23,ink,false)
-                text("3   Volume down     4   Volume up",left,757,23,ink,false)
-                text("F5   Toggle virtual microphone",left,814,23,ink,false)
-                text("5 Previous   6 Play/pause   7 Next",left,872,22,ink,false)
+                text("Tab / D-pad up   Mode menu",left,639,23,ink,false)
+                text("8   Toggle touch cursor",left,687,23,ink,false)
+                text("9   Rotate Android screen",left,735,23,ink,false)
+                text("0   Large window, plays with your controls",left,783,23,ink,false)
+                text("3   Volume down     4   Volume up",left,831,23,ink,false)
+                text("5 Previous   6 Play/pause   7 Next",left,879,22,ink,false)
+                text("F5   Toggle virtual microphone",left,915,22,ink,false)
             end
             text("Vibe coded by ftaj",left,948,20,muted,false)
             if version:sub(1,1) ~= "@" then Draw.text("v"..version,w-left,948,{size=20,color=muted,align="right"}) end
@@ -251,7 +389,8 @@ vise.on_tick(function(dt)
             vise.log("FruitBridge: pause menu input released")
         end
     end
-    if paused then return end
+    if paused then endSelfie(); return end
+    updateSelfie(dt)
     updateVehicle(dt)
     if not tile then
         retry -= dt
@@ -266,7 +405,7 @@ vise.on_tick(function(dt)
     if opened and opened > 0 and not session then session = {elapsed=0, frames=0} end
     local s = session
     if not s then return end
-    if not phone.is_open() or vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    if not phone.is_open() or closeAsked() then close(); return end
     if s.paused then
         s.paused = false
         s.keysReady = false
@@ -311,6 +450,7 @@ vise.on_tick(function(dt)
 end)
 vise.on_unload(function(reason)
     if reason ~= "shutdown" then
+        endSelfie()
         close()
         if tile then phone.app_remove(tile) end
     end

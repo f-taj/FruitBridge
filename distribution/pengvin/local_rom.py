@@ -13,12 +13,69 @@ import zipfile
 IMAGE = "system-images/android-36/google_apis_playstore/x86_64"
 DIGEST = "279c419c2829627e2bb95104f47e6de02ca9d14774506195d5db93d71bd583c8"
 SIZE = 1924689206
+NAME = "x86_64-36_r07.zip"
+URL = "https://dl.google.com/android/repository/sys-img/google_apis_playstore/" + NAME
+TERMS = "https://developer.android.com/studio/terms"
+
+
+def downloads():
+    """The desktop's download folder, which may be localized."""
+    try:
+        path = Path(subprocess.check_output(["xdg-user-dir", "DOWNLOAD"], text=True, timeout=3).strip())
+    except (OSError, subprocess.SubprocessError):
+        path = Path()
+    return path if path.is_absolute() else Path.home() / "Downloads"
+
+
+def find_image():
+    """Look only for Google's exact file name and size in the download folder."""
+    path = downloads() / NAME
+    return path if path.is_file() and path.stat().st_size == SIZE else None
+
+
+def open_page(url):
+    try:
+        subprocess.run(["xdg-open", url], check=True, timeout=15,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        print("Open this address in your browser:", url)
+
+
+def get_image():
+    """Guide the user to Google's own download. FruitBridge never fetches the image."""
+    print("Virtual Android needs one file from Google:")
+    print("  Android 16 (API 36) with Google Play, x86_64, revision 7")
+    print("  File: ", NAME, f"({SIZE/1e9:.2f} GB)")
+    print("  From: ", URL)
+    print("  Terms:", TERMS)
+    found = find_image()
+    if not found:
+        if input("Type OPEN to read Google's terms in your browser, or press Enter to stop: ").strip() != "OPEN":
+            return None
+        open_page(TERMS)
+        if input("If you accept them, type DOWNLOAD to start Google's download in your browser: ").strip() != "DOWNLOAD":
+            return None
+        open_page(URL)
+        print("Your browser is downloading the file. Keep it zipped in", downloads())
+        input("Press Enter when the download has finished: ")
+        found = find_image()
+        if not found:
+            raise ValueError(f"{NAME} is not complete in {downloads()}. Run get-image again when it finishes, "
+                             "or use import-rom --rom with its location.")
+    print("Checking", found, flush=True)
+    with found.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != DIGEST:
+            raise ValueError("This file does not match Google's original image. Download it again.")
+    print("Image verified. Continue with import-rom; it finds this file by itself.")
+    return found
 
 
 def choose_file(path):
     print("Reads only the selected ZIP locally to verify its hash, ABI, tags and partitions.")
     print("Creates separate Android storage. No upload, account inspection or ROM download.", flush=True)
+    path = path or find_image()
     if path:
+        print("Using", path, flush=True)
         return path
     try:
         import tkinter

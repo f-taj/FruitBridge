@@ -1,11 +1,11 @@
 {
   "id": "fruitbridge",
   "name": "FruitBridge",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical or persistent local Android on the native iFruit screen.",
-  "description": "Mirror your USB Android or persistent Virtual Android on iFruit. Includes touch, USB audio, background media controls, adjustable screen brightness and automatic vehicle-radio suppression during Android playback. FruitBridge requires VISE and FruitBridge Supervisor. Follow the one-time setup guide first.",
+  "description": "Mirror your USB Android or persistent Virtual Android on iFruit. Experimental. Virtual Android adds a large window that sends your keyboard, mouse and controller to Android, landscape apps, and in-game selfie and rear cameras. Includes touch, USB audio, background media controls, adjustable screen brightness and automatic vehicle-radio suppression during Android playback. FruitBridge requires VISE and FruitBridge Supervisor. Follow the one-time setup guide first.",
   "library": "libfruitbridge.so",
   "workspace": false,
   "cxx": true,
@@ -13,8 +13,8 @@
     "vise",
     "fruitbridge-supervisor"
   ],
-  "hotkeys": "Default keys: Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: media. Rebind mod actions in PengVIn Hotkeys.",
-  "notes": "Install the required mods and follow the installed README. Close PengVIn before setup. USB mode needs scrcpy and USB debugging. Virtual mode needs a compatible user-supplied Android image, emulator, ADB, Python and PipeWire. Configure once, then launch PengVIn normally. When updating, update both FruitBridge components and keep your prepared Android profile.",
+  "hotkeys": "Default keys: Tab / D-pad up: mode menu; 8: touch cursor; 9: rotate Virtual Android; 0: large window with your controls (0 again, or hold both sticks 4 seconds, to leave); 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: media. Rebind mod actions in PengVIn Hotkeys.",
+  "notes": "Install the required mods and follow the installed README. Close PengVIn before setup. USB mode needs scrcpy and USB debugging. Virtual mode needs a compatible user-supplied Android image, emulator, ADB, Python and PipeWire. For Fluxer calls, use Fluxer in Chrome inside Android; its app sounds bad on emulators. Configure once, then launch PengVIn normally. When updating, update both FruitBridge components and keep your prepared Android profile.",
   "upstream": "https://github.com/f-taj/FruitBridge",
   "path": "fruitbridge",
   "license": "GPL-3.0-or-later"

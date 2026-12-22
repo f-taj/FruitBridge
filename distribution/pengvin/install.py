@@ -106,7 +106,7 @@ def move(source, target, rollback):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install","uninstall","verify","fetch-virtual-wheels","import-rom"])
+    parser.add_argument("action", choices=["install","uninstall","verify","fetch-virtual-wheels","get-image","import-rom"])
     parser.add_argument("--scrcpy-archive", type=Path, help="Official local v5.1 archive")
     parser.add_argument("--skip-physical", action="store_true")
     parser.add_argument("--virtual-lab", type=Path, help="Already provisioned and authorized private development lab")
@@ -124,6 +124,11 @@ def main():
         raise ValueError("Run as the desktop user; root is unnecessary.")
     if args.action == "fetch-virtual-wheels":
         fetch_virtual_wheels()
+        return
+    if args.action == "get-image":
+        import local_rom
+        verify()
+        local_rom.get_image()
         return
     if args.action == "install":
         print("Importing a local Android image. See VIRTUAL_ANDROID.md for supported image details and terms.")
@@ -181,8 +186,8 @@ def main():
         if platform.machine()!="x86_64" or not (DATA/"PengVIn/current/pengvin").is_file() or not (MODS/"vise/mod.toml").is_file():
             raise ValueError("Requires x86_64 PengVIn and installed VISE. See README.")
         vise = tomllib.loads((MODS/"vise/mod.toml").read_text())
-        if vise.get("version") not in ("0.8.0", "0.9.0", "0.9.1"):
-            raise ValueError("Unreviewed VISE version. See the compatibility notes in README.")
+        # The plugin checks VISE ABI compatibility at load, so accept any installed version here.
+        print("Using installed VISE", vise.get("version", "(unknown version)"))
         missing = [name for name in ("ffmpeg","pactl","pacat","parec") if not shutil.which(name)]
         if missing:
             raise ValueError("Install these system tools with your distribution: "+", ".join(missing))

@@ -2,8 +2,10 @@
 from endpoint import tool_root, title_peer
 from private_adb import usb_devices
 from audio_activity import activity_meter, watch_scrcpy
+import array
 import contextlib
 import json
+import math
 import os
 from pathlib import Path
 import socket
@@ -199,8 +201,45 @@ def verify_microphone_pipe(recorder, sender, source, sink, devices=None):
             and process_route(devices, sender.pid, "sink_inputs", "sink", "sinks", sink))
 
 
+class MicrophoneLevel:
+    """Tell the game overlay that the microphone is on and how loud it arrives.
+
+    This listens to the private route that Android records from, not to the PC
+    microphone, and keeps only one level from 0 to 9. The file exists only while
+    the microphone is on.
+    """
+    def __init__(self, control_path):
+        self._path = Path(control_path).with_name("mic-level")
+        self._meter = self._worker = None
+        self._path.unlink(missing_ok=True)
+
+    def start(self, sink):
+        self._meter = subprocess.Popen(["parec", "--raw", "--rate=8000", "--channels=1", "--format=s16le",
+                                        "--latency-msec=50", "--device=" + sink + ".monitor",
+                                        "--client-name=FruitBridge"], stdout=subprocess.PIPE)
+        self._worker = threading.Thread(target=self._run, args=(self._meter.stdout,))
+        self._worker.start()
+
+    def _run(self, stream):
+        with self._path.open("wb", buffering=0) as state:
+            while len(block := stream.read(1600)) == 1600:
+                samples = array.array("h", block)
+                power = sum(v * v for v in samples) / len(samples) / 32768**2
+                level = round((10 * math.log10(power + 1e-12) + 60) / 5)
+                os.pwrite(state.fileno(), b"%d" % min(9, max(0, level)), 0)
+
+    def stop(self):
+        if self._meter is not None:
+            self._meter.terminate()
+            self._meter.wait(timeout=5)
+            self._worker.join()
+            self._meter.stdout.close()
+            self._meter = self._worker = None
+        self._path.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
-def mic_control(stub, metadata, pb, input_sink, emulator_pid):
+def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None, recording_rate=lambda: None, repair=lambda on: None):
     from google.protobuf.empty_pb2 import Empty
     import grpc
     def gate(enabled):
@@ -213,17 +252,20 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
         yield
         return
     stopping = threading.Event()
+    level = MicrophoneLevel(path)
 
     def report(message):
+        print("Virtual microphone: " + message, file=sys.stderr, flush=True)
         with contextlib.suppress(OSError, subprocess.SubprocessError):
             subprocess.run(["notify-send", "-t", "1800", "FruitBridge", message], timeout=2)
 
     def run(control):
         recorder = sender = None
         enabled = False
+        kept = False
 
         def mute():
-            nonlocal sender, recorder, enabled
+            nonlocal sender, recorder, enabled, kept
             try:
                 if enabled:
                     try:
@@ -238,13 +280,19 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                     if child is not None:
                         child.wait(timeout=5)
             finally:
+                level.stop()
+                repair(False)
                 recorder = sender = None
                 enabled = False
+                if kept:
+                    kept = False
+                    background(False)
 
         source_path = Path(os.environ.get("FRUITBRIDGE_SOURCE_FILE", path + ".source"))
         previous = None
         selected_device = None
-        next_check = 0
+        next_check = next_rate = 0
+        limited = False
         try:
             while not stopping.is_set():
                 source = source_path.read_text() if source_path.is_file() else ""
@@ -266,6 +314,14 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                         print("Virtual microphone route lost: " + type(exc).__name__, file=sys.stderr, flush=True)
                         mute()
                         report("Microphone disconnected; select an input again")
+                if enabled and time.monotonic() >= next_rate:
+                    next_rate = time.monotonic() + 6
+                    rate = recording_rate()
+                    if rate is not None and (rate < 32000) != limited:
+                        limited = not limited
+                        if limited:
+                            print(f"Android input opened at {rate} Hz by the first recording app", file=sys.stderr, flush=True)
+                            report(f"An Android app opened the microphone at {rate // 1000} kHz, which limits every call. End that call first.")
                 try:
                     msg, creds, _, _ = control.recvmsg(16, socket.CMSG_SPACE(12))
                 except TimeoutError:
@@ -275,7 +331,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                 game_pid, uid, _ = struct.unpack("3i", creds[0][2])
                 if not title_peer(game_pid, uid):
                     continue
-                if msg == b"toggle" and recorder is None:
+                if msg in (b"toggle", b"toggle-keep") and recorder is None:
                     try:
                         device = source or subprocess.check_output(["pactl","get-default-source"], text=True, timeout=2).strip()
                         if not device or device.endswith(".monitor"):
@@ -302,14 +358,20 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                         selected_device = device
                         enabled = True
                         gate(True)
-                        next_check = time.monotonic() + 2
+                        level.start(input_sink)
+                        repair(True)
+                        if msg == b"toggle-keep":
+                            kept = True
+                            background(True)
+                        next_check = next_rate = time.monotonic() + 2
+                        limited = False
                         print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
                         report("Microphone on")
                     except (OSError, ValueError, RuntimeError, KeyError, grpc.RpcError, subprocess.SubprocessError) as exc:
                         print("Virtual microphone unavailable: " + type(exc).__name__, file=sys.stderr, flush=True)
                         mute()
                         report("Microphone unavailable; check recording input and permissions")
-                elif msg in (b"toggle", b"mute"):
+                elif msg in (b"toggle", b"toggle-keep", b"mute"):
                     mute()
                     report("Microphone muted")
         finally:

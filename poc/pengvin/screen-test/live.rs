@@ -18,6 +18,8 @@ pub fn join_readers() {
 // Android pixels can appear too bright on the game's lit handset material.
 // Keep the trim on the reader thread and apply changes to the next frame.
 pub const DEFAULT_BRIGHTNESS: i64 = 75;
+// Set while the floating window is open and needs its own copy of the picture.
+pub static UPRIGHT: AtomicBool = AtomicBool::new(false);
 static BRIGHTNESS: AtomicU32 = AtomicU32::new(DEFAULT_BRIGHTNESS as u32);
 
 pub fn set_brightness(percent: i64) {
@@ -38,8 +40,28 @@ fn soften_display(frame: &mut [u8]) {
     }
 }
 
+/// Android keeps drawing on an upright 512x1024 display and turns the content
+/// itself. Undo that quarter turn; `turn` is Android's rotation, 0 to 3.
+pub fn upright(frame: &[u8], turn: u8) -> Vec<u8> {
+    if turn & 1 == 0 {
+        return frame.to_vec();
+    }
+    let mut out = Vec::with_capacity(frame.len());
+    for v in 0..512 {
+        for u in 0..1024 {
+            let (x, y) = if turn == 1 { (511 - v, u) } else { (v, 1023 - u) };
+            let at = (y * 512 + x) * 4;
+            out.extend_from_slice(&frame[at..at + 4]);
+        }
+    }
+    out
+}
+
 pub struct Frame {
     pub bytes: Vec<u8>,
+    /// Full-brightness picture for the floating window, or empty.
+    pub upright: Vec<u8>,
+    pub turn: u8,
     pub sequence: usize,
     pub received: std::time::Instant,
 }
@@ -101,6 +123,16 @@ impl Live {
                 }
                 if used == frame.len() {
                     sequence += 1;
+                    // The virtual provider reports Android's rotation in the
+                    // otherwise unused first alpha value. 255 means upright.
+                    let turn = 255 - frame[3];
+                    let turn = if turn <= 3 { turn } else { 0 };
+                    frame[3] = 255;
+                    let upright = if turn & 1 == 1 || UPRIGHT.load(Ordering::Acquire) {
+                        upright(&frame, turn)
+                    } else {
+                        Vec::new()
+                    };
                     soften_display(&mut frame);
                     display.resize((super::W * super::H * 4) as usize, 0);
                     for (y, row) in display.chunks_exact_mut(super::W as usize * 4).enumerate() {
@@ -111,6 +143,8 @@ impl Live {
                     }
                     let previous = slot.lock().unwrap().replace(Frame {
                         bytes: display,
+                        upright,
+                        turn,
                         sequence,
                         received: std::time::Instant::now(),
                     });
@@ -135,32 +169,47 @@ impl Live {
         self.ended.load(Ordering::Acquire)
     }
     pub fn gesture(&self, coords: [u16; 3]) {
+        self.send(&[coords], true);
+    }
+    /// Send packets without waiting. False means nothing was sent; with `vital`
+    /// packets a full link is also closed, so Android never keeps a stuck touch.
+    pub fn send(&self, packets: &[[u16; 3]], vital: bool) -> bool {
         use std::os::fd::AsRawFd;
         unsafe extern "C" {
             fn send(fd: i32, buf: *const u8, len: usize, flags: i32) -> isize;
         }
-        let packet = coords.map(u16::to_be_bytes).concat();
-        if let Ok(mut writer) = self.writer.try_lock()
-            && let Some(socket) = writer.as_ref()
-        {
-            // Linux MSG_DONTWAIT | MSG_NOSIGNAL. Never queue input on the title thread.
-            let count = unsafe {
-                send(
-                    socket.as_raw_fd(),
-                    packet.as_ptr(),
-                    packet.len(),
-                    0x40 | 0x4000,
-                )
-            };
-            if count != packet.len() as isize {
-                let _ = socket.shutdown(std::net::Shutdown::Write);
-                *writer = None;
-            }
+        let bytes: Vec<u8> = packets.iter().flatten().flat_map(|v| v.to_be_bytes()).collect();
+        let Ok(mut writer) = self.writer.try_lock() else { return false };
+        let Some(socket) = writer.as_ref() else { return false };
+        // Linux MSG_DONTWAIT | MSG_NOSIGNAL. Never queue input on the title thread.
+        let count = unsafe { send(socket.as_raw_fd(), bytes.as_ptr(), bytes.len(), 0x40 | 0x4000) };
+        if count == bytes.len() as isize {
+            return true;
         }
+        let full = count < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock;
+        if vital || !full {
+            let _ = socket.shutdown(std::net::Shutdown::Write);
+            *writer = None;
+        }
+        false
     }
 }
 impl Drop for Live {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_turned_picture_is_put_upright() {
+        // Measured on the guest: at 90 degrees, landscape (700, 411) is drawn at (100, 700).
+        for (turn, (u, v)) in [(1, (700, 411)), (3, (323, 100))] {
+            let mut frame = vec![0; 512 * 1024 * 4];
+            frame[(700 * 512 + 100) * 4] = 9;
+            let out = super::upright(&frame, turn);
+            assert_eq!(out.iter().position(|&b| b == 9), Some((v * 1024 + u) * 4));
+        }
     }
 }

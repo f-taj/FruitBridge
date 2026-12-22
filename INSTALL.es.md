@@ -7,7 +7,7 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.4.** Usa el paquete completo `FruitBridge-PengVIn-0.1.4-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
+**Instalar FruitBridge 0.1.5.** Usa el paquete completo `FruitBridge-PengVIn-0.1.5-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
 El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
@@ -57,9 +57,9 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
+La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. FruitBridge 0.1.5 se usó dentro del juego en `versions/8c15f8748c80-1e878820` con VISE 0.9.5. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
 
-**Primera instalación con VISE 0.9.5:** el instalador incluido en 0.1.4 admite VISE 0.8.0, 0.9.0 y 0.9.1. Con la nueva versión puede detenerse con el mensaje `Unreviewed VISE version`. La confirmación de compatibilidad cubre el funcionamiento de FruitBridge con Android ya configurado; la instalación desde cero con el instalador publicado y VISE 0.9.5 requiere actualizar y validar ese paso. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+**Versión de VISE:** el instalador usa la versión de VISE que PengVIn tenga instalada. Mantén VISE actualizado desde la página **Mods** de PengVIn. El instalador de 0.1.4 solo admite VISE 0.8.0, 0.9.0 y 0.9.1 y se detiene con `Unreviewed VISE version` en las demás; si ves ese mensaje, usa un paquete posterior de FruitBridge. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
 ## 3. Comprueba las herramientas de Linux
 
@@ -86,7 +86,7 @@ Son dos descargas distintas. **Las herramientas del SDK de Android** son program
 
 1. Si ya tienes Android Studio, abre **Tools → SDK Manager**. Si te falta, sigue las instrucciones de Google para instalar Android Studio en Linux. En SDK Manager, anota la ruta **Android SDK Location**. En **SDK Tools**, comprueba **Android Emulator** y **Android SDK Platform-Tools** (incluye ADB). Revisa los términos y aplica tú la instalación. Se probó el emulador **37.3.10**; aquí no se ha validado una versión posterior. [Android Studio](https://developer.android.com/studio) · [SDK Manager](https://developer.android.com/studio/intro/update)
 2. Lee los términos antes de descargar la imagen. Google publica esta imagen para uso con el SDK. Aportar una copia propia no acredita permiso para cualquier uso dentro de un juego. Si los términos no cubren tu uso, detente aquí. [Términos del SDK de Google](https://developer.android.com/studio/terms)
-3. Para el perfil probado, obtén el ZIP original de Google: **Android 16 / API 36 / Google Play / x86_64 / revisión 7**. Guárdalo en un lugar fácil de encontrar, como Descargas. **Déjalo comprimido.** El instalador no acepta un AVD ya extraído por Android Studio, una imagen Google APIs sin Play, una imagen de fábrica Pixel ni un archivo que hayas vuelto a comprimir. FruitBridge no descarga, aloja ni transmite la imagen. [ZIP original de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip) · [Catálogo de imágenes de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
+3. **Consigue la imagen.** Necesitas exactamente un archivo, publicado por Google: **[x86_64-36_r07.zip](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip)** (1,92 GB, Android 16 / API 36 / Google Play / x86_64 / revisión 7). Pulsa el enlace o ejecuta `python3 install.py get-image` en el paso 6: muestra las condiciones, abre la descarga de Google en tu navegador y comprueba el archivo. Guárdalo en Descargas y **déjalo comprimido**. FruitBridge no incluye, aloja ni descarga la imagen por su cuenta. No sirven un AVD ya extraído por Android Studio, una imagen Google APIs sin Play, una imagen de fábrica Pixel ni un ZIP que hayas creado tú. [Catálogo de imágenes de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
 
 ## 5. Verifica y abre el paquete de FruitBridge
 
@@ -102,7 +102,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Paquete independiente
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.4-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.5-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
@@ -138,6 +138,12 @@ Instala esos archivos verificados en el entorno auxiliar. Este comando busca ún
 "$HOME/.local/share/fruitbridge-tools-venv/bin/python" -m pip install --no-index   --find-links "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/downloads/cp314-linux-x86_64"   grpcio==1.86.1 grpcio-tools==1.86.1 protobuf==7.37.1 typing-extensions==4.16.0
 ```
 
+Si aún no has descargado la imagen de Android, este comando abre la descarga oficial de Google y comprueba el archivo:
+
+```bash
+python3 install.py get-image
+```
+
 ## 7. Selecciona tu ZIP de Android
 
 Si ya tienes el perfil android36-play-r7 preparado, consérvalo y pasa al paso 8.
@@ -156,7 +162,7 @@ Ahora comprueba los tres archivos usando esa carpeta.
 if [[ -r "$fb_sdk/emulator/lib/emulator_controller.proto" ]]; then echo "Schema OK"; else echo "Missing schema"; fi
 ```
 
-Inicia ahora la importación en esa misma terminal. En **Select local Android 16 Google Play image**, elige tu **x86_64-36_r07.zip**. El instalador lee el archivo localmente y comprueba tamaño (1.924.689.206 bytes), SHA256, versión de Android, arquitectura, etiqueta de Play, revisión y particiones. Después prepara un almacenamiento nuevo. Espera hasta ver **Profile prepared**.
+Inicia ahora la importación en esa misma terminal. Usa automáticamente **x86_64-36_r07.zip** de tu carpeta Descargas; si está en otro sitio, se abre una ventana para elegirlo. El instalador lee el archivo localmente y comprueba tamaño (1.924.689.206 bytes), SHA256, versión de Android, arquitectura, etiqueta de Play, revisión y particiones. Después prepara un almacenamiento nuevo. Espera hasta ver **Profile prepared**.
 
 ```bash
 python3 install.py import-rom --android-sdk "$fb_sdk" --python "$HOME/.local/share/fruitbridge-tools-venv/bin/python"
@@ -182,7 +188,7 @@ Con el juego y el lanzador cerrados, ejecuta este comando desde la carpeta de co
 python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"
 ```
 
-Debe aparecer **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** Si indica que ya hay una instalación, detente y lee la sección de restauración. Si falta una herramienta o la versión de VISE no coincide, corrige lo que indique el mensaje y vuelve a intentar.
+Debe aparecer **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** Si indica que ya hay una instalación, detente y lee la sección de restauración. Si falta una herramienta o VISE no está instalado, corrige lo que indique el mensaje y vuelve a intentar.
 
 1. Abre el launcher de PengVIn y activa **FruitBridge**, **FruitBridge Supervisor** y **VISE** en Mods.
 2. Inicia el juego desde el launcher habitual. El supervisor usa la API de PengVIn con permiso de red para Android.
@@ -292,4 +298,4 @@ Indica versiones de FruitBridge, PengVIn y VISE, distribución, GPU y controlado
 python3 install.py uninstall
 ```
 
-**Descargas y compatibilidad.** Obtén el instalador, las fuentes y las sumas de verificación desde [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). El paso 2 identifica las compilaciones de PengVIn que se probaron y la comprobación de versiones del instalador. Otras compilaciones requieren pruebas independientes. Otras distribuciones de Linux también requieren pruebas independientes.
+**Descargas y compatibilidad.** Obtén el instalador, las fuentes y las sumas de verificación desde [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). El paso 2 identifica las compilaciones de PengVIn que se probaron. Otras compilaciones requieren pruebas independientes. Otras distribuciones de Linux también requieren pruebas independientes.
