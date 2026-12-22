@@ -10,6 +10,22 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 **FruitBridge is still experimental.** Read [what does not work yet](#what-does-not-work-yet) before you install it. Everything in this table is for **Virtual Android**.
 
+[![Minecraft in the large Android window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
+
+**Large window (0).** Minecraft with a controller, inside Virtual Android.
+
+| **Selfie camera** | **Rear camera, sideways by itself** |
+|---|---|
+| [![Android front camera showing Jason, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![Android rear camera showing the game in landscape](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
+
+| **Full-screen YouTube, small window** | **Landscape game, small window** |
+|---|---|
+| [![A landscape YouTube video in the small window on the right](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg) | [![Minecraft menu in the small landscape window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg) |
+
+**Portrait apps stay on the handset**
+
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg" alt="YouTube in portrait on the iFruit handset" width="420"></a>
+
 | New | Key | How it works |
 |---|---|---|
 | **Large window with your controls** | **0** | Opens Android in a large centred window. Your keyboard, mouse and controller go to Android and stop moving the game. Android sees a real controller. Works in portrait and landscape. Press **0** again to leave, or hold **both sticks (L3 + R3) for 4 seconds**. |

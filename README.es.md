@@ -12,6 +12,22 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 **FruitBridge sigue siendo experimental.** Lee [lo que todavía no funciona](#lo-que-todavía-no-funciona) antes de instalarlo. Todo lo de esta tabla es para **Android virtual**.
 
+[![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
+
+**Ventana grande (0).** Minecraft con el mando, dentro de Android virtual.
+
+| **Cámara selfie** | **Cámara trasera, en horizontal sola** |
+|---|---|
+| [![La cámara frontal de Android muestra a Jason, con Android en una ventana flotante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![La cámara trasera de Android muestra el juego en horizontal](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
+
+| **YouTube a pantalla completa, ventana pequeña** | **Juego en horizontal, ventana pequeña** |
+|---|---|
+| [![Un vídeo horizontal de YouTube en la ventana pequeña de la derecha](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg) | [![Menú de Minecraft en la ventana horizontal pequeña](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg) |
+
+**Las apps verticales se quedan en el teléfono**
+
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg" alt="YouTube en vertical en el teléfono iFruit" width="420"></a>
+
 | Novedad | Tecla | Cómo funciona |
 |---|---|---|
 | **Ventana grande con tus controles** | **0** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **0** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
