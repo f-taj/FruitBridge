@@ -5,7 +5,7 @@
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical or persistent local Android on the native iFruit screen.",
-  "description": "Mirror your USB Android or persistent Virtual Android on iFruit. Experimental. Virtual Android adds a large window that sends your keyboard, mouse and controller to Android, landscape apps, and in-game selfie and rear cameras. Includes touch, USB audio, background media controls, adjustable screen brightness and automatic vehicle-radio suppression during Android playback. FruitBridge requires VISE and FruitBridge Supervisor. Follow the one-time setup guide first.",
+  "description": "Mirror your USB Android or persistent Virtual Android on iFruit. Experimental. Virtual Android adds a large window that sends your keyboard, mouse and controller to Android, landscape apps, and very experimental in-game cameras meant for video calls. Includes touch, USB audio, background media controls, adjustable screen brightness and automatic vehicle-radio suppression during Android playback. FruitBridge requires VISE and FruitBridge Supervisor. Follow the one-time setup guide first.",
   "library": "libfruitbridge.so",
   "workspace": false,
   "cxx": true,
