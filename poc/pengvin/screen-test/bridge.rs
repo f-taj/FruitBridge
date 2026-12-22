@@ -1,5 +1,6 @@
 mod live;
 use pengvin_mod::actions::{ActionFn, ActionId, KeyChord, PadChord};
+use pengvin_mod::config::ConfigId;
 use pengvin_mod::input::PAD_DPAD_UP;
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
 use pengvin_mod::{Host, LogLevel, NativeMod};
@@ -218,6 +219,10 @@ unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId
     }
 }
 
+unsafe extern "C" fn change_brightness(_: usize, _: ConfigId, percent: i64) {
+    live::set_brightness(percent);
+}
+
 impl NativeMod for Probe {
     fn init(host: Host) -> Result<Self, String> {
         Ok(Self {
@@ -237,6 +242,15 @@ impl NativeMod for Probe {
     }
     fn register(&self, host: Host) -> Result<(), String> {
         self.bridge.register_bridge();
+        let config = host.config();
+        if let Some(id) = config.register_int(
+            "android_brightness",
+            "Android screen brightness (%)",
+            "Adjust the physical and virtual Android image on the iFruit display.",
+            live::DEFAULT_BRIGHTNESS, 35, 100, 5, Some(change_brightness), 0,
+        ) {
+            live::set_brightness(config.get_int(id));
+        }
         let actions: [(&str, &str, u8, PadChord, ActionFn); ACTION_COUNT] = [
             ("volume-down", "Android volume down", 0x33, PadChord::UNBOUND, invoke_action::<VOLUME_DOWN>),
             ("volume-up", "Android volume up", 0x34, PadChord::UNBOUND, invoke_action::<VOLUME_UP>),

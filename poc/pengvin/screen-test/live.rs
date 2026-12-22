@@ -4,7 +4,7 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
 };
 use std::thread;
 use std::time::Duration;
@@ -15,13 +15,25 @@ pub fn join_readers() {
         let _ = handle.join();
     }
 }
-// Apply the handset display trim to source pixels before upscaling on the reader thread.
+// Android pixels can appear too bright on the game's lit handset material.
+// Keep the trim on the reader thread and apply changes to the next frame.
+pub const DEFAULT_BRIGHTNESS: i64 = 75;
+static BRIGHTNESS: AtomicU32 = AtomicU32::new(DEFAULT_BRIGHTNESS as u32);
+
+pub fn set_brightness(percent: i64) {
+    BRIGHTNESS.store(percent.clamp(35, 100) as u32, Ordering::Relaxed);
+}
+
 fn soften_display(frame: &mut [u8]) {
+    let brightness = BRIGHTNESS.load(Ordering::Relaxed);
+    // Preserve the existing mild desaturation independently of brightness.
+    let color_weight = (238 * brightness + 50) / 100;
+    let luma_weight = (18 * brightness + 50) / 100;
     for pixel in frame.chunks_exact_mut(4) {
         let luma = (54 * u32::from(pixel[0]) + 183 * u32::from(pixel[1])
             + 19 * u32::from(pixel[2]) + 128) >> 8;
         for channel in &mut pixel[..3] {
-            *channel = ((218 * u32::from(*channel) + 17 * luma + 128) >> 8) as u8;
+            *channel = ((color_weight * u32::from(*channel) + luma_weight * luma + 128) >> 8) as u8;
         }
     }
 }

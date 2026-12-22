@@ -31,3 +31,5 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 - PengVIn community catalog d89d9d2, SDK actions and input APIs. Consulted configurable action bindings, key edge dispatch and backward-compatible host tables. No external source code copied.
 
 - Fluxer team, [official noise suppression help](https://fluxer.com/help/noise-suppression), and [voice diagnostics](https://fluxer.com/help/report-a-voice-problem), consulted 2026-12-22. Reference for Direct input and voice-processing cutoffs. No external app code incorporated and no diagnostic data sent to Fluxer.
+
+- Google Android developers, [foreground service microphone requirements](https://developer.android.com/develop/background-work/services/fgs/service-types), reviewed 2026-12-22. Used to explain Android's while-in-use recording access and app-specific background behavior. No guest permission or policy changes.

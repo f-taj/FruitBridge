@@ -266,12 +266,15 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Android appears but clicks affect the game | Focus the game window, wait for a live Android frame and toggle the cursor with the top-row **8**. |
 | The image is rejected | Obtain the original revision 7 ZIP. Renaming, unpacking or recompressing another image cannot make it compatible. |
 | No microphone in Virtual Android | Select the correct PC recording input in FruitBridge’s Microphone menu, return to Android and use the microphone hotkey. Allow microphone permission in the Android app. Check the supervisor log for route errors. |
-| Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |
+| Fluxer microphone cuts out | In Fluxer web, open **Voice & video → Voice processing → Direct input**. This was confirmed to keep microphone audio continuous. Keep Chrome in the foreground inside Android; you can stow iFruit and keep the call running. Switching to another Android app can interrupt Chrome microphone capture. [Fluxer voice settings](https://fluxer.com/help/noise-suppression). |
+| Calls sound poor in the native Fluxer app | Its emulator-specific 8 kHz audio path can reduce quality. Use the confirmed web configuration. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 
 ### Configure FruitBridge hotkeys
 
 Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+
+**Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 
 **Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
 

@@ -59,6 +59,8 @@ Activa FruitBridge, FruitBridge Supervisor y VISE. Tras la configuración inicia
 
 FruitBridge 0.1.4 gestiona un servidor ADB local independiente para cada modo Android. Para jugar no tienes que ejecutar ADB manualmente. Si quieres acceder a Android desde la terminal, sigue las [instrucciones de ADB](INSTALL.es.md#opcional-acceder-a-android-mediante-adb). Puedes cambiar las teclas de volumen, música, micrófono, cursor táctil y regreso al selector en **Hotkeys** de PengVIn. Los atajos se interceptan cuando la acción de FruitBridge está disponible. Consulta [cómo configurarlos](INSTALL.es.md#configurar-los-atajos-de-fruitbridge).
 
+Ajusta **Android screen brightness (%)** en **Settings → PengVIn → Mods → FruitBridge** dentro del juego. El valor predeterminado es 75 % y se aplica a ambos modos Android.
+
 ## Compatibilidad y límites
 
 **¿Solo ves una barra al escribir en Android virtual?** Desactiva la barra de herramientas del teclado físico en Gboard. [Pasos para mostrar el teclado táctil](INSTALL.es.md#gboard-solo-muestra-una-barra-al-tocar-un-campo-de-texto).
@@ -67,7 +69,7 @@ FruitBridge 0.1.4 gestiona un servidor ADB local independiente para cada modo An
 
 Probé la configuración de referencia en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Ambos modos funcionaron en esa configuración. En el candidato 0.1.3 confirmé la imagen, el toque y los controles multimedia de Android virtual. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google aún no se ha comprobado. [Resultados](PENGVIN-ACCEPTANCE.md)
 
-La calidad de las llamadas en la aplicación de Fluxer puede ser baja. En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
+La calidad de las llamadas en la aplicación de Fluxer puede ser baja debido a su ruta de audio de 8 kHz para emuladores. En Fluxer web confirmé que **Voice & video → Voice processing → Direct input** evita el corte del micrófono. La llamada continúa al guardar iFruit si Chrome sigue en primer plano dentro de Android. Cambiar a otra aplicación Android puede interrumpir la captura de Chrome. [Ayuda de Fluxer](https://fluxer.com/help/noise-suppression). En los emuladores probados falló el inicio de sesión de la aplicación de Spotify. El [reproductor web](https://open.spotify.com/) funcionó en Chrome dentro de Android.
 
 Para pedir ayuda, incluye las versiones, el paso exacto y unas líneas de registro sin datos personales. La guía explica cómo encontrarlas y desinstalar conservando tus datos. [Privacidad](PRIVACY.md) · [Créditos](CREDITS.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de Android virtual](VIRTUAL_ANDROID.md)
 

@@ -72,6 +72,8 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 
 Media, microphone, touch cursor and mode menu shortcuts can be reassigned in PengVIn’s **Hotkeys** tab. Keyboard chords are intercepted while the corresponding FruitBridge action is available. See [hotkey setup](INSTALL.md#configure-fruitbridge-hotkeys).
 
+Adjust **Android screen brightness (%)** under the game's **Settings → PengVIn → Mods → FruitBridge**. The default is 75%; it applies to both Android providers.
+
 ## Troubleshooting and limitations
 
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
@@ -80,7 +82,7 @@ Media, microphone, touch cursor and mode menu shortcuts can be reassigned in Pen
 
 - **No phone image.** Start PengVIn normally with the three required mods enabled, and check USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
-- **Audio or microphone issues.** Check desktop audio routing and the selected recording source. Calls in the native Fluxer app can sound low-quality. In a PengVIn test, the other person’s voice was clear, but the microphone audio they received was distorted and cut out. Google account login, DRM, app compatibility and gaming performance vary.
+- **Audio or microphone issues.** Check desktop audio routing and the selected recording source. Calls in the native Fluxer app can sound low-quality: previous examination found its WebRTC emulator path used 8 kHz audio. For Fluxer web, the owner confirmed continuous microphone audio after selecting **Voice & video → Voice processing → Direct input**. Keep Chrome in the foreground inside Android; the call continued with iFruit stowed. Switching to another Android app can interrupt Chrome microphone capture. [Fluxer voice processing help](https://fluxer.com/help/noise-suppression). Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
 - **Stutter or crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
 
