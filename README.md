@@ -12,7 +12,13 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 - **The large window now opens with F12** instead of 0, so you can type zeros in Android. A key you assigned yourself is kept.
 - **Fixed:** Virtual Android closed right after starting when FFmpeg had no H.264 encoder. It now starts without the cameras.
 
-The pictures below were taken with 0.1.5 and still show the old key.
+[![Minecraft on the 3D phone turned sideways](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)
+
+| **YouTube, Virtual Android** | **YouTube, USB phone** |
+|---|---|
+| [![A full-screen video on the 3D phone, Virtual Android](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![A USB phone in landscape on the 3D phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
+
+The menu and hotkey pictures below are from 0.1.5 and still show the old key.
 
 ## New in 0.1.5
 
@@ -24,15 +30,11 @@ The pictures below were taken with 0.1.5 and still show the old key.
 
 [![Minecraft in the large Android window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
-**Large window (0).** Minecraft with a controller, inside Virtual Android.
+**Large window (F12).** Minecraft with a controller, inside Virtual Android.
 
 | **Selfie camera** | **Rear camera, sideways by itself** |
 |---|---|
 | [![Android front camera showing Jason, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![Android rear camera showing the game in landscape](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
-
-| **Full-screen YouTube, small window** | **Landscape game, small window** |
-|---|---|
-| [![A landscape YouTube video in the small window on the right](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg) | [![Minecraft menu in the small landscape window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg) |
 
 **Portrait apps stay on the handset**
 

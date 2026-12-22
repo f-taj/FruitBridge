@@ -162,4 +162,6 @@ Camera pictures now carry the lens and sequence they were requested with, and th
 
 ## 0.1.6 landscape phone (2026-12-22)
 
-The hooked function and the entity lookup match the owner's 1.0.2.1 executable byte for byte. Unit tests cover the rotation in both directions and the reference format. The USB filter was tested with generated portrait, landscape and portrait H.264: orientation, landscape mark and touch mapping were correct. No physical phone was used. The result in game is pending.
+The hooked function and the entity lookup match the owner's 1.0.2.1 executable byte for byte. Unit tests cover the rotation in both directions and the reference format. The USB filter was tested with generated portrait, landscape and portrait H.264: orientation, landscape mark and touch mapping were correct. No physical phone was used for that test.
+
+With candidate-016-1 on PengVIn `8c15f8748c80-1e878820` and VISE 0.9.5, screenshots from the owner show the turned phone in Virtual Android (YouTube, Minecraft) and with a USB phone (YouTube), upright and clear of the hand, and the large window in portrait and landscape. The log also shows a rear camera session of 643 pictures. The front camera, three game restarts in a row, game performance and VISE 0.9.7 were not checked for 0.1.6.

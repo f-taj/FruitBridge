@@ -14,7 +14,13 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 - **La ventana grande ahora se abre con F12** en lugar de 0, para que puedas escribir ceros en Android. Si asignaste otra tecla, se conserva.
 - **Corregido:** Android virtual se cerraba al arrancar si FFmpeg no tenía codificador H.264. Ahora arranca sin las cámaras.
 
-Las imágenes siguientes son de la 0.1.5 y aún muestran la tecla anterior.
+[![Minecraft en el móvil 3D girado](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)
+
+| **YouTube, Android virtual** | **YouTube, móvil por USB** |
+|---|---|
+| [![Un vídeo a pantalla completa en el móvil 3D, Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![Un móvil por USB en horizontal sobre el móvil 3D](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
+
+Las imágenes del menú y de los atajos son de la 0.1.5 y aún muestran la tecla anterior.
 
 ## Novedades de la 0.1.5
 
@@ -26,15 +32,11 @@ Las imágenes siguientes son de la 0.1.5 y aún muestran la tecla anterior.
 
 [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
-**Ventana grande (0).** Minecraft con el mando, dentro de Android virtual.
+**Ventana grande (F12).** Minecraft con el mando, dentro de Android virtual.
 
 | **Cámara selfie** | **Cámara trasera, en horizontal sola** |
 |---|---|
 | [![La cámara frontal de Android muestra a Jason, con Android en una ventana flotante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![La cámara trasera de Android muestra el juego en horizontal](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
-
-| **YouTube a pantalla completa, ventana pequeña** | **Juego en horizontal, ventana pequeña** |
-|---|---|
-| [![Un vídeo horizontal de YouTube en la ventana pequeña de la derecha](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg) | [![Menú de Minecraft en la ventana horizontal pequeña](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg) |
 
 **Las apps verticales se quedan en el teléfono**
 
