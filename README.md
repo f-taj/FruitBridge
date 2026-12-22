@@ -37,7 +37,9 @@ If you don't have too much experience with Linux, I suggest you use an AI agent 
 
 **Requirements.** Linux x86_64 and a compatible PengVIn/VISE build. Physical mode uses an authorized USB Android, scrcpy and FFmpeg. Virtual mode uses KVM, host graphics, Android Emulator, ADB, Python and PipeWire with PulseAudio compatibility. The tested image is Android 16, API 36, Google Play x86_64, revision 7. ViceHook is optional. The image and game files are obtained separately.
 
-The reference configuration is Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 and RX 9070 XT. [Recorded tests](PENGVIN-ACCEPTANCE.md) · [Android image requirements and terms](VIRTUAL_ANDROID.md).
+**Compatibility update (December 22, 2026):** I tested the published FruitBridge 0.1.4 in game after updating to PengVIn `2aba0df3a036-90b0d47d`, VISE 0.9.5 and ViceHook 0.28.1, and confirmed it works. The test reused my prepared Android profile. For a first-time setup, see the installer version check in the [installation guide](INSTALL.md#2-find-pengvin-and-check-the-build).
+
+The original reference configuration was Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 and RX 9070 XT. [Recorded tests](PENGVIN-ACCEPTANCE.md) · [Android image requirements and terms](VIRTUAL_ANDROID.md).
 
 ## Quick start
 

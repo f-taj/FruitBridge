@@ -36,3 +36,5 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 
 - PengVIn catalog d89d9d2, VISE native definitions and the ExtendedShops pause-state call site, consulted 2026-12-22. Verified the implemented MISC::_GET_PAUSE_STATE_FLAGS native (0x720E1FEEB8C2F549); adapted no external code. Used the existing FruitBridge event and screen lifecycle.
 - AOSP ADB host protocol, local adb 37.0.4 (protocol 1.0.41) and existing server responses, 2026-12-22. Queried host:version and host:devices-l over loopback without invoking server restart; no third-party code copied.
+
+- Compatibility follow-up, 2026-12-22: locally installed PengVIn main `2aba0df3a036603e61fdfbdd8408781f5c2bd4c9` (Radicle `rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`, GPL-3.0-or-later), VISE 0.9.5 ([upstream](https://github.com/letilav0/VISE), MIT notice retained) and ViceHook 0.28.1 ([upstream](https://github.com/0x000NULL/vicehook), optional runtime test component). Local manifests and the PengVIn SDK ABI and mod state definitions were consulted for deployment of the published 0.1.4 binaries. No new third-party code or assets were incorporated.

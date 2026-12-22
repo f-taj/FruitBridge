@@ -48,7 +48,7 @@ If you see another architecture, stop: the candidate targets x86_64. If KVM is u
 
 PengVIn runs the game; VISE loads FruitBridge into it. First open **PengVIn** from the desktop application menu and make sure your own game reaches a playable scene with sound. If you do not have PengVIn, use the **Install** section in the upstream README. The tested project's installation instructions use signed source from Radicle and build PengVIn locally. A current upstream install may select a newer build. We have not verified a public one-click download for this exact historical build. If you cannot obtain it, ask the maintainer before proceeding. PengVIn Radicle repository: `rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`.
 
-In PengVIn's **Mods** page, check that **VISE** is installed and enabled. The tested setup also had **ViceHook 0.15.0** enabled. In the file manager, **Home** is your personal folder. On KDE press **Ctrl+H** to show hidden folders, then open `.local → share → PengVIn`. The active program is under `current`; plugins are under `mods`. If you use a custom XDG data folder, the command below finds it for you.
+In PengVIn's **Mods** page, check that **VISE** is installed and enabled. The original reference setup had **ViceHook 0.15.0** enabled; the December 22 compatibility check used **ViceHook 0.28.1**. In the file manager, **Home** is your personal folder. On KDE press **Ctrl+H** to show hidden folders, then open `.local → share → PengVIn`. The active program is under `current`; plugins are under `mods`. If you use a custom XDG data folder, the command below finds it for you.
 
 ```bash
 game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
@@ -57,7 +57,9 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The reference configuration uses VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+The output shows the active PengVIn build followed by the installed VISE version. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
+
+**First-time setup on VISE 0.9.5:** the installer shipped with 0.1.4 accepts VISE 0.8.0, 0.9.0 and 0.9.1. It can stop with `Unreviewed VISE version` on the newer version. The new compatibility confirmation covers running FruitBridge with the existing Android setup; a clean installation using the published installer on VISE 0.9.5 still needs a setup update and validation. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -293,4 +295,4 @@ Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/d
 python3 install.py uninstall
 ```
 
-**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). The guide identifies the PengVIn build used for testing. If your launcher supplies a different build, compatibility requires separate validation. Other Linux distributions also require independent testing.
+**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). Step 2 identifies the PengVIn builds used for testing and the setup version check. Other builds require separate validation. Other Linux distributions also require independent testing.

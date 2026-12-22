@@ -48,7 +48,7 @@ Si aparece otra arquitectura, detente: el candidato es para x86_64. Si KVM no es
 
 PengVIn ejecuta el juego y VISE carga FruitBridge. Primero abre **PengVIn** desde el menú de aplicaciones y comprueba que tu propia instalación del juego llega a una escena jugable y tiene sonido. Si te falta PengVIn, sigue la sección **Install** del README del proyecto. Las instrucciones de la versión probada obtienen el código firmado mediante Radicle y compilan PengVIn en tu PC. La instalación actual puede elegir una versión más reciente. No se ha verificado una descarga pública de un solo clic para esta compilación histórica concreta. Si no la consigues, consulta al responsable antes de continuar. Repositorio Radicle de PengVIn: `rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`.
 
-En la página **Mods** de PengVIn, comprueba que **VISE** está instalado y activado. El equipo de prueba también tenía **ViceHook 0.15.0** activado. En el gestor de archivos, **Carpeta personal** es tu directorio de usuario. En KDE, pulsa **Ctrl+H** para ver carpetas ocultas y abre `.local → share → PengVIn`. El programa activo está en `current` y los mods están en `mods`. Si usas una ubicación XDG personalizada, el siguiente bloque la localiza.
+En la página **Mods** de PengVIn, comprueba que **VISE** está instalado y activado. El equipo de referencia original tenía **ViceHook 0.15.0** activado; en la comprobación del 22 de diciembre se usó **ViceHook 0.28.1**. En el gestor de archivos, **Carpeta personal** es tu directorio de usuario. En KDE, pulsa **Ctrl+H** para ver carpetas ocultas y abre `.local → share → PengVIn`. El programa activo está en `current` y los mods están en `mods`. Si usas una ubicación XDG personalizada, el siguiente bloque la localiza.
 
 ```bash
 game="${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn"
@@ -57,7 +57,9 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La configuración de referencia utiliza VISE 0.9.1. Las otras versiones admitidas por el instalador requieren validación independiente. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
+
+**Primera instalación con VISE 0.9.5:** el instalador incluido en 0.1.4 admite VISE 0.8.0, 0.9.0 y 0.9.1. Con la nueva versión puede detenerse con el mensaje `Unreviewed VISE version`. La confirmación de compatibilidad cubre el funcionamiento de FruitBridge con Android ya configurado; la instalación desde cero con el instalador publicado y VISE 0.9.5 requiere actualizar y validar ese paso. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
 ## 3. Comprueba las herramientas de Linux
 
@@ -290,4 +292,4 @@ Indica versiones de FruitBridge, PengVIn y VISE, distribución, GPU y controlado
 python3 install.py uninstall
 ```
 
-**Descargas y compatibilidad.** Obtén el instalador, las fuentes y las sumas de verificación desde [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). La guía identifica la compilación de PengVIn que se probó. Si tu lanzador proporciona otra, deberá validarse por separado. Otras distribuciones de Linux también requieren pruebas independientes.
+**Descargas y compatibilidad.** Obtén el instalador, las fuentes y las sumas de verificación desde [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). El paso 2 identifica las compilaciones de PengVIn que se probaron y la comprobación de versiones del instalador. Otras compilaciones requieren pruebas independientes. Otras distribuciones de Linux también requieren pruebas independientes.
