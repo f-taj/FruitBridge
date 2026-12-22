@@ -34,6 +34,12 @@ struct Recognition {
     ambiguous: bool,
 }
 static ANDROID_PAGE: AtomicBool = AtomicBool::new(false);
+static INPUT_PAUSED: AtomicBool = AtomicBool::new(false);
+
+#[unsafe(no_mangle)]
+extern "C" fn fruitbridge_input_paused(paused: bool) {
+    INPUT_PAUSED.store(paused, Ordering::Release);
+}
 
 #[unsafe(no_mangle)]
 extern "C" fn fruitbridge_android_page(open: bool) {
@@ -155,7 +161,7 @@ impl Probe {
     }
 
     fn action_available(&self, action: usize) -> bool {
-        if !self.host.input().window_focused() {
+        if INPUT_PAUSED.load(Ordering::Acquire) || !self.host.input().window_focused() {
             return false;
         }
         match action {
@@ -302,7 +308,8 @@ impl NativeMod for Probe {
         t.held = pressed;
         let Some((x, y)) = t.cursor else { return false };
         let m = MATCH.lock().unwrap();
-        if !m.active
+        if INPUT_PAUSED.load(Ordering::Acquire)
+            || !m.active
             || m.ambiguous
             || m.generation != t.generation
             || !self.host.input().window_focused()
@@ -348,6 +355,9 @@ impl NativeMod for Probe {
         if t.generation != generation || ambiguous {
             if let Some(w) = t.watch.take() {
                 api.unwatch(w);
+            }
+            if t.press && let Some(live) = &t.live {
+                live.gesture([3, 0, 0]);
             }
             t.live = None;
             if t.generation == generation {

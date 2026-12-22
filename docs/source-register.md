@@ -33,3 +33,6 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 - Fluxer team, [official noise suppression help](https://fluxer.com/help/noise-suppression), and [voice diagnostics](https://fluxer.com/help/report-a-voice-problem), consulted 2026-12-22. Reference for Direct input and voice-processing cutoffs. No external app code incorporated and no diagnostic data sent to Fluxer.
 
 - Google Android developers, [foreground service microphone requirements](https://developer.android.com/develop/background-work/services/fgs/service-types), reviewed 2026-12-22. Used to explain Android's while-in-use recording access and app-specific background behavior. No guest permission or policy changes.
+
+- PengVIn catalog d89d9d2, VISE native definitions and the ExtendedShops pause-state call site, consulted 2026-12-22. Verified the implemented MISC::_GET_PAUSE_STATE_FLAGS native (0x720E1FEEB8C2F549); adapted no external code. Used the existing FruitBridge event and screen lifecycle.
+- AOSP ADB host protocol, local adb 37.0.4 (protocol 1.0.41) and existing server responses, 2026-12-22. Queried host:version and host:devices-l over loopback without invoking server restart; no third-party code copied.

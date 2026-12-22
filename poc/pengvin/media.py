@@ -1,5 +1,6 @@
 """Session-scoped Linux media routes for the private PengVIn preview."""
 from endpoint import tool_root, title_peer
+from private_adb import usb_devices
 from audio_activity import activity_meter, watch_scrcpy
 import contextlib
 import json
@@ -16,8 +17,7 @@ import time
 
 
 def usb_connected(adb, serial):
-    rows = subprocess.check_output([adb, "devices", "-l"], text=True, timeout=3)
-    return any(row.split()[:2] == [serial, "device"] and " usb:" in row for row in rows.splitlines())
+    return any(row.split()[:2] == [serial, "device"] and " usb:" in row for row in usb_devices(adb))
 
 
 def media_ready(ready):

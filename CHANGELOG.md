@@ -7,6 +7,8 @@
 - Register touch cursor and mode-menu hotkeys alongside media and microphone actions. Consume keyboard chords only when the corresponding provider or screen is ready.
 - Explicitly disable emulator network shaping.
 - Reduce Android screen brightness and add a persistent brightness setting for both providers.
+- Reuse an existing compatible local ADB server for physical USB devices already attached to the PC, without restarting it.
+- Release handset input and video during the game pause menu while keeping the Android provider and audio running.
 
 ## 0.1.3
 

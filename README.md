@@ -52,11 +52,11 @@ FruitBridge mode selector.
 
 enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. [Step-by-step guide](INSTALL.md).
 
-The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md) The owner also confirmed the 0.1.3 virtual image, touch and media controls, with an average of 29.79 accepted video updates per second.
+The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md) The owner confirmed physical and virtual image and touch, USB audio, configurable shortcuts, brightness and pause-menu navigation in the 0.1.4 development tests.
 
 ## Configure physical USB
 
-Physical Android mirrors your actual USB phone and sends your touches back to it. On Android 11 or newer it can also forward the device audio to the PC while the handset is put away. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. FruitBridge 0.1.4 owns a separate local ADB server for each Android provider. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
+Physical Android mirrors your actual USB phone and sends your touches back to it. On Android 11 or newer it can also forward the device audio to the PC while the handset is put away. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. Virtual Android uses its own local ADB server. Physical Android reuses an existing compatible local ADB server when available, or starts an owned USB server. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
 
 ## Default controls
 
@@ -70,7 +70,7 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
-Media, microphone, touch cursor and mode menu shortcuts can be reassigned in PengVIn’s **Hotkeys** tab. Keyboard chords are intercepted while the corresponding FruitBridge action is available. See [hotkey setup](INSTALL.md#configure-fruitbridge-hotkeys).
+Media, microphone, touch cursor and mode menu shortcuts can be reassigned in PengVIn’s **Hotkeys** tab. Keyboard chords are intercepted while the corresponding FruitBridge action is available. The game pause menu temporarily takes input ownership, while Android and its audio remain active. See [hotkey setup](INSTALL.md#configure-fruitbridge-hotkeys).
 
 Adjust **Android screen brightness (%)** under the game's **Settings → PengVIn → Mods → FruitBridge**. The default is 75%; it applies to both Android providers.
 

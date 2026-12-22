@@ -7,6 +7,7 @@ local phone = vise.gameui.phone
 local version = "@FRUITBRIDGE_VERSION@" -- Expanded from mod.toml when packaging.
 local tile, icon, session
 local retry = 0
+local paused = false
 local selected = nil
 local highlighted = 1
 local micLabels = {"System default"}
@@ -236,6 +237,21 @@ local function draw(dt)
 end
 vise.on_tick(function(dt)
     if not vise.native.available() or not vise.gameui.available() then return end
+    -- Pause-menu navigation shares the same action hashes as the handset.
+    -- Release the phone's input and video ownership before suppressing any
+    -- controls while the pause UI is active. The selected provider stays alive.
+    local pauseFlags = invoke("0x720E1FEEB8C2F549", "->i32")
+    local pauseNow = pauseFlags == nil or pauseFlags > 0
+    if pauseNow ~= paused then
+        paused = pauseNow
+        vise.events.emit(if paused then "fruitbridge.pause.enter" else "fruitbridge.pause.leave", {})
+        if session and paused then
+            session.paused = true
+            vise.events.emit("fruitbridge.screen.close", {})
+            vise.log("FruitBridge: pause menu input released")
+        end
+    end
+    if paused then return end
     updateVehicle(dt)
     if not tile then
         retry -= dt
@@ -251,6 +267,12 @@ vise.on_tick(function(dt)
     local s = session
     if not s then return end
     if not phone.is_open() or vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    if s.paused then
+        s.paused = false
+        s.keysReady = false
+        if s.attached then announce() end
+        vise.log("FruitBridge: phone resumed after pause menu")
+    end
     -- Frame-scoped: the home grid stops consuming navigation while the app
     -- owns the handset. Our selector reads raw keys and controller buttons.
     for _, action in homeActions do

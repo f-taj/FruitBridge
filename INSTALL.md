@@ -193,7 +193,7 @@ This mode shows the **live screen of your USB-connected Android phone** inside i
 
 1. **Install the USB tools.** For a fresh install, close PengVIn and open a terminal in the `install.py` folder from step 5. For **physical only**, run `python3 install.py install`. For **both modes**, prepare the virtual profile first and use the step 8 command without `--skip-physical`. When offered scrcpy 5.1, review the source and type `DOWNLOAD` if you agree. The installer verifies the archive and installs the tools for your user. If you already installed virtual-only mode, follow this guide's uninstall instructions before reinstalling both modes; keep your Android profile.
 2. **Authorize your phone.** Enable Developer options in Android Settings (on many phones, tap **Build number** seven times). Enable **USB debugging** in Developer options. Unlock your phone, connect a data-capable USB cable and accept **Allow USB debugging** if you recognize the PC.
-3. **Select the device.** Run the block below in a Bash terminal. The first command opens FruitBridge’s temporary ADB server and lists USB devices after you press Enter. If another ADB application already owns the USB phone, close that application and release its device before trying again. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
+3. **Select the device.** Run the block below in a Bash terminal. The first command lists USB devices through an existing compatible local ADB server or a temporary FruitBridge server after you press Enter. You can leave the phone connected before opening FruitBridge. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
 
 ```bash
 python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
@@ -208,7 +208,7 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 ## Optional: access Android through ADB
 
-FruitBridge 0.1.4 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
+Virtual Android starts a separate ADB server on a private loopback port. Physical Android first checks for an existing compatible local ADB server and reuses it, including when the phone is already attached. If none is available, FruitBridge starts its own USB server. The USB detection command uses the same rules. FruitBridge closes only servers it starts; an external server keeps running.
 
 For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
 
@@ -227,7 +227,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
 ```
 
-For **Physical Android**, use the ADB executable from scrcpy instead:
+For **Physical Android**, use the ADB executable from scrcpy instead. If the supervisor log says it reused an existing compatible server, use that server's port (normally 5037); it may not appear in the private-process listing above.
 
 ```bash
 read -rp 'FruitBridge ADB port: ' fb_adb_port
@@ -235,7 +235,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
 ```
 
-Use the serial of your own authorized phone for any further ADB command. If a USB device is already held by another ADB application, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
+Use the serial of your own authorized phone for any further ADB command. If an incompatible ADB server holds the USB device, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
 
 ## If something goes wrong
 
@@ -272,7 +272,7 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 
 ### Configure FruitBridge hotkeys
 
-Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
 
 **Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 
