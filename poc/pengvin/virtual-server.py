@@ -49,6 +49,23 @@ def adjust_volume(action):
         print("Android volume adjustment unavailable", file=sys.stderr)
 
 
+def recording_rate():
+    """The rate of Android's open microphone input, or None.
+
+    Android has one input. The first app to record picks its rate, and every later
+    app gets that quality until all of them stop.
+    """
+    try:
+        text = shell("dumpsys", "media.audio_flinger")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for thread in re.findall(r"^Input thread.*?(?=^(?:Input|Output) thread|\Z)", text, re.S | re.M):
+        rate = re.search(r"Sample rate: (\d+) Hz", thread)
+        if rate and re.search(r"Standby: no", thread):
+            return int(rate[1])
+    return None
+
+
 class BackgroundCalls:
     """Let apps that are already recording continue after the user leaves them.
 
@@ -116,6 +133,8 @@ class Rotation:
     def __init__(self):
         self.turn = 0
         self._forced = False
+        self._lock = threading.RLock()
+        self._for_camera = False
         self.release()  # Also clears an override left by an earlier session.
 
     @contextlib.contextmanager
@@ -144,8 +163,52 @@ class Rotation:
         with contextlib.suppress(OSError, subprocess.SubprocessError):
             shell("cmd window fixed-to-user-rotation default; cmd window user-rotation free")
 
+    def _force(self, turn):
+        self._forced = True
+        shell(f"cmd window user-rotation lock {turn}; cmd window fixed-to-user-rotation enabled")
+
+    @contextlib.contextmanager
+    def landscape_camera(self, lens):
+        """Turn Android sideways while an app uses the rear camera.
+
+        The rear camera shows the wide game picture, which is tiny on an upright
+        screen. The rotation key still overrides this until the camera closes.
+        """
+        done = threading.Event()
+
+        def follow():
+            seen, idle = False, 0
+            while not done.wait(.2):
+                if lens.active:
+                    idle = 0
+                    if not seen:
+                        seen = True
+                        with self._lock, contextlib.suppress(OSError, subprocess.SubprocessError):
+                            self._read(shell(self.READ))
+                            if not self.turn & 1:
+                                self._for_camera = True
+                                self._force(1)
+                elif seen:
+                    # Apps close and reopen the camera while they turn.
+                    idle += 1
+                    if idle >= 12:
+                        seen = False
+                        with self._lock:
+                            if self._for_camera:
+                                self._for_camera = False
+                                self.release()
+
+        worker = threading.Thread(target=follow)
+        worker.start()
+        try:
+            yield
+        finally:
+            done.set()
+            worker.join()
+
     def flip(self):
-        with contextlib.suppress(OSError, subprocess.SubprocessError):
+        with self._lock, contextlib.suppress(OSError, subprocess.SubprocessError):
+            self._for_camera = False
             self._read(shell(self.READ))
             sideways = self.turn & 1
             if self._forced:
@@ -154,8 +217,7 @@ class Rotation:
                 self._read(shell(self.READ))
                 if self.turn & 1 != sideways:
                     return
-            self._forced = True
-            shell(f"cmd window user-rotation lock {1 - sideways}; cmd window fixed-to-user-rotation enabled")
+            self._force(1 - sideways)
 
 
 class Controls:
@@ -327,8 +389,10 @@ def guest():
                         else:
                             shell("input", "keyevent", key)
 
-                with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background), playback(stub, metadata, pb):
-                    yield stub, metadata, Rotation()
+                with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background, recording_rate), playback(stub, metadata, pb):
+                    rotation = Rotation()
+                    with rotation.landscape_camera(lenses["back"]):
+                        yield stub, metadata, rotation
         finally:
             # Release audio routes before waiting for the emulator to power off.
             audio.close()

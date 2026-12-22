@@ -200,7 +200,7 @@ def verify_microphone_pipe(recorder, sender, source, sink, devices=None):
 
 
 @contextlib.contextmanager
-def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None):
+def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None, recording_rate=lambda: None):
     from google.protobuf.empty_pb2 import Empty
     import grpc
     def gate(enabled):
@@ -248,7 +248,8 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
         source_path = Path(os.environ.get("FRUITBRIDGE_SOURCE_FILE", path + ".source"))
         previous = None
         selected_device = None
-        next_check = 0
+        next_check = next_rate = 0
+        limited = False
         try:
             while not stopping.is_set():
                 source = source_path.read_text() if source_path.is_file() else ""
@@ -270,6 +271,14 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         print("Virtual microphone route lost: " + type(exc).__name__, file=sys.stderr, flush=True)
                         mute()
                         report("Microphone disconnected; select an input again")
+                if enabled and time.monotonic() >= next_rate:
+                    next_rate = time.monotonic() + 6
+                    rate = recording_rate()
+                    if rate is not None and (rate < 32000) != limited:
+                        limited = not limited
+                        if limited:
+                            print(f"Android input opened at {rate} Hz by the first recording app", file=sys.stderr, flush=True)
+                            report(f"An Android app opened the microphone at {rate // 1000} kHz, which limits every call. End that call first.")
                 try:
                     msg, creds, _, _ = control.recvmsg(16, socket.CMSG_SPACE(12))
                 except TimeoutError:
@@ -309,7 +318,8 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         if msg == b"toggle-keep":
                             kept = True
                             background(True)
-                        next_check = time.monotonic() + 2
+                        next_check = next_rate = time.monotonic() + 2
+                        limited = False
                         print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
                         report("Microphone on")
                     except (OSError, ValueError, RuntimeError, KeyError, grpc.RpcError, subprocess.SubprocessError) as exc:
