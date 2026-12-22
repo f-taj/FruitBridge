@@ -280,13 +280,18 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                     if child is not None:
                         child.wait(timeout=5)
             finally:
-                level.stop()
-                repair(False)
                 recorder = sender = None
                 enabled = False
-                if kept:
-                    kept = False
-                    background(False)
+                restore, kept = kept, False
+                # Each step runs even if an earlier one fails.
+                try:
+                    level.stop()
+                finally:
+                    try:
+                        repair(False)
+                    finally:
+                        if restore:
+                            background(False)
 
         source_path = Path(os.environ.get("FRUITBRIDGE_SOURCE_FILE", path + ".source"))
         previous = None

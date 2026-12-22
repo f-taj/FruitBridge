@@ -446,7 +446,9 @@ def guest():
 
                 with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background, recording_rate, InputRepair()), playback(stub, metadata, pb):
                     rotation = Rotation()
-                    with rotation.landscape_camera(lenses["back"]):
+                    if not lenses:
+                        print("Cameras unavailable: FFmpeg offers no libx264 or libopenh264 encoder", file=sys.stderr, flush=True)
+                    with rotation.landscape_camera(lenses["back"]) if lenses else contextlib.nullcontext():
                         yield stub, metadata, rotation
         finally:
             # Release audio routes before waiting for the emulator to power off.

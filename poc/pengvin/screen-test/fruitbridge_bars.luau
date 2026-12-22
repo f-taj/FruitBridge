@@ -273,6 +273,7 @@ local function close(reason)
     local s = session
     session = nil
     vise.events.emit("fruitbridge.screen.close", {})
+    vise.events.emit("fruitbridge.handset", {})
     if not s or not s.target then return end
     if s.attached and vise.native.handle_valid(s.entity) then
         local observed = current(s.entity)
@@ -330,11 +331,11 @@ local function draw(dt)
                         left+24,y+51,20,ink,false)
                 end
                 text("Default controls",left,562,28,ink,true)
-                text("Change bindings in PengVIn Hotkeys",left,601,19,muted,false)
+                text("Change keys in Settings > PengVIn > Mods",left,601,19,muted,false)
                 text("Tab / D-pad up   Mode menu",left,639,23,ink,false)
                 text("8   Toggle touch cursor",left,687,23,ink,false)
                 text("9   Rotate Android screen",left,735,23,ink,false)
-                text("0   Large window, plays with your controls",left,783,23,ink,false)
+                text("F12   Large window, plays with your controls",left,783,23,ink,false)
                 text("3   Volume down     4   Volume up",left,831,23,ink,false)
                 text("5 Previous   6 Play/pause   7 Next",left,879,22,ink,false)
                 text("F5   Toggle virtual microphone",left,915,22,ink,false)
@@ -444,6 +445,8 @@ vise.on_tick(function(dt)
         local result = invoke("0x8322B5196D98C143","h,i32,i32->i32",s.entity,0,s.target)
         if result == nil then close("attach unavailable"); return end
         s.attached = true
+        -- The native side turns this exact phone for landscape apps.
+        vise.events.emit("fruitbridge.handset", {ref=(s.entity:gsub(".", function(c) return string.format("%02X", c:byte()) end))})
         announce()
         vise.log("FruitBridge: private handset target submitted " .. tostring(s.target))
     end

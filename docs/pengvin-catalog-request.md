@@ -1,4 +1,4 @@
-# PengVIn mod catalog integration for 0.1.5
+# PengVIn mod catalog integration for 0.1.6
 
 Browse uses its catalog source layout for both FruitBridge components. The proposed schema 1 source entry uses id and path `fruitbridge`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
 

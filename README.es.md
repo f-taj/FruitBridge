@@ -8,6 +8,22 @@ Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas
 
 FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
+## Novedades de la 0.1.6
+
+- **El móvil 3D gira en horizontal** (experimental). Cuando una app de Android se pone en horizontal, el móvil gira en la mano del personaje y la imagen lo llena. Funciona con Android virtual y físico. El giro está adaptado de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6), de FaZeBuns. Para volver a la ventana flotante pequeña, apaga **Turn the 3D phone for landscape apps** en Settings → PengVIn → Mods → FruitBridge.
+- **La ventana grande ahora se abre con F12** en lugar de 0, para que puedas escribir ceros en Android. Si asignaste otra tecla, se conserva.
+- **Corregido:** Android virtual se cerraba al arrancar si FFmpeg no tenía codificador H.264. Ahora arranca sin las cámaras.
+
+[![Minecraft en el móvil 3D girado](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)
+
+| **YouTube, Android virtual** | **YouTube, móvil por USB** |
+|---|---|
+| [![Un vídeo a pantalla completa en el móvil 3D, Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![Un móvil por USB en horizontal sobre el móvil 3D](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
+
+> **Gracias, de corazón, a FaZeBuns y a todas las personas detrás de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** Me había comido la cabeza con el modo horizontal, intentando ver por qué no funcionaba. Su código me mostró el camino, y lo compartieron abiertamente para que otros pudiéramos aprender. El móvil gira en FruitBridge gracias a su trabajo. Si te gusta esta función, visita su proyecto y déjale una estrella.
+
+Las imágenes del menú y de los atajos son de la 0.1.5 y aún muestran la tecla anterior.
+
 ## Novedades de la 0.1.5
 
 **FruitBridge sigue siendo experimental.** Lee [lo que todavía no funciona](#lo-que-todavía-no-funciona) antes de instalarlo. Todo lo de esta tabla es para **Android virtual**.
@@ -18,15 +34,11 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
-**Ventana grande (0).** Minecraft con el mando, dentro de Android virtual.
+**Ventana grande (F12).** Minecraft con el mando, dentro de Android virtual.
 
 | **Cámara selfie** | **Cámara trasera, en horizontal sola** |
 |---|---|
 | [![La cámara frontal de Android muestra a Jason, con Android en una ventana flotante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![La cámara trasera de Android muestra el juego en horizontal](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
-
-| **YouTube a pantalla completa, ventana pequeña** | **Juego en horizontal, ventana pequeña** |
-|---|---|
-| [![Un vídeo horizontal de YouTube en la ventana pequeña de la derecha](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-video.jpg) | [![Menú de Minecraft en la ventana horizontal pequeña](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/landscape-game.jpg) |
 
 **Las apps verticales se quedan en el teléfono**
 
@@ -34,8 +46,8 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 | Novedad | Tecla | Cómo funciona |
 |---|---|---|
-| **Ventana grande con tus controles** | **0** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **0** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
-| **Apps en horizontal** | **9** | Los vídeos a pantalla completa y otras apps horizontales se abren solos en una ventana pequeña a la derecha. Pulsa **9** para girar a mano, y otra vez para volver. |
+| **Ventana grande con tus controles** | **F12** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **F12** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
+| **Apps en horizontal** | **9** | El móvil 3D gira en horizontal con los vídeos a pantalla completa y otras apps horizontales. Pulsa **9** para girar a mano, y otra vez para volver. |
 | **Cámara selfie** (muy experimental) | ninguna | Pensada para videollamadas. Abre una app de Android que use la cámara frontal. Verá a tu personaje, y Android pasa a una ventana flotante a la derecha para que puedas seguir usándolo. |
 | **Cámara trasera** (muy experimental) | ninguna | Pensada para videollamadas. La cámara trasera muestra el juego, como si compartieras pantalla. Android se pone en horizontal solo mientras está abierta. |
 | **Indicador de micrófono** | **F5** | Muestra en pantalla **MIC ON** con el nivel, **MIC ON - NO SOUND** (no entra sonido) o **MIC OFF**. |
@@ -56,9 +68,9 @@ Además, la instalación funciona con la versión de VISE que tengas, y `install
 - **La app de Spotify** no pudo iniciar sesión en el emulador. El [reproductor web](https://open.spotify.com/) funciona en Chrome.
 - **La cámara frontal puede salir en magenta** de vez en cuando. Cierra la cámara y vuelve a abrirla. No he encontrado la causa.
 - **La vista selfie** todavía puede verse rara en algunas posturas.
-- **Las cámaras, la ventana grande, el giro y el micrófono del PC** no funcionan con Android físico.
+- **Las cámaras, la ventana grande, la tecla de giro (9) y el micrófono del PC** no funcionan con Android físico. Sus apps en horizontal sí giran el móvil 3D.
 - **Los juegos, las llamadas y las apps con DRM** dependen de cada app. Solo he probado unas pocas.
-- **Sin medir en la 0.1.5:** el efecto en el rendimiento del juego y tres reinicios seguidos.
+- **Sin comprobar en la 0.1.6:** la cámara delantera tras el arreglo de cámaras de esta versión, el efecto en el rendimiento del juego y tres reinicios seguidos.
 
 ## ¿Es tu primera instalación?
 
@@ -92,7 +104,7 @@ Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA
 
 **Requisitos.** Linux x86_64 y una versión compatible de PengVIn y VISE. El modo físico utiliza un Android autorizado por USB, scrcpy y FFmpeg. El modo virtual requiere KVM, aceleración gráfica, Android Emulator, ADB, Python y PipeWire con compatibilidad PulseAudio. La imagen probada es Android 16, API 36, Google Play x86_64, revisión 7. ViceHook es opcional. La imagen y los archivos del juego se obtienen por separado.
 
-**Probado con la 0.1.5:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 y ViceHook 0.28.1, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
+**Probado con la 0.1.6:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 y ViceHook 0.28.1, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
 
 La configuración de referencia original era Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y RX 9070 XT. [Pruebas registradas](PENGVIN-ACCEPTANCE.md) · [Requisitos y condiciones de la imagen](VIRTUAL_ANDROID.md).
 
@@ -141,7 +153,7 @@ Estos son los controles predeterminados. Usa los números de la fila superior de
 | **6** | Pausar/reanudar la reproducción. |
 | **7** | Canción siguiente. |
 | **9** | Girar la pantalla de Android virtual. Pulsa otra vez para volver a la orientación de la app. |
-| **0** | Abrir Android virtual en una ventana grande que toma el teclado, el ratón y el mando. Pulsa otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. |
+| **F12** | Abrir Android virtual en una ventana grande que toma el teclado, el ratón y el mando. Pulsa otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. |
 | **F5** | Activar o silenciar el micrófono virtual con Android visible. Silenciarlo con iFruit guardado. |
 | Control habitual de volver/guardar iFruit | Cerrar el teléfono manteniendo el proveedor Android activo. |
 
@@ -199,7 +211,7 @@ Selector de modos de FruitBridge.
 
 **¿Solo ves una barra al escribir en Android virtual?** Desactiva la barra de herramientas del teclado físico en Gboard. [Pasos para mostrar el teclado táctil](INSTALL.es.md#gboard-solo-muestra-una-barra-al-tocar-un-campo-de-texto).
 
-**Juegos Android:** Jugué a Minecraft en la ventana grande (**0**) con el mando, y a Subway Surfers en la 0.1.4. El soporte para juegos sigue en desarrollo y la compatibilidad con el emulador varía según el título. En el modo físico, los juegos se ejecutan en tu propio móvil.
+**Juegos Android:** Jugué a Minecraft en la ventana grande (**F12**) con el mando, y a Subway Surfers en la 0.1.4. El soporte para juegos sigue en desarrollo y la compatibilidad con el emulador varía según el título. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
 Probé la configuración de referencia en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Ambos modos funcionaron en esa configuración. Durante las pruebas de 0.1.4 confirmé ambos modos, el toque, el audio USB, los atajos configurables, el brillo y la navegación del menú de pausa. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google aún no se ha comprobado. [Resultados](PENGVIN-ACCEPTANCE.md)
 

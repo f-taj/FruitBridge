@@ -17,6 +17,8 @@ const H: usize = 480;
 // Android's camera shows only the left 3:4 part of the source.
 const VISIBLE: usize = H * 3 / 4;
 const INTERVAL: Duration = Duration::from_millis(33);
+// How long to wait for a requested picture before giving up on it.
+const ABANDON: Duration = Duration::from_secs(1);
 
 // The host wakes this from its own thread when a requested frame is readable.
 static READY: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
@@ -102,15 +104,19 @@ struct Picture {
     frame: Vec<u8>,
     scaled: Vec<u8>,
     lens: u8,
+    sequence: u32,
+    taken: u32,
     ok: bool,
 }
 
 unsafe extern "C" fn take(
-    user: usize, _: u32, width: u32, height: u32, _: bool, _: *const [u32; 4],
+    user: usize, sequence: u32, width: u32, height: u32, _: bool, _: *const [u32; 4],
     rgba: *const u8, len: usize,
 ) {
     let picture = unsafe { &mut *(user as *mut Picture) };
-    if !rgba.is_null() {
+    picture.taken = sequence;
+    // Drop a picture taken for an earlier request, which may be the other lens.
+    if !rgba.is_null() && sequence == picture.sequence {
         let turn = super::TURN.load(Ordering::Acquire);
         let (vw, vh) = if turn & 1 == 1 { (H, VISIBLE) } else { (VISIBLE, H) };
         let source = unsafe { std::slice::from_raw_parts(rgba, len) };
@@ -121,11 +127,19 @@ unsafe extern "C" fn take(
     }
 }
 
+/// The one outstanding capture, and the lens it was asked for.
+#[derive(Clone, Copy)]
+struct Request {
+    sequence: u32,
+    lens: u8,
+    at: Instant,
+}
+
 struct Shared {
     lens: AtomicU8,
     stop: AtomicBool,
     ended: AtomicBool,
-    pending: AtomicBool,
+    pending: Mutex<Option<Request>>,
     sent: AtomicUsize,
 }
 
@@ -142,7 +156,7 @@ fn run(host: Host, path: PathBuf, shared: &Shared) {
         return;
     }
     let mut picture = Picture {
-        frame: vec![0; W * H * 4], scaled: vec![0; VISIBLE * H * 4], lens: CLOSED, ok: false,
+        frame: vec![0; W * H * 4], scaled: vec![0; VISIBLE * H * 4], lens: CLOSED, sequence: 0, taken: 0, ok: false,
     };
     while !shared.stop.load(Ordering::Acquire) {
         if socket.set_nonblocking(true).is_err() { return }
@@ -161,16 +175,28 @@ fn run(host: Host, path: PathBuf, shared: &Shared) {
             }
             *ready = false;
         }
+        // Other mods share the host's capture, so only collect what was asked for.
+        let Some(request) = *shared.pending.lock().unwrap() else { continue };
         picture.ok = false;
-        picture.lens = shared.lens.load(Ordering::Acquire);
+        picture.lens = request.lens;
+        picture.sequence = request.sequence;
         let taken = unsafe {
             host.gpu_ext().card_grab_take_cropped_raw(take, std::ptr::from_mut(&mut picture) as usize)
         };
         if taken {
-            shared.pending.store(false, Ordering::Release);
-            if picture.ok && picture.lens != CLOSED {
+            let mut pending = shared.pending.lock().unwrap();
+            if pending.is_some_and(|r| r.sequence == picture.taken) {
+                *pending = None;
+            }
+            drop(pending);
+            if picture.ok && picture.lens == shared.lens.load(Ordering::Acquire) {
                 if socket.write_all(&picture.frame).is_err() { return }
                 shared.sent.fetch_add(1, Ordering::Relaxed);
+            }
+        } else if request.at.elapsed() >= ABANDON {
+            let mut pending = shared.pending.lock().unwrap();
+            if pending.is_some_and(|r| r.sequence == request.sequence) {
+                *pending = None;
             }
         }
     }
@@ -180,7 +206,7 @@ impl Link {
     pub fn start(host: Host, path: PathBuf) -> Self {
         let shared = Arc::new(Shared {
             lens: AtomicU8::new(CLOSED), stop: AtomicBool::new(false), ended: AtomicBool::new(false),
-            pending: AtomicBool::new(false), sent: AtomicUsize::new(0),
+            pending: Mutex::new(None), sent: AtomicUsize::new(0),
         });
         unsafe { host.gpu_ext().card_grab_set_notify(Some(frame_ready), 0) };
         let state = Arc::clone(&shared);
@@ -196,15 +222,17 @@ impl Link {
     pub fn sent(&self) -> usize { self.shared.sent.load(Ordering::Relaxed) }
 
     /// Ask for the next picture, with at most one request outstanding.
-    pub fn request(&mut self, host: Host, crop: Option<[u32; 4]>) {
+    pub fn request(&mut self, host: Host, lens: u8, crop: Option<[u32; 4]>) {
         let age = self.requested.elapsed();
-        // An unanswered request is abandoned after a second.
-        if age < INTERVAL || (self.shared.pending.load(Ordering::Acquire) && age < Duration::from_secs(1)) {
+        let mut pending = self.shared.pending.lock().unwrap();
+        // An unanswered request is abandoned after a while, or when the lens changes.
+        if age < INTERVAL || (pending.is_some_and(|r| r.lens == lens) && age < ABANDON) {
             return;
         }
         self.requested = Instant::now();
         self.sequence = self.sequence.wrapping_add(1).max(1);
-        self.shared.pending.store(true, Ordering::Release);
+        *pending = Some(Request { sequence: self.sequence, lens, at: self.requested });
+        drop(pending);
         host.gpu_ext().card_grab_request_cropped(self.sequence, crop);
     }
     pub fn close(mut self, host: Host) {

@@ -42,8 +42,7 @@ class Pointer:
                 self.control.sendall(KEY.pack(0, 0, code, 0, 0) + KEY.pack(0, 1, code, 0, 0))
                 return
             w, h = self.size
-            point = ((min(w-1, x*w//512), min(h-1, y*h//1024)) if h >= w
-                     else map_point(x, y, w, h))
+            point = map_point(x, y, w, h)
             if action in (1, 3) or point is None:
                 if self.last and point and action == 1:
                     self.last = point

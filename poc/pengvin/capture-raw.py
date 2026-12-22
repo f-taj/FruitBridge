@@ -15,6 +15,13 @@ from pathlib import Path
 TOOLS = tool_root() / "scrcpy-linux-x86_64-v5.1"
 
 
+# The mod always takes a 512x1024 picture. A landscape one is stored on its side,
+# and the first pixel's alpha says so: 254 for landscape, 255 for upright.
+FILTER = ("scale='if(gt(iw,ih),1024,512)':'if(gt(iw,ih),512,1024)',format=rgba,"
+          "drawbox=x=0:y=ih-1:w=1:h=1:color=0x000000FE:t=fill:replace=1:enable='gt(w,h)',"
+          "transpose=clock:passthrough=portrait")
+
+
 def stop(child):
     if child.poll() is None:
         child.terminate()
@@ -70,7 +77,7 @@ def capture(serial, touch=False):
         decoder = sp.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "h264",
             "-threads", "1", "-flags", "low_delay", "-fpsprobesize", "0", "-probesize", "32", "-analyzeduration", "0",
             "-i", "pipe:0", "-an", "-vf",
-            "scale=512:'if(gt(iw,ih),max(2,trunc(512*ih/iw/2)*2),1024)',pad=512:1024:0:(oh-ih)/2",
+            FILTER,
             "-fps_mode", "passthrough", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"], stdin=sp.PIPE if touch else stream)
         stack.callback(stop, decoder)
         if touch:

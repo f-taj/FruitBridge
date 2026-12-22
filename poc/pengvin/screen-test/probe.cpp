@@ -13,8 +13,9 @@ extern "C" void fruitbridge_screen_active(int mode);
 extern "C" void fruitbridge_android_page(bool open);
 extern "C" void fruitbridge_input_paused(bool paused);
 extern "C" void fruitbridge_pick_microphone(const void*, size_t);
+extern "C" void fruitbridge_handset(const void*, size_t);
 static vise_handle_t opened{}, virtual_open{}, closed{}, picker{};
-static vise_handle_t radio{}, pause_enter{}, pause_leave{};
+static vise_handle_t radio{}, pause_enter{}, pause_leave{}, handset{};
 static const uint64_t* audio_clock{};
 static const vise_host_api_v1* display_host{};
 extern "C" void fruitbridge_ui_mode_menu() {
@@ -102,6 +103,10 @@ static void VISE_CALL start_virtual(void*, vise_str_view_t, vise_str_view_t) {
 }
 static void VISE_CALL enter_pause(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_input_paused(true); }
 static void VISE_CALL leave_pause(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_input_paused(false); }
+static void VISE_CALL hold_handset(void*, vise_str_view_t, vise_str_view_t payload) {
+    const auto value = vise::view(payload);
+    fruitbridge_handset(value.data(), value.size());
+}
 static void VISE_CALL stop(void*, vise_str_view_t, vise_str_view_t) {
     fruitbridge_android_page(false);
     fruitbridge_screen_active(0);
@@ -118,6 +123,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (s == VISE_OK) s = api.subscribe_event("fruitbridge.radio.check", check_radio, const_cast<vise_host_api_v1*>(host), &radio);
     if (s == VISE_OK) s = api.subscribe_event("fruitbridge.pause.enter", enter_pause, nullptr, &pause_enter);
     if (s == VISE_OK) s = api.subscribe_event("fruitbridge.pause.leave", leave_pause, nullptr, &pause_leave);
+    if (s == VISE_OK) s = api.subscribe_event("fruitbridge.handset", hold_handset, nullptr, &handset);
     if (s == VISE_OK) display_host = host;
     else {
         if (opened.id != 0) api.unsubscribe_event(opened);
@@ -127,6 +133,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
         if (radio.id != 0) api.unsubscribe_event(radio);
         if (pause_enter.id != 0) api.unsubscribe_event(pause_enter);
         if (pause_leave.id != 0) api.unsubscribe_event(pause_leave);
+        if (handset.id != 0) api.unsubscribe_event(handset);
     }
     return s;
 }
@@ -137,6 +144,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
     fruitbridge_screen_active(0);
     api.unsubscribe_event(pause_enter);
     api.unsubscribe_event(pause_leave);
+    api.unsubscribe_event(handset);
     fruitbridge_input_paused(false);
     api.unsubscribe_event(radio);
     if (audio_clock) {

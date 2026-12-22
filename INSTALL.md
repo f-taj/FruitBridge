@@ -7,7 +7,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.5.** Use the complete `FruitBridge-PengVIn-0.1.5-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.6.** Use the complete `FruitBridge-PengVIn-0.1.6-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
@@ -57,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-The output shows the active PengVIn build followed by the installed VISE version. FruitBridge 0.1.5 was used in game on `versions/8c15f8748c80-1e878820` with VISE 0.9.5. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
+The output shows the active PengVIn build followed by the installed VISE version. FruitBridge 0.1.6 was used in game on `versions/8c15f8748c80-1e878820` with VISE 0.9.5. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
 
 **VISE version:** setup uses whichever VISE version PengVIn has installed. Keep VISE updated from PengVIn's **Mods** page. The 0.1.4 installer only accepts VISE 0.8.0, 0.9.0 and 0.9.1 and stops with `Unreviewed VISE version` on others; use a later FruitBridge package if you see that message. Close the game **and the PengVIn launcher** before installation.
 
@@ -77,6 +77,14 @@ Look for both Python versions, five program paths and audio server information. 
 ```bash
 sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec /usr/bin/pw-cli
 ```
+
+**In-game cameras.** Virtual Android's cameras also need an H.264 encoder in FFmpeg. This command should print `libx264` or `libopenh264`:
+
+```bash
+ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libx264 |libopenh264 '
+```
+
+If it prints nothing, install a FFmpeg build that includes one of them. The rest of FruitBridge does not need it.
 
 **Other distributions.** Only Nobara was tested end to end. Use your distribution's software manager to find those same executables and Python's `venv` support. Package names, KVM permissions and audio setup vary. Run the read-only checks above; continue only when they pass and your PengVIn build runs the game. Fedora package availability also depends on the release and enabled repositories.
 
@@ -102,7 +110,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.5-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.6-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -280,7 +288,9 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 
 ### Configure FruitBridge hotkeys
 
-Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor, screen rotation, large window and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+
+In Virtual Android, **9** on the top number row rotates the Android screen and **F12** opens the large window with your keyboard, mouse and controller. Press **F12** again, or hold both sticks for 4 seconds, to leave it. The 3D phone turns sideways with landscape apps; **Turn the 3D phone for landscape apps** in the same menu switches that off and uses a small floating window.
 
 **Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 
