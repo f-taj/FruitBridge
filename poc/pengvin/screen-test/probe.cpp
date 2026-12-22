@@ -10,11 +10,15 @@
 #include <unistd.h>
 
 extern "C" void fruitbridge_screen_active(int mode);
+extern "C" void fruitbridge_android_page(bool open);
 extern "C" void fruitbridge_pick_microphone(const void*, size_t);
 static vise_handle_t opened{}, virtual_open{}, closed{}, picker{};
 static vise_handle_t radio{};
 static const uint64_t* audio_clock{};
 static const vise_host_api_v1* display_host{};
+extern "C" void fruitbridge_ui_mode_menu() {
+    if (display_host) vise::Host(display_host).emit_event("fruitbridge.control.menu", "{}");
+}
 extern "C" void fruitbridge_ui_retry() {
     if (display_host) vise::Host(display_host).emit_event("fruitbridge.display.retry", "{}");
 }
@@ -63,6 +67,7 @@ static void VISE_CALL pick(void* context, vise_str_view_t, vise_str_view_t paylo
     if (labels) vise::Host(static_cast<const vise_host_api_v1*>(context)).emit_event("fruitbridge.microphone.sources", labels);
 }
 static void open_provider(int mode, const char* socket_key) {
+    fruitbridge_android_page(true);
     if (mode == 2 && access(endpoint_path(nullptr, "virtual-error").c_str(), F_OK) == 0) {
         fruitbridge_ui_boot_failed();
         return;
@@ -84,7 +89,10 @@ static void VISE_CALL start(void*, vise_str_view_t, vise_str_view_t) {
 static void VISE_CALL start_virtual(void*, vise_str_view_t, vise_str_view_t) {
     open_provider(2, "FRUITBRIDGE_VIRTUAL_SOCKET");
 }
-static void VISE_CALL stop(void*, vise_str_view_t, vise_str_view_t) { fruitbridge_screen_active(0); }
+static void VISE_CALL stop(void*, vise_str_view_t, vise_str_view_t) {
+    fruitbridge_android_page(false);
+    fruitbridge_screen_active(0);
+}
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     vise::Host api(host);
@@ -107,6 +115,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
     vise::Host api(host);
     display_host = nullptr;
+    fruitbridge_android_page(false);
     fruitbridge_screen_active(0);
     api.unsubscribe_event(radio);
     if (audio_clock) {

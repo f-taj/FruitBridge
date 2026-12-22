@@ -71,6 +71,7 @@ def guest():
         proc = subprocess.Popen([SDK / "emulator/emulator", "-avd", name, "-port", "5584",
                                  "-qt-hide-window", "-no-metrics", "-no-snapshot", "-audio", "pa",
                                  "-no-boot-anim", "-gpu", "host", "-accel", "on",
+                                 "-netdelay", "none", "-netspeed", "full",
                                  "-grpc", "8566", "-grpc-use-token"], env=env, stdout=log, stderr=log)
         verified = False
         try:

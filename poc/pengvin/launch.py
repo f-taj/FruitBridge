@@ -134,6 +134,8 @@ def launch():
                         (Path(directory) / "virtual-error").touch(mode=0o600)
                         failed.add(active)
                         print("Virtual Android stopped. Check the provider log and restart PengVIn.", file=sys.stderr, flush=True)
+                    for name in ("music", "mic", "media-ready"):
+                        (Path(directory) / name).unlink(missing_ok=True)
                     active = child = None
                 ready, _, _ = select.select([picker_socket, *([sys.stdin.buffer] if attached else []), *(s for s in listeners if s != active)], [], [], .2)
                 for listener in ready:
@@ -160,7 +162,8 @@ def launch():
                     if stopping:
                         break
                     # A crashed provider can leave its bound socket name behind.
-                    (Path(directory) / "music").unlink(missing_ok=True)
+                    for name in ("music", "mic", "media-ready"):
+                        (Path(directory) / name).unlink(missing_ok=True)
                     fd = listener.fileno()
                     try:
                         child = subprocess.Popen(command(listeners[listener]), pass_fds=(fd,),

@@ -1,7 +1,7 @@
 {
   "id": "fruitbridge",
   "name": "FruitBridge",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical or persistent local Android on the native iFruit screen.",
@@ -13,7 +13,7 @@
     "vise",
     "fruitbridge-supervisor"
   ],
-  "hotkeys": "Default keys: Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: previous, play/pause, next. Media and microphone bindings are configurable in PengVIn Hotkeys.",
+  "hotkeys": "Default keys: Tab / D-pad up: mode menu; 8: touch cursor; 3 / 4: volume; F5: virtual microphone; 5 / 6 / 7: media. Rebind mod actions in PengVIn Hotkeys.",
   "notes": "Install the required mods and follow the installed README. Close PengVIn before setup. USB mode needs scrcpy and USB debugging. Virtual mode needs a local compatible Android image, emulator, ADB, Python and PipeWire. Configure once, then launch PengVIn normally.",
   "upstream": "https://github.com/f-taj/FruitBridge",
   "path": "fruitbridge",

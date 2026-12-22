@@ -56,7 +56,7 @@ The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe18
 
 ## Configure physical USB
 
-Physical Android mirrors your actual USB phone and sends your touches back to it. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. FruitBridge 0.1.3 owns a separate local ADB server for each Android provider. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
+Physical Android mirrors your actual USB phone and sends your touches back to it. On Android 11 or newer it can also forward the device audio to the PC while the handset is put away. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. FruitBridge 0.1.4 owns a separate local ADB server for each Android provider. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
 
 ## Default controls
 
@@ -70,7 +70,7 @@ Physical Android mirrors your actual USB phone and sends your touches back to it
 | Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
 | Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
 
-Media and microphone keys can be reassigned in PengVIn’s **Hotkeys** tab. They no longer consume normal game key presses.
+Media, microphone, touch cursor and mode menu shortcuts can be reassigned in PengVIn’s **Hotkeys** tab. Keyboard chords are intercepted while the corresponding FruitBridge action is available. See [hotkey setup](INSTALL.md#configure-fruitbridge-hotkeys).
 
 ## Troubleshooting and limitations
 

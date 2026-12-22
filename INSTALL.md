@@ -7,7 +7,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.3.** Use the complete `FruitBridge-PengVIn-0.1.3-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.4.** Use the complete `FruitBridge-PengVIn-0.1.4-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
@@ -16,6 +16,8 @@ The standalone package installs FruitBridge on a PC that has never had the mod. 
 | First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
 | I installed FruitBridge from **Mods → Browse** | Once the catalog offers FruitBridge, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
 | I already have a compatible Android profile | Keep the profile and reuse it at step 8. |
+
+**Updating from Browse:** update both FruitBridge and FruitBridge Supervisor together. Reuse your prepared Android profile and installed tools. If setup is missing, follow the setup steps below.
 
 **First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** use the ordinary PengVIn launcher with FruitBridge, FruitBridge Supervisor and VISE enabled.
 
@@ -55,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.3 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The reference configuration uses VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -98,7 +100,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.3-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.4-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -200,11 +202,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
 ```
 
+**USB audio:** on Android 11 or newer, FruitBridge forwards audio with scrcpy’s whole-output capture. The PC plays the phone’s audio and local handset playback is redirected during capture. Music can continue when the phone is stowed. Android may restrict capture of particular apps or calls. The phone supplies its own microphone.
+
 4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
 ## Optional: access Android through ADB
 
-FruitBridge 0.1.3 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
+FruitBridge 0.1.4 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
 
 For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
 
@@ -261,10 +265,13 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Android waits forever or the phone is blank | Enable all three mods, check KVM and the SDK tools, allow the first boot to finish and make sure another emulator is not using ports 5584/5585 or 8566. Close only a competing instance you recognize. |
 | Android appears but clicks affect the game | Focus the game window, wait for a live Android frame and toggle the cursor with the top-row **8**. |
 | The image is rejected | Obtain the original revision 7 ZIP. Renaming, unpacking or recompressing another image cannot make it compatible. |
+| No microphone in Virtual Android | Select the correct PC recording input in FruitBridge’s Microphone menu, return to Android and use the microphone hotkey. Allow microphone permission in the Android app. Check the supervisor log for route errors. |
 | Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 
-The media and microphone keys are defaults. Change them in PengVIn’s **Hotkeys** tab. They do not consume the game’s key presses.
+### Configure FruitBridge hotkeys
+
+Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
 
 **Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
 

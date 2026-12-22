@@ -34,6 +34,13 @@ end)
 vise.events.on("fruitbridge.setup.required", function(payload)
     if session and type(payload) == "table" then session.setupRequired = payload.missing end
 end)
+vise.events.on("fruitbridge.control.menu", function()
+    if session and selected then
+        selected = nil
+        session.keysReady = false
+        vise.events.emit("fruitbridge.screen.close", {})
+    end
+end)
 local function announce()
     if selected then
         session.setupRequired = false
@@ -46,7 +53,6 @@ local function selector_input(s)
     local up = padUp or vise.input.is_key_down(0x26)
     local down = input(0x28, "DPAD_DOWN")
     local accept = input(0x0D, "A")
-    local back = padUp or input(0x09, "Y")
     if s.keysReady then
         if s.microphones then
             if up and not s.up then micIndex = math.max(1, micIndex-1) end
@@ -58,12 +64,7 @@ local function selector_input(s)
             elseif vise.input.is_key_down(0x09) or vise.input.pad_is_down("Y") then
                 s.microphones = false
             end
-        elseif selected then
-            if back and not s.back then
-                selected = nil
-                vise.events.emit("fruitbridge.screen.close", {})
-            end
-        else
+        elseif not selected then
             if up and not s.up then highlighted = math.max(1, highlighted-1) end
             if down and not s.down then highlighted = math.min(#modes, highlighted+1) end
             if accept and not s.accept then
@@ -80,7 +81,7 @@ local function selector_input(s)
         end
     end
     s.keysReady = true
-    s.up, s.down, s.accept, s.back = up, down, accept, back
+    s.up, s.down, s.accept = up, down, accept
 end
 local colors = {{247,244,231,1}, {72,90,75,1}, {190,115,97,1}, {47,51,45,1}, {166,190,166,1}, {117,76,62,1}, {226,218,196,1}}
 
@@ -191,7 +192,8 @@ local function draw(dt)
                     text(if i==1 then "USB device" elseif i==2 then "Local Android" else "Select recording input",
                         left+24,y+51,20,ink,false)
                 end
-                text("Default controls",left,578,28,ink,true)
+                text("Default controls",left,562,28,ink,true)
+                text("Change bindings in PengVIn Hotkeys",left,601,19,muted,false)
                 text("Tab / D-pad up   Mode menu",left,643,23,ink,false)
                 text("8   Toggle touch cursor",left,700,23,ink,false)
                 text("3   Volume down     4   Volume up",left,757,23,ink,false)

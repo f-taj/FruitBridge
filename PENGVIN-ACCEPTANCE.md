@@ -105,3 +105,15 @@ The owner verified the 0.1.3 candidate in PengVIn bd66bedcb0c3-fe183255 with VIS
 - libfruitbridge_supervisor.so: 118c7ed3e0aa1da4a5e590b2c933ebc781b4e0abf7e482893300e2bfbbd30504
 
 A first launch with the isolated VISE manifest disabled was corrected in the test's mod settings. A second launch exposed an invalid unbuffered text-mode log open in the supervisor; the final package opens the log in binary mode before redirecting stdout/stderr. The explicit mod folder option was used on the final run. The owner closed the title normally; the title returned status 0, its private IPC directory disappeared, and all recorded child PIDs and the temporary PipeWire sinks were gone. The pre-existing host ADB remained running. The emulator log lacks evidence of completion of guest power-off before the host process group exited. Physical USB capture and three-restart stability need separate validation for these changed binaries.
+
+## 0.1.4 audio and hotkey candidate
+
+Built both native libraries with the current PengVIn catalog SDK at d89d9d2. An isolated API 36 guest used the actual microphone control socket, with a synthetic 440 Hz PipeWire source and an authorized test peer. The guest AAudio receiver received signal in 299 of 300 twenty-millisecond blocks (49, 50, 50, 50, 50, 50 blocks per second). After mute all 300 blocks were silent by the same threshold. The guest started with its microphone gate disabled. Host stream endpoint verification preceded guest enablement. No personal microphone was recorded.
+
+The emulator console reported unlimited download/upload rates (0 bits/s configured) and 0 ms artificial network latency with explicit full-speed/no-delay flags. Three guest HTTP requests to the Google connectivity-check endpoint returned HTTP 204 in 0.125, 0.129 and 0.139 seconds including ADB command overhead. Three host requests to the same HTTP endpoint took 0.307, 0.354 and 0.618 seconds in a separate interval. These are endpoint response times, not a general throughput or call-latency benchmark. No DNS, VPN or host network configuration was changed.
+
+The candidate package installed in an isolated PengVIn configuration and both native mods and VISE loaded on the reference runtime. The supervisor created physical and virtual endpoints. Physical USB playback, the actual Fluxer application, conditional hotkey consumption and visual behavior require the owner session before release. Previous confirmed functionality remains in the published 0.1.3 binaries.
+
+Candidate library SHA256 values:
+- libfruitbridge.so: f5594350ecf93bb29f6ead00ca8170f80a508cf0eaf3d193319cb2571139f74b
+- libfruitbridge_supervisor.so: 351aaa8a966dfb73f1814f7a19acc81c26ce18f876719b6435fc9e5948b44db3

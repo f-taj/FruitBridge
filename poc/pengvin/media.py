@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import socket
 import struct
+import sys
 import subprocess
 import threading
 import secrets
@@ -14,42 +15,95 @@ import signal
 import time
 
 
+def usb_connected(adb, serial):
+    rows = subprocess.check_output([adb, "devices", "-l"], text=True, timeout=3)
+    return any(row.split()[:2] == [serial, "device"] and " usb:" in row for row in rows.splitlines())
+
+
+def media_ready(ready):
+    path = os.environ.get("FRUITBRIDGE_MEDIA_SOCKET")
+    if path:
+        marker = Path(path).with_name("media-ready")
+        if ready:
+            marker.touch(mode=0o600, exist_ok=True)
+        else:
+            marker.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
 def physical_audio(serial):
+    """Keep authorized USB audio independent of the video connection."""
     tools = tool_root() / "scrcpy-linux-x86_64-v5.1"
-    audio = None
-    retry = 0
-
-    worker = None
+    activated = threading.Event()
     stopped = threading.Event()
-    def connect():
-        nonlocal audio, retry, worker
-        if audio is not None and audio.poll() is None or time.monotonic() < retry:
-            return
-        retry = time.monotonic() + 3
-        rows = subprocess.check_output([tools / "adb", "devices", "-l"], text=True, timeout=3)
-        if any(row.split()[:2] == [serial, "device"] and " usb:" in row for row in rows.splitlines()):
-            if worker is not None:
-                worker.join()
-            audio = subprocess.Popen([tools / "scrcpy", "-s", serial, "--no-video", "--no-window",
-                                      "--no-control", "--audio-dup", "--require-audio"],
-                                     env=dict(os.environ, ADB=str(tools / "adb"),
-                                              SCRCPY_SERVER_PATH=str(tools / "scrcpy-server")),
-                                     stdout=subprocess.DEVNULL)
-            worker = threading.Thread(target=watch_scrcpy, args=(audio, stopped, sample))
-            worker.start()
-    try:
-        with activity_meter() as sample:
-            try:
-                yield connect
-            finally:
-                stopped.set()
-                if worker is not None:
-                    worker.join()
-    finally:
-        if audio and audio.poll() is None:
-            audio.terminate()
-            audio.wait(timeout=5)
+
+    def run(sample):
+        audio = meter = None
+        meter_stop = None
+        retry_at = 0
+
+        def close_audio():
+            nonlocal audio, meter, meter_stop
+            if meter_stop is not None:
+                meter_stop.set()
+            if audio is not None and audio.poll() is None:
+                audio.terminate()
+                try:
+                    audio.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    audio.kill()
+                    audio.wait()
+            if meter is not None:
+                meter.join()
+            audio = meter = meter_stop = None
+
+        try:
+            while not stopped.is_set():
+                if not activated.wait(.25):
+                    continue
+                try:
+                    connected = usb_connected(tools / "adb", serial)
+                except (OSError, subprocess.SubprocessError):
+                    connected = False
+                media_ready(connected)
+                if not connected or audio is not None and audio.poll() is not None:
+                    if audio is not None:
+                        print("Physical Android audio stopped", file=sys.stderr, flush=True)
+                    close_audio()
+                if connected and audio is None and time.monotonic() >= retry_at:
+                    retry_at = time.monotonic() + 5
+                    try:
+                        # Whole-output forwarding produces a PC playback stream and
+                        # avoids the per-application opt-outs of playback duplication.
+                        audio = subprocess.Popen([
+                            tools / "scrcpy", "-s", serial, "--no-video", "--no-window",
+                            "--no-control", "--audio-source=output", "--audio-codec=raw",
+                            "--require-audio",
+                        ], env=dict(os.environ, ADB=str(tools / "adb"),
+                                    SCRCPY_SERVER_PATH=str(tools / "scrcpy-server"),
+                                    SDL_AUDIO_DRIVER="pulseaudio"),
+                            stdout=subprocess.DEVNULL)
+                        meter_stop = threading.Event()
+                        meter = threading.Thread(target=watch_scrcpy, args=(audio, meter_stop, sample))
+                        meter.start()
+                        print("Physical Android audio client started", file=sys.stderr, flush=True)
+                    except (OSError, subprocess.SubprocessError):
+                        print("Physical Android audio client unavailable", file=sys.stderr, flush=True)
+                        close_audio()
+                stopped.wait(2)
+        finally:
+            media_ready(False)
+            close_audio()
+
+    with activity_meter() as sample:
+        worker = threading.Thread(target=run, args=(sample,))
+        worker.start()
+        try:
+            yield activated.set
+        finally:
+            stopped.set()
+            activated.set()
+            worker.join()
 
 
 @contextlib.contextmanager
@@ -119,14 +173,30 @@ def private_audio_devices():
         raise RuntimeError("Could not allocate private PipeWire audio routes")
 
 
-def verify_input_route(pid, sink):
-    def devices(kind):
-        return json.loads(subprocess.check_output(["pactl","-f","json","list",kind], text=True, timeout=2))
-    expected = {s["index"] for s in devices("sources") if s["name"] == sink+".monitor"}
-    routes = [s["source"] for s in devices("source-outputs")
-              if str(s["properties"].get("application.process.id")) == str(pid)]
-    if not routes or not all(source in expected for source in routes):
+def pulse_snapshot():
+    return json.loads(subprocess.check_output(["pactl", "-f", "json", "list"],
+                                              text=True, timeout=2))
+
+
+def process_route(devices, pid, kind, field, device_kind, name):
+    expected = {device["index"] for device in devices[device_kind] if device["name"] == name}
+    routes = [stream[field] for stream in devices[kind]
+              if str(stream["properties"].get("application.process.id")) == str(pid)]
+    return bool(routes) and all(route in expected for route in routes)
+
+
+def verify_input_route(pid, sink, devices=None):
+    devices = pulse_snapshot() if devices is None else devices
+    if not process_route(devices, pid, "source_outputs", "source", "sources", sink + ".monitor"):
         raise RuntimeError("Emulator capture is not on the owned monitor")
+
+
+def verify_microphone_pipe(recorder, sender, source, sink, devices=None):
+    if recorder.poll() is not None or sender.poll() is not None:
+        raise RuntimeError("Microphone audio process exited")
+    devices = pulse_snapshot() if devices is None else devices
+    return (process_route(devices, recorder.pid, "source_outputs", "source", "sources", source)
+            and process_route(devices, sender.pid, "sink_inputs", "sink", "sinks", sink))
 
 
 @contextlib.contextmanager
@@ -155,6 +225,12 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
         def mute():
             nonlocal sender, recorder, enabled
             try:
+                if enabled:
+                    try:
+                        gate(False)
+                    except (grpc.RpcError, RuntimeError):
+                        os.kill(os.getpid(), signal.SIGTERM)
+                    enabled = False
                 for child in (recorder, sender):
                     if child is not None and child.poll() is None:
                         child.terminate()
@@ -163,15 +239,12 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                         child.wait(timeout=5)
             finally:
                 recorder = sender = None
-                if enabled:
-                    try:
-                        gate(False)
-                    except (grpc.RpcError, RuntimeError):
-                        os.kill(os.getpid(), signal.SIGTERM)
-                    enabled = False
+                enabled = False
 
         source_path = Path(os.environ.get("FRUITBRIDGE_SOURCE_FILE", path + ".source"))
         previous = None
+        selected_device = None
+        next_check = 0
         try:
             while not stopping.is_set():
                 source = source_path.read_text() if source_path.is_file() else ""
@@ -182,6 +255,17 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                 if recorder is not None and (recorder.poll() is not None or sender.poll() is not None):
                     mute()
                     report("Microphone disconnected")
+                if enabled and time.monotonic() >= next_check:
+                    next_check = time.monotonic() + 2
+                    try:
+                        devices = pulse_snapshot()
+                        verify_input_route(emulator_pid, input_sink, devices)
+                        if not verify_microphone_pipe(recorder, sender, selected_device, input_sink, devices):
+                            raise RuntimeError("Microphone routing changed")
+                    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError) as exc:
+                        print("Virtual microphone route lost: " + type(exc).__name__, file=sys.stderr, flush=True)
+                        mute()
+                        report("Microphone disconnected; select an input again")
                 try:
                     msg, creds, _, _ = control.recvmsg(16, socket.CMSG_SPACE(12))
                 except TimeoutError:
@@ -207,12 +291,24 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                                                       stdin=recorder.stdout)
                         finally:
                             recorder.stdout.close()
+                        # Both host streams must actually be connected to the chosen
+                        # endpoints before enabling the guest's microphone.
+                        deadline = time.monotonic() + 2
+                        while not verify_microphone_pipe(recorder, sender, device, input_sink):
+                            if time.monotonic() >= deadline:
+                                raise RuntimeError("Selected microphone route did not become ready")
+                            time.sleep(.1)
+                        verify_input_route(emulator_pid, input_sink)
+                        selected_device = device
                         enabled = True
                         gate(True)
+                        next_check = time.monotonic() + 2
+                        print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
                         report("Microphone on")
-                    except (OSError, ValueError, RuntimeError, grpc.RpcError, subprocess.SubprocessError):
+                    except (OSError, ValueError, RuntimeError, KeyError, grpc.RpcError, subprocess.SubprocessError) as exc:
+                        print("Virtual microphone unavailable: " + type(exc).__name__, file=sys.stderr, flush=True)
                         mute()
-                        report("Microphone unavailable")
+                        report("Microphone unavailable; check recording input and permissions")
                 elif msg in (b"toggle", b"mute"):
                     mute()
                     report("Microphone muted")
@@ -234,7 +330,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
 
 
 @contextlib.contextmanager
-def media_controls(dispatch):
+def media_controls(dispatch, *, announce_ready=True):
     """Accept volume and playback keys from the game while this provider owns the session."""
     path = os.environ.get("FRUITBRIDGE_MEDIA_SOCKET")
     if not path:
@@ -264,9 +360,12 @@ def media_controls(dispatch):
 
         worker = threading.Thread(target=listen, daemon=True)
         worker.start()
+        if announce_ready:
+            media_ready(True)
         try:
             yield
         finally:
+            media_ready(False)
             done.set()
             worker.join()
             Path(path).unlink(missing_ok=True)

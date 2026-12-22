@@ -1,5 +1,12 @@
 # FruitBridge for PengVIn
 
+## 0.1.4
+
+- Forward physical Android audio using scrcpy whole-output PCM, with independent playback and reconnection while video is suspended.
+- Verify the selected virtual microphone, emulator input and playback endpoints before enabling the guest microphone. Monitor the route during calls and mute if it changes.
+- Register touch cursor and mode-menu hotkeys alongside media and microphone actions. Consume keyboard chords only when the corresponding provider or screen is ready.
+- Explicitly disable emulator network shaping.
+
 ## 0.1.3
 
 - Declare GPL-3.0-or-later for FruitBridge's original code and include third-party notices.

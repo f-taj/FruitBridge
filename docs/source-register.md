@@ -22,3 +22,10 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 - PengVIn community catalogue, `f3ec0e14786e1981fb9481d2fe420dad84fb577f`: SDK action API, native host program API and packaging layout consulted. [Repository](https://git.gtahub.st/pengvin-community/pengvin-community-mods).
 - PipeWire developers, pw-cli manual (1.6.12), accessed 2026-12-21. Reference for interactive client-owned nodes. No external code copied. [Manual](https://docs.pipewire.org/page_man_pw-cli_1.html). The runtime uses locally installed PipeWire tools.
 - Google LLC Android SDK License Agreement §§3.1, 3.4 and 3.5, reviewed 2026-12-21. [Terms](https://developer.android.com/studio/terms). No SDK component is bundled.
+
+
+## PengVIn audio and input update
+
+- Genymobile and scrcpy contributors, v5.1 [audio documentation](https://github.com/Genymobile/scrcpy/blob/v5.1/doc/audio.md), Apache-2.0 project with component notices. Consulted whole-output forwarding, raw PCM and Android API requirements. Local scrcpy 5.1 help confirmed the flags. No new upstream code incorporated.
+- Google LLC, [Android Emulator command line](https://developer.android.com/studio/run/emulator-commandline) and [networking](https://developer.android.com/studio/run/emulator-networking), consulted 2026-12-22. Reference for explicit no-delay/full-speed options. No SDK package redistributed.
+- PengVIn community catalog d89d9d2, SDK actions and input APIs. Consulted configurable action bindings, key edge dispatch and backward-compatible host tables. No external source code copied.

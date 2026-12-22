@@ -1,14 +1,16 @@
 mod live;
-use pengvin_mod::actions::{ActionFn, KeyChord};
+use pengvin_mod::actions::{ActionFn, ActionId, KeyChord, PadChord};
+use pengvin_mod::input::PAD_DPAD_UP;
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
 use pengvin_mod::{Host, LogLevel, NativeMod};
-use std::{ffi::c_void, sync::Mutex, time::Instant};
+use std::{ffi::c_void, sync::{Mutex, OnceLock, atomic::{AtomicBool, Ordering}}, time::Instant};
 use vise_bridge::ViseBridgeMod;
 
 unsafe extern "C" {
     fn vise_plugin_init(host: *const c_void, info: *mut c_void) -> i32;
     fn fruitbridge_ui_retry();
     fn fruitbridge_ui_boot_failed();
+    fn fruitbridge_ui_mode_menu();
     fn vise_plugin_shutdown(host: *const c_void);
 }
 const W: u32 = 690;
@@ -30,6 +32,13 @@ struct Recognition {
     screen: Option<u64>,
     ambiguous: bool,
 }
+static ANDROID_PAGE: AtomicBool = AtomicBool::new(false);
+
+#[unsafe(no_mangle)]
+extern "C" fn fruitbridge_android_page(open: bool) {
+    ANDROID_PAGE.store(open, Ordering::Release);
+}
+
 static MATCH: Mutex<Recognition> = Mutex::new(Recognition {
     generation: 0,
     active: false,
@@ -115,25 +124,93 @@ struct Trial {
     retry_at: Option<Instant>,
     rate_sample: Option<(Instant, usize)>,
 }
+const VOLUME_DOWN: usize = 0;
+const VOLUME_UP: usize = 1;
+const PREVIOUS: usize = 2;
+const PLAY_PAUSE: usize = 3;
+const NEXT: usize = 4;
+const MICROPHONE: usize = 5;
+const TOUCH: usize = 6;
+const MODE_MENU: usize = 7;
+const ACTION_COUNT: usize = 8;
+
 struct Probe {
     host: Host,
     bridge: ViseBridgeMod,
     trial: Mutex<Trial>,
+    actions: OnceLock<[ActionId; ACTION_COUNT]>,
+    consumed: Mutex<[bool; 256]>,
 }
-// The host invokes registered actions on the script thread while the mod is alive.
-unsafe extern "C" fn media_action<const KEY: u8>(user: usize, _: u32) {
+
+impl Probe {
+    fn media_path(&self, action: usize) -> Option<std::path::PathBuf> {
+        let path = if action == MICROPHONE {
+            endpoint("FRUITBRIDGE_MIC_SOCKET", "mic")
+        } else {
+            endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music")
+        }?;
+        let ready = path.with_file_name("media-ready").is_file();
+        (ready && path.exists()).then_some(path)
+    }
+
+    fn action_available(&self, action: usize) -> bool {
+        if !self.host.input().window_focused() {
+            return false;
+        }
+        match action {
+            MODE_MENU => ANDROID_PAGE.load(Ordering::Acquire),
+            TOUCH => {
+                let t = self.trial.lock().unwrap();
+                let m = MATCH.lock().unwrap();
+                m.active && !m.ambiguous && m.generation == t.generation && !t.cached.is_empty()
+            }
+            _ => self.media_path(action).is_some(),
+        }
+    }
+
+    fn toggle_touch(&self) {
+        let mut t = self.trial.lock().unwrap();
+        let m = MATCH.lock().unwrap();
+        if !m.active || m.ambiguous || m.generation != t.generation || t.cached.is_empty() {
+            return;
+        }
+        t.cursor = if t.cursor.is_some() { None } else { Some((256, 512)) };
+        t.dirty = true;
+        if t.press && let Some(live) = &t.live {
+            live.gesture([3, 0, 0]);
+        }
+        t.press = false;
+    }
+}
+
+// Host actions retain launcher-managed bindings. The raw keyboard listener
+// below only consumes a chord when FruitBridge can actually use it.
+unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId) {
     let probe = unsafe { &*(user as *const Probe) };
-    if !probe.host.input().window_focused() {
+    if !probe.action_available(ACTION) {
         return;
     }
-    let (path, command) = if KEY == 0x74 {
-        let m = MATCH.lock().unwrap();
-        let cmd: &[u8] = if m.active && m.virtual_mode { b"toggle" } else { b"mute" };
-        (endpoint("FRUITBRIDGE_MIC_SOCKET", "mic"), cmd)
-    } else {
-        (endpoint("FRUITBRIDGE_MEDIA_SOCKET", "music"), &[KEY][..])
+    if ACTION == TOUCH {
+        probe.toggle_touch();
+        return;
+    }
+    if ACTION == MODE_MENU {
+        unsafe { fruitbridge_ui_mode_menu() };
+        return;
+    }
+    let command: &[u8] = match ACTION {
+        VOLUME_DOWN => b"3",
+        VOLUME_UP => b"4",
+        PREVIOUS => b"5",
+        PLAY_PAUSE => b"6",
+        NEXT => b"7",
+        MICROPHONE => {
+            let m = MATCH.lock().unwrap();
+            if m.active && m.virtual_mode { b"toggle" } else { b"mute" }
+        }
+        _ => return,
     };
-    if let Some(path) = path
+    if let Some(path) = probe.media_path(ACTION)
         && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
         && socket.set_nonblocking(true).is_ok()
     {
@@ -154,52 +231,55 @@ impl NativeMod for Probe {
                 None,
             ),
             trial: Mutex::default(),
+            actions: OnceLock::new(),
+            consumed: Mutex::new([false; 256]),
         })
     }
     fn register(&self, host: Host) -> Result<(), String> {
         self.bridge.register_bridge();
-        let actions: [(&str, &str, u8, ActionFn); 6] = [
-            ("volume-down", "Android volume down", 0x33, media_action::<0x33>),
-            ("volume-up", "Android volume up", 0x34, media_action::<0x34>),
-            ("previous", "Android previous track", 0x35, media_action::<0x35>),
-            ("play-pause", "Android play / pause", 0x36, media_action::<0x36>),
-            ("next", "Android next track", 0x37, media_action::<0x37>),
-            ("microphone", "Virtual Android microphone", 0x74, media_action::<0x74>),
+        let actions: [(&str, &str, u8, PadChord, ActionFn); ACTION_COUNT] = [
+            ("volume-down", "Android volume down", 0x33, PadChord::UNBOUND, invoke_action::<VOLUME_DOWN>),
+            ("volume-up", "Android volume up", 0x34, PadChord::UNBOUND, invoke_action::<VOLUME_UP>),
+            ("previous", "Android previous track", 0x35, PadChord::UNBOUND, invoke_action::<PREVIOUS>),
+            ("play-pause", "Android play / pause", 0x36, PadChord::UNBOUND, invoke_action::<PLAY_PAUSE>),
+            ("next", "Android next track", 0x37, PadChord::UNBOUND, invoke_action::<NEXT>),
+            ("microphone", "Virtual Android microphone", 0x74, PadChord::UNBOUND, invoke_action::<MICROPHONE>),
+            ("touch-cursor", "Toggle Android touch cursor", 0x38, PadChord::UNBOUND, invoke_action::<TOUCH>),
+            ("mode-menu", "Return to FruitBridge mode menu", 0x09, PadChord::new(PAD_DPAD_UP), invoke_action::<MODE_MENU>),
         ];
-        for (id, label, key, callback) in actions {
-            if host.actions().action(id, label).default_key(KeyChord::key(key))
-                .consume(false).on_trigger(callback, self as *const Self as usize).is_none() {
-                return Err(format!("FruitBridge: cannot register action {id}"));
-            }
+        let mut ids = [0; ACTION_COUNT];
+        for (index, (id, label, key, pad, callback)) in actions.into_iter().enumerate() {
+            ids[index] = host.actions().action(id, label)
+                .default_key(KeyChord::key(key)).default_pad(pad)
+                .consume(false).on_trigger(callback, self as *const Self as usize)
+                .ok_or_else(|| format!("FruitBridge: cannot register action {id}"))?;
         }
-        Ok(())
+        self.actions.set(ids).map_err(|_| "FruitBridge: actions already registered".to_owned())
     }
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
-    fn on_key(&self, vk: u8, down: bool, repeats: u16, _: u8) -> bool {
-        if vk != 0x38 || !self.host.input().window_focused() {
-            return false;
+    fn on_key(&self, vk: u8, down: bool, repeats: u16, modifiers: u8) -> bool {
+        // Consume the complete edge sequence of an owned keyboard action, even
+        // when the provider closes or the modifier is released mid-press.
+        let mut held = self.consumed.lock().unwrap();
+        if !down {
+            return std::mem::replace(&mut held[vk as usize], false);
         }
-        let mut t = self.trial.lock().unwrap();
-        let m = MATCH.lock().unwrap();
-        if !m.active || m.ambiguous || m.generation != t.generation || t.cached.is_empty() {
-            return false;
+        if repeats != 0 {
+            return held[vk as usize];
         }
-        if down && repeats == 0 {
-            t.cursor = if t.cursor.is_some() {
-                None
-            } else {
-                Some((256, 512))
-            };
-            t.dirty = true;
-            if t.press
-                && let Some(live) = &t.live
+        held[vk as usize] = false;
+        let Some(ids) = self.actions.get() else { return false };
+        let chord = KeyChord::new(vk, modifiers);
+        for (action, id) in ids.iter().enumerate() {
+            if self.host.actions_ext().get_binding(*id).is_some_and(|(key, _)| key == chord)
+                && self.action_available(action)
             {
-                live.gesture([3, 0, 0]);
+                held[vk as usize] = true;
+                return true;
             }
-            t.press = false;
         }
-        true
+        false
     }
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, _: i32) -> bool {
         let mut t = self.trial.lock().unwrap();
