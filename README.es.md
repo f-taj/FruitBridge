@@ -68,9 +68,9 @@ Además, la instalación funciona con la versión de VISE que tengas, y `install
 - **La app de Spotify** no pudo iniciar sesión en el emulador. El [reproductor web](https://open.spotify.com/) funciona en Chrome.
 - **La cámara frontal puede salir en magenta** de vez en cuando. Cierra la cámara y vuelve a abrirla. No he encontrado la causa.
 - **La vista selfie** todavía puede verse rara en algunas posturas.
-- **Las cámaras, la ventana grande, el giro y el micrófono del PC** no funcionan con Android físico.
+- **Las cámaras, la ventana grande, la tecla de giro (9) y el micrófono del PC** no funcionan con Android físico. Sus apps en horizontal sí giran el móvil 3D.
 - **Los juegos, las llamadas y las apps con DRM** dependen de cada app. Solo he probado unas pocas.
-- **Sin medir en la 0.1.5:** el efecto en el rendimiento del juego y tres reinicios seguidos.
+- **Sin comprobar en la 0.1.6:** la cámara delantera tras el arreglo de cámaras de esta versión, el efecto en el rendimiento del juego y tres reinicios seguidos.
 
 ## ¿Es tu primera instalación?
 
@@ -104,7 +104,7 @@ Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA
 
 **Requisitos.** Linux x86_64 y una versión compatible de PengVIn y VISE. El modo físico utiliza un Android autorizado por USB, scrcpy y FFmpeg. El modo virtual requiere KVM, aceleración gráfica, Android Emulator, ADB, Python y PipeWire con compatibilidad PulseAudio. La imagen probada es Android 16, API 36, Google Play x86_64, revisión 7. ViceHook es opcional. La imagen y los archivos del juego se obtienen por separado.
 
-**Probado con la 0.1.5:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 y ViceHook 0.28.1, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
+**Probado con la 0.1.6:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 y ViceHook 0.28.1, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
 
 La configuración de referencia original era Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y RX 9070 XT. [Pruebas registradas](PENGVIN-ACCEPTANCE.md) · [Requisitos y condiciones de la imagen](VIRTUAL_ANDROID.md).
 
