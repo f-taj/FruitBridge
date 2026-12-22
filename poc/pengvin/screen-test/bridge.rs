@@ -1,8 +1,10 @@
+mod camera;
 mod live;
 use pengvin_mod::actions::{ActionFn, ActionId, KeyChord, PadChord};
 use pengvin_mod::config::ConfigId;
 use pengvin_mod::input::PAD_DPAD_UP;
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
+use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel, NativeMod};
 use std::{ffi::c_void, sync::{Mutex, OnceLock, atomic::{AtomicBool, Ordering}}, time::Instant};
 use vise_bridge::ViseBridgeMod;
@@ -12,6 +14,7 @@ unsafe extern "C" {
     fn fruitbridge_ui_retry();
     fn fruitbridge_ui_boot_failed();
     fn fruitbridge_ui_mode_menu();
+    fn fruitbridge_ui_selfie(on: bool, shift: f32);
     fn vise_plugin_shutdown(host: *const c_void);
 }
 const W: u32 = 690;
@@ -34,6 +37,8 @@ struct Recognition {
     ambiguous: bool,
 }
 static ANDROID_PAGE: AtomicBool = AtomicBool::new(false);
+static KEEP_CALLS: AtomicBool = AtomicBool::new(false);
+static CAMERAS: AtomicBool = AtomicBool::new(true);
 static INPUT_PAUSED: AtomicBool = AtomicBool::new(false);
 
 #[unsafe(no_mangle)]
@@ -130,6 +135,19 @@ struct Trial {
     max_age_ms: u128,
     retry_at: Option<Instant>,
     rate_sample: Option<(Instant, usize)>,
+    picture: usize,
+}
+#[derive(Default)]
+struct Cameras {
+    link: Option<camera::Link>,
+    next_try: Option<Instant>,
+    lens: u8,
+    selfie: bool,
+}
+#[derive(Default)]
+struct Floating {
+    canvas: Option<u32>,
+    picture: usize,
 }
 const VOLUME_DOWN: usize = 0;
 const VOLUME_UP: usize = 1;
@@ -147,9 +165,60 @@ struct Probe {
     trial: Mutex<Trial>,
     actions: OnceLock<[ActionId; ACTION_COUNT]>,
     consumed: Mutex<[bool; 256]>,
+    cameras: Mutex<Cameras>,
+    selfie: AtomicBool,
+    floating: Mutex<Floating>,
 }
 
 impl Probe {
+    /// Follow the lens an Android app has open. The rear lens shares the whole
+    /// game; the front lens turns the view into a selfie while the handset is up.
+    fn update_cameras(&self) {
+        let mut c = self.cameras.lock().unwrap();
+        let wanted = CAMERAS.load(Ordering::Acquire);
+        if c.link.as_ref().is_some_and(|link| link.ended() || !wanted)
+            && let Some(link) = c.link.take()
+        {
+            link.close(self.host);
+        }
+        if c.link.is_none() && wanted && c.next_try.is_none_or(|at| Instant::now() >= at) {
+            c.next_try = Some(Instant::now() + std::time::Duration::from_secs(1));
+            if let Some(path) = endpoint("FRUITBRIDGE_CAMERA_SOCKET", "camera").filter(|p| p.exists()) {
+                c.link = Some(camera::Link::start(self.host, path));
+            }
+        }
+        let lens = c.link.as_ref().map_or(camera::CLOSED, camera::Link::lens);
+        let extent = self.host.gpu_ext().card_grab_last_extent();
+        let selfie = lens == camera::FRONT
+            && extent.is_some()
+            && ANDROID_PAGE.load(Ordering::Acquire)
+            && !INPUT_PAUSED.load(Ordering::Acquire)
+            && MATCH.lock().unwrap().virtual_mode;
+        if selfie != c.selfie {
+            c.selfie = selfie;
+            self.selfie.store(selfie, Ordering::Release);
+            let shift = extent.map_or(0.0, |(w, h)| camera::selfie_shift(w as f32, h as f32));
+            unsafe { fruitbridge_ui_selfie(selfie, shift) };
+        }
+        if lens != c.lens {
+            let sent = c.link.as_ref().map_or(0, camera::Link::sent);
+            c.lens = lens;
+            self.host.log(LogLevel::Info, &format!(
+                "FruitBridge: Android camera {} ({sent} pictures sent this session)",
+                ["closed", "rear", "front"][lens as usize]));
+        }
+        let Some(link) = c.link.as_mut() else { return };
+        match lens {
+            camera::REAR => link.request(self.host, None),
+            // Never fall back to the game view on the front lens.
+            camera::FRONT if selfie => {
+                let crop = extent.map(|(w, h)| camera::selfie_crop(w, h));
+                link.request(self.host, crop);
+            }
+            _ => {}
+        }
+    }
+
     fn media_path(&self, action: usize) -> Option<std::path::PathBuf> {
         let path = if action == MICROPHONE {
             endpoint("FRUITBRIDGE_MIC_SOCKET", "mic")
@@ -213,7 +282,9 @@ unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId
         NEXT => b"7",
         MICROPHONE => {
             let m = MATCH.lock().unwrap();
-            if m.active && m.virtual_mode { b"toggle" } else { b"mute" }
+            if !m.active || !m.virtual_mode { b"mute" }
+            else if KEEP_CALLS.load(Ordering::Acquire) { b"toggle-keep" }
+            else { b"toggle" }
         }
         _ => return,
     };
@@ -223,6 +294,14 @@ unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId
     {
         let _ = socket.send_to(command, path);
     }
+}
+
+unsafe extern "C" fn change_keep_calls(_: usize, _: ConfigId, on: bool) {
+    KEEP_CALLS.store(on, Ordering::Release);
+}
+
+unsafe extern "C" fn change_cameras(_: usize, _: ConfigId, on: bool) {
+    CAMERAS.store(on, Ordering::Release);
 }
 
 unsafe extern "C" fn change_brightness(_: usize, _: ConfigId, percent: i64) {
@@ -244,6 +323,9 @@ impl NativeMod for Probe {
             trial: Mutex::default(),
             actions: OnceLock::new(),
             consumed: Mutex::new([false; 256]),
+            cameras: Mutex::default(),
+            selfie: AtomicBool::new(false),
+            floating: Mutex::default(),
         })
     }
     fn register(&self, host: Host) -> Result<(), String> {
@@ -256,6 +338,22 @@ impl NativeMod for Probe {
             live::DEFAULT_BRIGHTNESS, 35, 100, 5, Some(change_brightness), 0,
         ) {
             live::set_brightness(config.get_int(id));
+        }
+        if let Some(id) = config.register_bool(
+            "android_cameras",
+            "Game view as Android camera",
+            "Virtual Android's rear camera shows the game and its front camera shows your character.",
+            true, Some(change_cameras), 0,
+        ) {
+            CAMERAS.store(config.get_bool(id), Ordering::Release);
+        }
+        if let Some(id) = config.register_bool(
+            "background_calls",
+            "Keep calls in the Android background",
+            "While the virtual microphone is on, let Android apps keep recording after you leave them. Applies the next time you turn the microphone on.",
+            false, Some(change_keep_calls), 0,
+        ) {
+            KEEP_CALLS.store(config.get_bool(id), Ordering::Release);
         }
         let actions: [(&str, &str, u8, PadChord, ActionFn); ACTION_COUNT] = [
             ("volume-down", "Android volume down", 0x33, PadChord::UNBOUND, invoke_action::<VOLUME_DOWN>),
@@ -275,6 +373,40 @@ impl NativeMod for Probe {
                 .ok_or_else(|| format!("FruitBridge: cannot register action {id}"))?;
         }
         self.actions.set(ids).map_err(|_| "FruitBridge: actions already registered".to_owned())
+    }
+    const HAS_OVERLAY: bool = true;
+    fn overlay(&self, surface: &Overlay) {
+        let mut f = self.floating.lock().unwrap();
+        if !self.selfie.load(Ordering::Acquire) {
+            if let Some(id) = f.canvas.take() {
+                surface.canvas_destroy(id);
+            }
+            f.picture = 0;
+            return;
+        }
+        let mut cursor = None;
+        // Keep the previous picture when the title thread is using the frame.
+        if let Ok(t) = self.trial.try_lock() {
+            cursor = t.cursor;
+            if t.cached.len() == (W * H * 4) as usize && f.picture != t.picture {
+                if f.canvas.is_none() {
+                    f.canvas = surface.canvas_create(W, H);
+                }
+                if let Some(id) = f.canvas && surface.canvas_update(id, &t.cached, W * 4) {
+                    f.picture = t.picture;
+                }
+            }
+        }
+        let Some(id) = f.canvas else { return };
+        let [x, y, w, h] = camera::window(surface.width, surface.height);
+        let edge = surface.height * 0.006;
+        surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], edge * 2.0);
+        surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
+        if let Some((cx, cy)) = cursor {
+            let (cx, cy) = (x + w * f32::from(cx) / 512.0, y + h * f32::from(cy) / 1024.0);
+            surface.circle(cx, cy, edge * 1.5, [1.0; 4], 0.0);
+            surface.circle(cx, cy, edge * 1.5, [0.0, 0.0, 0.0, 1.0], edge * 0.4);
+        }
     }
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
@@ -346,6 +478,7 @@ impl NativeMod for Probe {
         true
     }
     fn tick(&self, _: u32, _: f64, _: bool) {
+        self.update_cameras();
         let (generation, active, id, ambiguous, virtual_mode) = {
             let m = MATCH.lock().unwrap();
             (m.generation, m.active, m.screen, m.ambiguous, m.virtual_mode)
@@ -453,6 +586,7 @@ impl NativeMod for Probe {
                 t.previous_sequence = frame.sequence;
                 t.max_age_ms = t.max_age_ms.max(frame.received.elapsed().as_millis());
                 t.cached = frame.bytes;
+                t.picture = t.picture.wrapping_add(1).max(1);
                 fresh = true;
             } else if !t.dirty || t.cached.is_empty() {
                 return;
@@ -553,6 +687,10 @@ impl NativeMod for Probe {
     }
     fn shutdown(&self) {
         fruitbridge_screen_active(0);
+        self.selfie.store(false, Ordering::Release);
+        if let Some(link) = self.cameras.lock().unwrap().link.take() {
+            link.close(self.host);
+        }
         if let Some(w) = self.trial.lock().unwrap().watch.take() {
             self.host.screens().unwatch(w);
         }

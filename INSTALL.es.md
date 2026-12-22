@@ -86,7 +86,7 @@ Son dos descargas distintas. **Las herramientas del SDK de Android** son program
 
 1. Si ya tienes Android Studio, abre **Tools → SDK Manager**. Si te falta, sigue las instrucciones de Google para instalar Android Studio en Linux. En SDK Manager, anota la ruta **Android SDK Location**. En **SDK Tools**, comprueba **Android Emulator** y **Android SDK Platform-Tools** (incluye ADB). Revisa los términos y aplica tú la instalación. Se probó el emulador **37.3.10**; aquí no se ha validado una versión posterior. [Android Studio](https://developer.android.com/studio) · [SDK Manager](https://developer.android.com/studio/intro/update)
 2. Lee los términos antes de descargar la imagen. Google publica esta imagen para uso con el SDK. Aportar una copia propia no acredita permiso para cualquier uso dentro de un juego. Si los términos no cubren tu uso, detente aquí. [Términos del SDK de Google](https://developer.android.com/studio/terms)
-3. Para el perfil probado, obtén el ZIP original de Google: **Android 16 / API 36 / Google Play / x86_64 / revisión 7**. Guárdalo en un lugar fácil de encontrar, como Descargas. **Déjalo comprimido.** El instalador no acepta un AVD ya extraído por Android Studio, una imagen Google APIs sin Play, una imagen de fábrica Pixel ni un archivo que hayas vuelto a comprimir. FruitBridge no descarga, aloja ni transmite la imagen. [ZIP original de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip) · [Catálogo de imágenes de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
+3. **Consigue la imagen.** Necesitas exactamente un archivo, publicado por Google: **[x86_64-36_r07.zip](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip)** (1,92 GB, Android 16 / API 36 / Google Play / x86_64 / revisión 7). Pulsa el enlace o ejecuta `python3 install.py get-image` en el paso 6: muestra las condiciones, abre la descarga de Google en tu navegador y comprueba el archivo. Guárdalo en Descargas y **déjalo comprimido**. FruitBridge no incluye, aloja ni descarga la imagen por su cuenta. No sirven un AVD ya extraído por Android Studio, una imagen Google APIs sin Play, una imagen de fábrica Pixel ni un ZIP que hayas creado tú. [Catálogo de imágenes de Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
 
 ## 5. Verifica y abre el paquete de FruitBridge
 
@@ -138,6 +138,12 @@ Instala esos archivos verificados en el entorno auxiliar. Este comando busca ún
 "$HOME/.local/share/fruitbridge-tools-venv/bin/python" -m pip install --no-index   --find-links "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/downloads/cp314-linux-x86_64"   grpcio==1.86.1 grpcio-tools==1.86.1 protobuf==7.37.1 typing-extensions==4.16.0
 ```
 
+Si aún no has descargado la imagen de Android, este comando abre la descarga oficial de Google y comprueba el archivo:
+
+```bash
+python3 install.py get-image
+```
+
 ## 7. Selecciona tu ZIP de Android
 
 Si ya tienes el perfil android36-play-r7 preparado, consérvalo y pasa al paso 8.
@@ -156,7 +162,7 @@ Ahora comprueba los tres archivos usando esa carpeta.
 if [[ -r "$fb_sdk/emulator/lib/emulator_controller.proto" ]]; then echo "Schema OK"; else echo "Missing schema"; fi
 ```
 
-Inicia ahora la importación en esa misma terminal. En **Select local Android 16 Google Play image**, elige tu **x86_64-36_r07.zip**. El instalador lee el archivo localmente y comprueba tamaño (1.924.689.206 bytes), SHA256, versión de Android, arquitectura, etiqueta de Play, revisión y particiones. Después prepara un almacenamiento nuevo. Espera hasta ver **Profile prepared**.
+Inicia ahora la importación en esa misma terminal. Usa automáticamente **x86_64-36_r07.zip** de tu carpeta Descargas; si está en otro sitio, se abre una ventana para elegirlo. El instalador lee el archivo localmente y comprueba tamaño (1.924.689.206 bytes), SHA256, versión de Android, arquitectura, etiqueta de Play, revisión y particiones. Después prepara un almacenamiento nuevo. Espera hasta ver **Profile prepared**.
 
 ```bash
 python3 install.py import-rom --android-sdk "$fb_sdk" --python "$HOME/.local/share/fruitbridge-tools-venv/bin/python"

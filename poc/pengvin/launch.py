@@ -124,6 +124,7 @@ def launch():
         env["FRUITBRIDGE_SOURCE_LABELS"] = json.dumps({"labels": [label for _, label in devices]})
         (Path(directory) / "labels").write_text(env["FRUITBRIDGE_SOURCE_LABELS"])
         env["FRUITBRIDGE_MEDIA_SOCKET"] = str(Path(directory) / "music")
+        env["FRUITBRIDGE_CAMERA_SOCKET"] = str(Path(directory) / "camera")
         game = None if attached else subprocess.Popen([data / "PengVIn/current/pengvin", "run"], env=env)
         active = child = None
         failed = set()
@@ -134,7 +135,7 @@ def launch():
                         (Path(directory) / "virtual-error").touch(mode=0o600)
                         failed.add(active)
                         print("Virtual Android stopped. Check the provider log and restart PengVIn.", file=sys.stderr, flush=True)
-                    for name in ("music", "mic", "media-ready"):
+                    for name in ("music", "mic", "camera", "media-ready"):
                         (Path(directory) / name).unlink(missing_ok=True)
                     active = child = None
                 ready, _, _ = select.select([picker_socket, *([sys.stdin.buffer] if attached else []), *(s for s in listeners if s != active)], [], [], .2)
@@ -162,7 +163,7 @@ def launch():
                     if stopping:
                         break
                     # A crashed provider can leave its bound socket name behind.
-                    for name in ("music", "mic", "media-ready"):
+                    for name in ("music", "mic", "camera", "media-ready"):
                         (Path(directory) / name).unlink(missing_ok=True)
                     fd = listener.fileno()
                     try:

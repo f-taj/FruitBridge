@@ -86,7 +86,7 @@ These are two different downloads. **Android SDK tools** are programs on your PC
 
 1. If you already have Android Studio, open **Tools → SDK Manager**. Otherwise, use Google's Linux setup instructions to install Android Studio. In SDK Manager, note the **Android SDK Location**. Under **SDK Tools** check **Android Emulator** and **Android SDK Platform-Tools** (contains ADB). Review Google's terms and apply the installation yourself. The emulator tested was **37.3.10**. A newer version has not been validated here. [Android Studio](https://developer.android.com/studio) · [SDK Manager](https://developer.android.com/studio/intro/update)
 2. Read the terms before downloading the image. Google publishes this image for SDK use. Using your own copy does not establish permission for every use inside a game. If the terms do not cover your use, stop here. [Google SDK terms](https://developer.android.com/studio/terms)
-3. For the tested profile, obtain Google's original **Android 16 / API 36 / Google Play / x86_64 / revision 7** ZIP. Save it somewhere easy to find, such as Downloads. **Keep it zipped.** The importer cannot use an already extracted AVD from Android Studio, a Google APIs image without Play, a Pixel factory image or a ZIP you created yourself. FruitBridge does not download, host or transmit the image. [Original Google ZIP](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip) · [Google image catalog](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
+3. **Get the image.** You need exactly one file, published by Google: **[x86_64-36_r07.zip](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip)** (1.92 GB, Android 16 / API 36 / Google Play / x86_64 / revision 7). Click the link, or run `python3 install.py get-image` in step 6: it shows the terms, opens Google's download in your browser and checks the finished file. Save it in Downloads and **keep it zipped**. FruitBridge does not include, host or download the image itself. An extracted AVD from Android Studio, a Google APIs image without Play, a Pixel factory image or a ZIP you created yourself will not work. [Google image catalog](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
 
 ## 5. Verify and open the FruitBridge package
 
@@ -138,6 +138,12 @@ Install those verified files into the helper environment. This command looks onl
 "$HOME/.local/share/fruitbridge-tools-venv/bin/python" -m pip install --no-index   --find-links "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/downloads/cp314-linux-x86_64"   grpcio==1.86.1 grpcio-tools==1.86.1 protobuf==7.37.1 typing-extensions==4.16.0
 ```
 
+If you have not downloaded the Android image yet, this opens Google's official download and verifies the file:
+
+```bash
+python3 install.py get-image
+```
+
 ## 7. Choose your Android ZIP
 
 If you already have a prepared android36-play-r7 profile, keep it and skip to step 8.
@@ -156,7 +162,7 @@ Now check the three files using that folder.
 if [[ -r "$fb_sdk/emulator/lib/emulator_controller.proto" ]]; then echo "Schema OK"; else echo "Missing schema"; fi
 ```
 
-Now start the importer in that same terminal. In **Select local Android 16 Google Play image**, select your **x86_64-36_r07.zip**. The importer reads the file locally and checks its size (1,924,689,206 bytes), SHA256, Android version, architecture, Play tag, revision and partitions. It then prepares fresh storage. Wait for **Profile prepared** before continuing.
+Now start the importer in that same terminal. It uses **x86_64-36_r07.zip** from your Downloads folder automatically; if the file is elsewhere, a window opens so you can select it. The importer reads the file locally and checks its size (1,924,689,206 bytes), SHA256, Android version, architecture, Play tag, revision and partitions. It then prepares fresh storage. Wait for **Profile prepared** before continuing.
 
 ```bash
 python3 install.py import-rom --android-sdk "$fb_sdk" --python "$HOME/.local/share/fruitbridge-tools-venv/bin/python"

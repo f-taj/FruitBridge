@@ -200,7 +200,7 @@ def verify_microphone_pipe(recorder, sender, source, sink, devices=None):
 
 
 @contextlib.contextmanager
-def mic_control(stub, metadata, pb, input_sink, emulator_pid):
+def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None):
     from google.protobuf.empty_pb2 import Empty
     import grpc
     def gate(enabled):
@@ -221,9 +221,10 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
     def run(control):
         recorder = sender = None
         enabled = False
+        kept = False
 
         def mute():
-            nonlocal sender, recorder, enabled
+            nonlocal sender, recorder, enabled, kept
             try:
                 if enabled:
                     try:
@@ -240,6 +241,9 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
             finally:
                 recorder = sender = None
                 enabled = False
+                if kept:
+                    kept = False
+                    background(False)
 
         source_path = Path(os.environ.get("FRUITBRIDGE_SOURCE_FILE", path + ".source"))
         previous = None
@@ -275,7 +279,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                 game_pid, uid, _ = struct.unpack("3i", creds[0][2])
                 if not title_peer(game_pid, uid):
                     continue
-                if msg == b"toggle" and recorder is None:
+                if msg in (b"toggle", b"toggle-keep") and recorder is None:
                     try:
                         device = source or subprocess.check_output(["pactl","get-default-source"], text=True, timeout=2).strip()
                         if not device or device.endswith(".monitor"):
@@ -302,6 +306,9 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                         selected_device = device
                         enabled = True
                         gate(True)
+                        if msg == b"toggle-keep":
+                            kept = True
+                            background(True)
                         next_check = time.monotonic() + 2
                         print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
                         report("Microphone on")
@@ -309,7 +316,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid):
                         print("Virtual microphone unavailable: " + type(exc).__name__, file=sys.stderr, flush=True)
                         mute()
                         report("Microphone unavailable; check recording input and permissions")
-                elif msg in (b"toggle", b"mute"):
+                elif msg in (b"toggle", b"toggle-keep", b"mute"):
                     mute()
                     report("Microphone muted")
         finally:

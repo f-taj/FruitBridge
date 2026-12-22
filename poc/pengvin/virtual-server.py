@@ -2,12 +2,14 @@
 from endpoint import tool_root, title_peer
 """Private PengVIn MMAP provider for the isolated Nobara AVD."""
 from endpoint import endpoint
+from camera import cameras, emulator_arguments, game_link
 from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
 from private_adb import private_adb
 import contextlib
 import mmap
 import os
+import re
 from pathlib import Path
 import select
 import signal
@@ -16,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 LAB = tool_root() / "virtual-lab"
@@ -45,6 +48,61 @@ def adjust_volume(action):
         print("Android volume adjustment unavailable", file=sys.stderr)
 
 
+class BackgroundCalls:
+    """Let apps that are already recording continue after the user leaves them.
+
+    Android silences such apps a few seconds after they leave the foreground and
+    later freezes them. This runs only by explicit user choice, only while the
+    virtual microphone is on, and is undone when it is muted.
+    """
+    HOLD_MS = 4 * 60 * 60 * 1000
+
+    def __init__(self):
+        self._stop = threading.Event()
+        self._worker = None
+        self._delegated = set()
+
+    @staticmethod
+    def _guest(*args):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            return shell(*args)
+        return ""
+
+    def reset(self):
+        # Also clears a value left by a session that ended abruptly.
+        self._guest("settings", "delete", "global", "app_ops_constants")
+
+    def __call__(self, keep):
+        if self._worker is not None:
+            self._stop.set()
+            self._worker.join()
+            self._worker = None
+            self._stop.clear()
+        if keep:
+            hold = ",".join(f"{name}_state_settle_time={self.HOLD_MS}" for name in ("top", "fg_service", "bg"))
+            self._guest("settings", "put", "global", "app_ops_constants", hold)
+            self._worker = threading.Thread(target=self._follow)
+            self._worker.start()
+            print("Background calls enabled while the microphone is on", file=sys.stderr, flush=True)
+        else:
+            for package in self._delegated:
+                self._delegate(package, "stop")
+            self._delegated.clear()
+            self.reset()
+
+    def _delegate(self, package, action):
+        self._guest("cmd", "activity", "set-foreground-service-delegate", "--user", "0", package, action)
+
+    def _follow(self):
+        while not self._stop.is_set():
+            active = self._guest("dumpsys", "audio").split("RecordActivityMonitor", 1)[-1]
+            for package in re.findall(r"source client=.* pack:([A-Za-z0-9_.]+) ", active):
+                if package not in self._delegated and "." in package:
+                    self._delegated.add(package)
+                    self._delegate(package, "start")
+            self._stop.wait(3)
+
+
 @contextlib.contextmanager
 def guest():
     profile_file = LAB / "active-profile"
@@ -64,7 +122,9 @@ def guest():
                ANDROID_USER_HOME=str(LAB / "home"), ANDROID_AVD_HOME=str(LAB / "avds"))
     for old in sorted(LAB.glob("session-virtual-*.log"), key=lambda file: file.stat().st_mtime, reverse=True)[9:]:
         old.unlink(missing_ok=True)
-    with contextlib.ExitStack() as audio, (LAB / f"session-virtual-{time.time_ns()}.log").open("x") as log:
+    camera_changed = threading.Event()
+    # The camera pipes must outlive the emulator that reads them.
+    with cameras(camera_changed.set) as lenses, contextlib.ExitStack() as audio, (LAB / f"session-virtual-{time.time_ns()}.log").open("x") as log:
         input_sink, discard_sink = audio.enter_context(private_audio_devices())
         env.update(PULSE_SOURCE=input_sink+".monitor", PULSE_SINK=discard_sink,
                    PULSE_SERVER=os.environ.get("PULSE_SERVER") or "unix:"+str(RUNTIME/"pulse/native"))
@@ -72,7 +132,8 @@ def guest():
                                  "-qt-hide-window", "-no-metrics", "-no-snapshot", "-audio", "pa",
                                  "-no-boot-anim", "-gpu", "host", "-accel", "on",
                                  "-netdelay", "none", "-netspeed", "full",
-                                 "-grpc", "8566", "-grpc-use-token"], env=env, stdout=log, stderr=log)
+                                 "-grpc", "8566", "-grpc-use-token",
+                                 *emulator_arguments(lenses)], env=env, stdout=log, stderr=log)
         verified = False
         try:
             end = time.monotonic() + 150
@@ -96,6 +157,8 @@ def guest():
             with grpc.insecure_channel("127.0.0.1:8566") as channel:
                 stub = EmulatorControllerStub(channel)
                 metadata = (("authorization", "Bearer " + fields["grpc.token"]),)
+                background = BackgroundCalls()
+                background.reset()
                 def send_media(key):
                     if proc.poll() is None and shell("getprop", "ro.boot.qemu.avd_name") == name:
                         if key in ("KEYCODE_VOLUME_DOWN", "KEYCODE_VOLUME_UP"):
@@ -103,7 +166,7 @@ def guest():
                         else:
                             shell("input", "keyevent", key)
 
-                with media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid), playback(stub, metadata, pb):
+                with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background), playback(stub, metadata, pb):
                     yield stub, metadata
         finally:
             # Release audio routes before waiting for the emulator to power off.

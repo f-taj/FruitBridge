@@ -13,3 +13,9 @@ The local ROM importer reads the selected ZIP and checks its size, SHA256, SDK m
 The installer has no Google authentication input or credential store. Any later Google sign-in occurs inside Android. The guest may persist session tokens and account data on its private writable disk. Do not publish or share that disk, including after uninstall. The ROM importer uses local file operations and the user-specified SDK/Python tools; use trusted tools. Separate explicit dependency downloads have their own network requests.
 
 Browse setup uses a local manifest of helper files and stores its receipt and runtime under the per-user FruitBridge data directory. The catalog package contains no selected ROM, serial, credentials or session sockets.
+
+## Android cameras
+
+When an app inside Virtual Android opens the rear camera, it receives the whole game picture, including menus and overlays. The front camera receives a view of your character while the handset is open. Pictures are captured only while an Android app has a camera open, stay in memory and are not recorded by FruitBridge. The receiving app handles them under its own terms. Turn this off with **Game view as Android camera** in the mod's settings.
+
+**Keep calls in the Android background** is off by default. When enabled, it relaxes Android's rule that silences apps after they leave the foreground. It applies only while the virtual microphone is on and is undone when you mute it. During that time other recently used Android apps could also keep microphone access.

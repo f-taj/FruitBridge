@@ -34,6 +34,7 @@ Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA
 
 1. Instala **FruitBridge**, **FruitBridge Supervisor** y **VISE**. Usa el [último release](https://github.com/f-taj/FruitBridge/releases/latest) para una instalación independiente completa, o selecciona FruitBridge en **Mods → Browse** de PengVIn cuando la versión esté disponible allí.
 2. Completa la configuración inicial de Android siguiendo la [guía de instalación en español](INSTALL.es.md) o la [guía en inglés](INSTALL.md). Tú aportas la imagen compatible para el modo virtual. Si solo usarás USB, puedes omitir la imagen virtual y el emulador.
+   **Imagen de Android:** Android virtual necesita un archivo de Google, [x86_64-36_r07.zip](https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-36_r07.zip) (1,92 GB, [condiciones](https://developer.android.com/studio/terms)). No viene incluido. `python3 install.py get-image` abre la descarga oficial y la comprueba por ti.
 3. Comprueba que los tres mods estén activos e inicia PengVIn desde su lanzador normal. El supervisor arranca el modo Android seleccionado cuando se necesita.
 4. Para actualizar una instalación de Browse, actualiza ambos componentes de FruitBridge juntos. Conserva tu perfil Android y las herramientas ya preparadas.
 

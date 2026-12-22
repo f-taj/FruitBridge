@@ -20,6 +20,13 @@ static const vise_host_api_v1* display_host{};
 extern "C" void fruitbridge_ui_mode_menu() {
     if (display_host) vise::Host(display_host).emit_event("fruitbridge.control.menu", "{}");
 }
+extern "C" void fruitbridge_ui_selfie(bool on, float shift) {
+    if (!display_host) return;
+    // Integer thousandths keep the payload independent of the process locale.
+    const std::string payload = std::string(R"({"on":)") + (on ? "true" : "false")
+        + R"(,"shift":)" + std::to_string(static_cast<int>(shift * 1000.0f)) + "}";
+    vise::Host(display_host).emit_event("fruitbridge.camera.selfie", payload.c_str());
+}
 extern "C" void fruitbridge_ui_retry() {
     if (display_host) vise::Host(display_host).emit_event("fruitbridge.display.retry", "{}");
 }

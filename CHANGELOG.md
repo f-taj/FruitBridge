@@ -3,6 +3,10 @@
 ## 0.1.5
 
 - Set up FruitBridge with any installed VISE version. The installer no longer stops on releases newer than 0.9.1.
+- Add `install.py get-image`, which opens Google's official Android image download and verifies the file. The importer finds it in Downloads by itself.
+- Experimental: Virtual Android's rear camera shows the game. Its front camera switches to a selfie view of the character, with Android in a floating window on the right.
+- Experimental, off by default: keep calls recording after leaving the app inside Android, only while the virtual microphone is on.
+- Known limitation: apps built on stock WebRTC force 8 kHz audio when they detect an emulator. The web version of the same service can use 48 kHz.
 
 ## 0.1.4
 

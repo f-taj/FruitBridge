@@ -91,6 +91,77 @@ local function invoke(name, signature, ...)
     if ok then return value end
     return nil
 end
+-- Android's front camera looks at the character from arm's length. The face sits
+-- left of centre, clear of the floating Android window.
+local selfie = {wanted=false, shift=0, cam=nil}
+local selfieFov, selfieReach = 40, .75
+local faceBones = {"SKEL_Head", "FACIAL_L_EyelidUpper", "FACIAL_L_LipCorner"}
+vise.events.on("fruitbridge.camera.selfie", function(p)
+    if type(p) ~= "table" then return end
+    selfie.wanted = p.on == true
+    selfie.shift = (tonumber(p.shift) or 0) / 1000
+end)
+local function vector(name, signature, ...)
+    local ok, x, y, z = pcall(vise.native.call, name, signature, ...)
+    if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then return x, y, z end
+    return nil
+end
+local function facePosition(ped)
+    for _, name in faceBones do
+        local hash = vise.joaat(string.lower(name))
+        if hash >= 0x80000000 then hash -= 0x100000000 end
+        local bone = invoke("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, hash)
+        if bone and bone >= 0 then
+            local x, y, z = vector("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+            if x and (x ~= 0 or y ~= 0) then return x, y, z + (if name == "SKEL_Head" then .06 else 0) end
+        end
+    end
+    return vector("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", ped, 0, 0, .68)
+end
+local function endSelfie()
+    local cam = selfie.cam
+    if not cam then return end
+    selfie.cam, selfie.x = nil, nil
+    invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
+    invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, false)
+    invoke("CAMERA::DESTROY_CAM", "i32,b->", cam, false)
+    vise.log("FruitBridge: selfie camera closed")
+end
+local function updateSelfie(dt)
+    if not selfie.wanted then endSelfie(); return end
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    if not ped or not vise.native.handle_valid(ped) then endSelfie(); return end
+    local x, y, z = facePosition(ped)
+    local fx, fy = vector("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ped)
+    if not x or not fx then endSelfie(); return end
+    -- Follow the head gently, as a hand would, but never lag behind a vehicle.
+    local blend = 1
+    if selfie.x and (x-selfie.x)^2 + (y-selfie.y)^2 + (z-selfie.z)^2 < .01 then blend = math.min(1, dt*14) end
+    selfie.x = (selfie.x or x) + (x-(selfie.x or x))*blend
+    selfie.y = (selfie.y or y) + (y-(selfie.y or y))*blend
+    selfie.z = (selfie.z or z) + (z-(selfie.z or z))*blend
+    local cx, cy, cz = selfie.x + fx*selfieReach, selfie.y + fy*selfieReach, selfie.z + .06
+    local dx, dy, dz = selfie.x-cx, selfie.y-cy, selfie.z-cz
+    -- Turning right of the face moves it left on the screen.
+    local yaw = math.atan2(-dx, dy) - math.atan(selfie.shift*math.tan(math.rad(selfieFov/2)))
+    local pitch = math.atan2(dz, math.sqrt(dx*dx + dy*dy))
+    if not selfie.cam then
+        local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), cx, cy, cz, pitch, 0, yaw, selfieFov, true, 2)
+        if not cam or cam == 0 or cam == -1 then
+            selfie.wanted = false
+            vise.log("FruitBridge: selfie camera unavailable")
+            return
+        end
+        selfie.cam = cam
+        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, true)
+        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
+        vise.log("FruitBridge: selfie camera opened")
+        return
+    end
+    invoke("CAMERA::SET_CAM_COORD", "i32,v3,b->", selfie.cam, cx, cy, cz, false)
+    invoke("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", selfie.cam, pitch, 0, yaw, 2, false)
+end
 local vehicle, entry = nil, 0
 local vehiclePoll, entryDelay = 0, 0
 local function playerVehicle()
@@ -251,7 +322,8 @@ vise.on_tick(function(dt)
             vise.log("FruitBridge: pause menu input released")
         end
     end
-    if paused then return end
+    if paused then endSelfie(); return end
+    updateSelfie(dt)
     updateVehicle(dt)
     if not tile then
         retry -= dt
@@ -311,6 +383,7 @@ vise.on_tick(function(dt)
 end)
 vise.on_unload(function(reason)
     if reason ~= "shutdown" then
+        endSelfie()
         close()
         if tile then phone.app_remove(tile) end
     end
