@@ -34,13 +34,15 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 |---|---|---|
 | **Large window with your controls** | **0** | Opens Android in a large centred window. Your keyboard, mouse and controller go to Android and stop moving the game. Android sees a real controller. Works in portrait and landscape. Press **0** again to leave, or hold **both sticks (L3 + R3) for 4 seconds**. |
 | **Landscape apps** | **9** | Full-screen video and other landscape apps open by themselves in a small window on the right. Press **9** to rotate by hand, and again to go back. |
-| **Selfie camera** | none | Open an Android app that uses the front camera. It sees your character, and Android moves to a floating window on the right so you can keep using it. |
-| **Rear camera** | none | The rear camera shows the game, like a screen share. Android turns sideways by itself while it is open. |
+| **Selfie camera** (very experimental) | none | Made for video calls. Open an Android app that uses the front camera. It sees your character, and Android moves to a floating window on the right so you can keep using it. |
+| **Rear camera** (very experimental) | none | Made for video calls. The rear camera shows the game, like a screen share. Android turns sideways by itself while it is open. |
 | **Microphone indicator** | **F5** | Shows **MIC ON** with a level, **MIC ON - NO SOUND** or **MIC OFF** on screen. |
 | **Calls in the background** | setting | Turn on **Keep calls in the Android background** to leave the calling app without losing your microphone. It is off by default. |
 | **Microphone repair** | automatic | If the emulator stalls and the call goes silent, FruitBridge reopens the microphone without hanging up. |
 
 Setup also works with whichever VISE version you have installed, and `install.py get-image` takes you to Google's official Android image and checks the file.
+
+**About the cameras:** I designed them mainly for video calls, so people see your character or your game instead of an empty picture. They are still very experimental.
 
 **Games:** I played Minecraft in the large window with my controller and it worked perfectly. Subway Surfers was playable in 0.1.4.
 

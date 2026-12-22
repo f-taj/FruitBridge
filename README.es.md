@@ -36,13 +36,15 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 |---|---|---|
 | **Ventana grande con tus controles** | **0** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **0** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
 | **Apps en horizontal** | **9** | Los vídeos a pantalla completa y otras apps horizontales se abren solos en una ventana pequeña a la derecha. Pulsa **9** para girar a mano, y otra vez para volver. |
-| **Cámara selfie** | ninguna | Abre una app de Android que use la cámara frontal. Verá a tu personaje, y Android pasa a una ventana flotante a la derecha para que puedas seguir usándolo. |
-| **Cámara trasera** | ninguna | La cámara trasera muestra el juego, como si compartieras pantalla. Android se pone en horizontal solo mientras está abierta. |
+| **Cámara selfie** (muy experimental) | ninguna | Pensada para videollamadas. Abre una app de Android que use la cámara frontal. Verá a tu personaje, y Android pasa a una ventana flotante a la derecha para que puedas seguir usándolo. |
+| **Cámara trasera** (muy experimental) | ninguna | Pensada para videollamadas. La cámara trasera muestra el juego, como si compartieras pantalla. Android se pone en horizontal solo mientras está abierta. |
 | **Indicador de micrófono** | **F5** | Muestra en pantalla **MIC ON** con el nivel, **MIC ON - NO SOUND** (no entra sonido) o **MIC OFF**. |
 | **Llamadas en segundo plano** | ajuste | Activa **Keep calls in the Android background** para salir de la app de la llamada sin perder el micrófono. Viene desactivado. |
 | **Reparación del micrófono** | automática | Si el emulador se atasca y la llamada se queda muda, FruitBridge reabre el micrófono sin colgar. |
 
 Además, la instalación funciona con la versión de VISE que tengas, y `install.py get-image` te lleva a la imagen oficial de Android de Google y comprueba el archivo.
+
+**Sobre las cámaras:** las diseñé principalmente para las videollamadas, para que vean a tu personaje o tu juego en vez de una imagen vacía. De momento siguen siendo muy experimentales.
 
 **Juegos:** jugué a Minecraft en la ventana grande con el mando y funcionó perfectamente. Subway Surfers se podía jugar en la 0.1.4.
 
