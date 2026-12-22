@@ -12,6 +12,10 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 **FruitBridge sigue siendo experimental.** Lee [lo que todavía no funciona](#lo-que-todavía-no-funciona) antes de instalarlo. Todo lo de esta tabla es para **Android virtual**.
 
+**El menú de FruitBridge.** Elige Physical Android, Virtual Android o el micrófono. Las teclas predeterminadas salen en la misma pantalla.
+
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg" alt="Menú de FruitBridge 0.1.5 con los modos y las teclas" width="480"></a>
+
 [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
 **Ventana grande (0).** Minecraft con el mando, dentro de Android virtual.
@@ -142,6 +146,14 @@ Estos son los controles predeterminados. Usa los números de la fila superior de
 Los controles multimedia funcionan incluso con iFruit guardado. El mod solo intercepta los atajos de teclado cuando la acción correspondiente está disponible. El menú de pausa conserva sus controles normales.
 
 ### Cambiar los atajos
+
+**Dónde están:** Settings → PengVIn → Mods → FruitBridge.
+
+[![FruitBridge en el menú Mods de PengVIn](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)
+
+| **Puedes cambiar los 10 atajos** | **Ajustes: brillo, cámaras y llamadas en segundo plano** |
+|---|---|
+| [![Lista de atajos de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg) | [![Ajustes de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg) |
 
 1. Abre el menú de pausa del juego y entra en **Settings → PengVIn → Mods → FruitBridge**.
 2. Selecciona la acción que quieres modificar, como **Android play / pause**, **Virtual Android microphone**, **Toggle Android touch cursor** o **Return to FruitBridge mode menu**.
