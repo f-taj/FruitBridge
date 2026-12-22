@@ -1,5 +1,9 @@
 # FruitBridge for PengVIn
 
+## Unreleased
+
+- Set up FruitBridge with any installed VISE version. The installer no longer stops on releases newer than 0.9.1.
+
 ## 0.1.4
 
 - Forward physical Android audio using scrcpy whole-output PCM, with independent playback and reconnection while video is suspended.

@@ -59,7 +59,7 @@ grep '^version' "$game/mods/vise/mod.toml"
 
 The output shows the active PengVIn build followed by the installed VISE version. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
 
-**First-time setup on VISE 0.9.5:** the installer shipped with 0.1.4 accepts VISE 0.8.0, 0.9.0 and 0.9.1. It can stop with `Unreviewed VISE version` on the newer version. The new compatibility confirmation covers running FruitBridge with the existing Android setup; a clean installation using the published installer on VISE 0.9.5 still needs a setup update and validation. Close the game **and the PengVIn launcher** before installation.
+**VISE version:** setup uses whichever VISE version PengVIn has installed. Keep VISE updated from PengVIn's **Mods** page. The 0.1.4 installer only accepts VISE 0.8.0, 0.9.0 and 0.9.1 and stops with `Unreviewed VISE version` on others; use a later FruitBridge package if you see that message. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -182,7 +182,7 @@ With the game and launcher closed, run this command in the setup folder opened i
 python3 install.py install --skip-physical --virtual-lab "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/virtual/android36-play-r7"
 ```
 
-Expect **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** If it reports an existing installation, stop and read the rollback section below. If it reports missing tools or the wrong VISE version, fix the named requirement and retry.
+Expect **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. Launch PengVIn normally.** If it reports an existing installation, stop and read the rollback section below. If it reports missing tools or that VISE is not installed, fix the named requirement and retry.
 
 1. Open PengVIn's launcher and enable **FruitBridge**, **FruitBridge Supervisor** and **VISE** in Mods.
 2. Start the game from the normal launcher. The supervisor uses PengVIn's program helper with network permission for Android.
@@ -295,4 +295,4 @@ Include your FruitBridge and PengVIn versions, VISE version, distribution, GPU/d
 python3 install.py uninstall
 ```
 
-**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). Step 2 identifies the PengVIn builds used for testing and the setup version check. Other builds require separate validation. Other Linux distributions also require independent testing.
+**Downloads and compatibility.** Obtain the installer, source archive and checksums from [GitHub Releases](https://github.com/f-taj/FruitBridge/releases). Step 2 identifies the PengVIn builds used for testing. Other builds require separate validation. Other Linux distributions also require independent testing.

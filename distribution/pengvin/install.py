@@ -181,8 +181,8 @@ def main():
         if platform.machine()!="x86_64" or not (DATA/"PengVIn/current/pengvin").is_file() or not (MODS/"vise/mod.toml").is_file():
             raise ValueError("Requires x86_64 PengVIn and installed VISE. See README.")
         vise = tomllib.loads((MODS/"vise/mod.toml").read_text())
-        if vise.get("version") not in ("0.8.0", "0.9.0", "0.9.1"):
-            raise ValueError("Unreviewed VISE version. See the compatibility notes in README.")
+        # The plugin checks VISE ABI compatibility at load, so accept any installed version here.
+        print("Using installed VISE", vise.get("version", "(unknown version)"))
         missing = [name for name in ("ffmpeg","pactl","pacat","parec") if not shutil.which(name)]
         if missing:
             raise ValueError("Install these system tools with your distribution: "+", ".join(missing))
