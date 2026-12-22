@@ -94,7 +94,7 @@ end
 -- Android's front camera looks at the character from arm's length. The face sits
 -- left of centre, clear of the floating Android window.
 local selfie = {wanted=false, shift=0, cam=nil}
-local selfieFov, selfieReach = 40, .75
+local selfieReach = .75
 local faceBones = {"SKEL_Head", "FACIAL_L_EyelidUpper", "FACIAL_L_LipCorner"}
 vise.events.on("fruitbridge.camera.selfie", function(p)
     if type(p) ~= "table" then return end
@@ -121,7 +121,7 @@ end
 local function endSelfie()
     local cam = selfie.cam
     if not cam then return end
-    selfie.cam, selfie.x = nil, nil
+    selfie.cam, selfie.x, selfie.cx = nil, nil, nil
     invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
     invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, false)
     invoke("CAMERA::DESTROY_CAM", "i32,b->", cam, false)
@@ -140,11 +140,39 @@ local function updateSelfie(dt)
     selfie.x = (selfie.x or x) + (x-(selfie.x or x))*blend
     selfie.y = (selfie.y or y) + (y-(selfie.y or y))*blend
     selfie.z = (selfie.z or z) + (z-(selfie.z or z))*blend
-    local cx, cy, cz = selfie.x + fx*selfieReach, selfie.y + fy*selfieReach, selfie.z + .06
+    -- The character looks at the handset, so film from its screen: the gaze meets
+    -- the lens, and the phone and hand stay behind it.
+    local tx, ty, tz = selfie.x + fx*selfieReach, selfie.y + fy*selfieReach, selfie.z + .06
+    if session and session.entity and vise.native.handle_valid(session.entity) then
+        local px, py, pz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", session.entity, true)
+        if px then
+            local ax, ay, az = selfie.x-px, selfie.y-py, selfie.z-pz
+            local reach = math.sqrt(ax*ax + ay*ay + az*az)
+            if reach > .2 and reach < 1 then
+                local lift = .06/reach
+                tx, ty, tz = px + ax*lift, py + ay*lift, pz + az*lift
+            end
+        end
+    end
+    if not selfie.cx or (tx-selfie.cx)^2 + (ty-selfie.cy)^2 + (tz-selfie.cz)^2 > .25 then
+        selfie.cx, selfie.cy, selfie.cz = tx, ty, tz
+    end
+    selfie.cx += (tx-selfie.cx)*blend
+    selfie.cy += (ty-selfie.cy)*blend
+    selfie.cz += (tz-selfie.cz)*blend
+    local cx, cy, cz = selfie.cx, selfie.cy, selfie.cz
     local dx, dy, dz = selfie.x-cx, selfie.y-cy, selfie.z-cz
+    local flat = math.sqrt(dx*dx + dy*dy)
+    -- Keep the head the same size at any arm length.
+    local half = math.clamp(math.atan(.27/math.max(.1, math.sqrt(flat*flat + dz*dz))), math.rad(17), math.rad(38))
+    local selfieFov = math.deg(half*2)
+    local pitch = math.atan2(dz, flat)
     -- Turning right of the face moves it left on the screen.
-    local yaw = math.atan2(-dx, dy) - math.atan(selfie.shift*math.tan(math.rad(selfieFov/2)))
-    local pitch = math.atan2(dz, math.sqrt(dx*dx + dy*dy))
+    local turn, c = 0, math.cos(pitch)
+    for _ = 1, 3 do
+        turn = math.asin(math.clamp(selfie.shift*math.tan(half)*(c*c*math.cos(turn) + 1 - c*c)/math.max(.3, c), -.8, .8))
+    end
+    local yaw = math.atan2(-dx, dy) - turn
     if not selfie.cam then
         local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
             vise.joaat("DEFAULT_SCRIPTED_CAMERA"), cx, cy, cz, pitch, 0, yaw, selfieFov, true, 2)
@@ -160,7 +188,23 @@ local function updateSelfie(dt)
         return
     end
     invoke("CAMERA::SET_CAM_COORD", "i32,v3,b->", selfie.cam, cx, cy, cz, false)
+    invoke("CAMERA::SET_CAM_FOV", "i32,f32->", selfie.cam, selfieFov)
     invoke("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", selfie.cam, pitch, 0, yaw, 2, false)
+end
+-- Read only: note which handset pose the game's own apps use, so a landscape
+-- pose can be identified from the log.
+local pose, posePoll = nil, 0
+local function watchPose(dt)
+    posePoll -= dt
+    if posePoll > 0 then return end
+    posePoll = .25
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    if not ped or not vise.native.handle_valid(ped) then return end
+    local state = invoke("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED", "h->i32", ped)
+    if state ~= pose then
+        pose = state
+        vise.log("FruitBridge: handset pose " .. tostring(state) .. (if session then " (FruitBridge open)" else ""))
+    end
 end
 local vehicle, entry = nil, 0
 local vehiclePoll, entryDelay = 0, 0
@@ -266,11 +310,12 @@ local function draw(dt)
                 end
                 text("Default controls",left,562,28,ink,true)
                 text("Change bindings in PengVIn Hotkeys",left,601,19,muted,false)
-                text("Tab / D-pad up   Mode menu",left,643,23,ink,false)
-                text("8   Toggle touch cursor",left,700,23,ink,false)
-                text("3   Volume down     4   Volume up",left,757,23,ink,false)
-                text("F5   Toggle virtual microphone",left,814,23,ink,false)
-                text("5 Previous   6 Play/pause   7 Next",left,872,22,ink,false)
+                text("Tab / D-pad up   Mode menu",left,639,23,ink,false)
+                text("8   Toggle touch cursor",left,687,23,ink,false)
+                text("9   Rotate Android screen",left,735,23,ink,false)
+                text("3   Volume down     4   Volume up",left,783,23,ink,false)
+                text("F5   Toggle virtual microphone",left,831,23,ink,false)
+                text("5 Previous   6 Play/pause   7 Next",left,879,22,ink,false)
             end
             text("Vibe coded by ftaj",left,948,20,muted,false)
             if version:sub(1,1) ~= "@" then Draw.text("v"..version,w-left,948,{size=20,color=muted,align="right"}) end
@@ -324,6 +369,7 @@ vise.on_tick(function(dt)
     end
     if paused then endSelfie(); return end
     updateSelfie(dt)
+    watchPose(dt)
     updateVehicle(dt)
     if not tile then
         retry -= dt

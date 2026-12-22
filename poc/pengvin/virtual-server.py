@@ -103,6 +103,60 @@ class BackgroundCalls:
             self._stop.wait(3)
 
 
+class Rotation:
+    """Follow Android's display rotation and flip it on request.
+
+    Apps normally choose: a full-screen video turns the display by itself. The
+    rotation key overrides that choice until it is pressed again.
+    """
+    READ = "dumpsys window displays | grep -m1 -oE 'mCurrentRotation=ROTATION_[0-9]+'"
+    TURNS = {"0": 0, "90": 1, "180": 2, "270": 3}
+
+    def __init__(self):
+        self.turn = 0
+        self._forced = False
+        self.release()  # Also clears an override left by an earlier session.
+
+    @contextlib.contextmanager
+    def following(self):
+        watch = subprocess.Popen([*ADB, f"while {self.READ}; do sleep .4; done"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        reader = threading.Thread(target=self._follow, args=(watch.stdout,))
+        reader.start()
+        try:
+            yield
+        finally:
+            watch.terminate()
+            watch.wait(5)
+            reader.join()
+            watch.stdout.close()
+
+    def _follow(self, lines):
+        for line in lines:
+            self._read(line)
+
+    def _read(self, text):
+        self.turn = self.TURNS.get(text.strip().rpartition("_")[2], self.turn)
+
+    def release(self):
+        self._forced = False
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            shell("cmd window fixed-to-user-rotation default; cmd window user-rotation free")
+
+    def flip(self):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            self._read(shell(self.READ))
+            sideways = self.turn & 1
+            if self._forced:
+                self.release()
+                time.sleep(.7)
+                self._read(shell(self.READ))
+                if self.turn & 1 != sideways:
+                    return
+            self._forced = True
+            shell(f"cmd window user-rotation lock {1 - sideways}; cmd window fixed-to-user-rotation enabled")
+
+
 @contextlib.contextmanager
 def guest():
     profile_file = LAB / "active-profile"
@@ -167,7 +221,7 @@ def guest():
                             shell("input", "keyevent", key)
 
                 with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background), playback(stub, metadata, pb):
-                    yield stub, metadata
+                    yield stub, metadata, Rotation()
         finally:
             # Release audio routes before waiting for the emulator to power off.
             audio.close()
@@ -181,7 +235,7 @@ def guest():
                 proc.wait(20)
 
 
-def stream(client, stub, metadata):
+def stream(client, stub, metadata, rotation):
     pending = bytearray()
     last_touch = None
 
@@ -195,7 +249,7 @@ def stream(client, stub, metadata):
         request = pb.ImageFormat(format=pb.ImageFormat.RGBA8888, width=WIDTH, height=HEIGHT,
                                  transport=pb.ImageTransport(channel=pb.ImageTransport.MMAP,
                                                              handle=Path(image.name).as_uri()))
-        with mmap.mmap(image.fileno(), SIZE) as pixels, ThreadPoolExecutor(max_workers=1) as volume:
+        with mmap.mmap(image.fileno(), SIZE) as pixels, rotation.following(), ThreadPoolExecutor(max_workers=1) as volume:
             deadline = time.monotonic()
             try:
                 while True:
@@ -210,6 +264,9 @@ def stream(client, stub, metadata):
                             if action in (4, 5) and x == y == 0:
                                 volume.submit(adjust_volume, action)
                                 continue
+                            if action == 6 and x == y == 0:
+                                volume.submit(rotation.flip)
+                                continue
                             if x >= WIDTH or y >= HEIGHT or action > 3:
                                 raise ValueError("Invalid touch packet")
                             if action == 0 or (last_touch is not None and action == 2):
@@ -223,6 +280,8 @@ def stream(client, stub, metadata):
                         frame = stub.getScreenshot(request, metadata=metadata, timeout=2)
                         if frame.image or (frame.format.width, frame.format.height) != (WIDTH, HEIGHT):
                             raise RuntimeError("Unexpected MMAP frame layout")
+                        # The first alpha value carries the rotation; 255 is upright.
+                        pixels[3] = 255 - rotation.turn
                         client.sendall(pixels)
             finally:
                 if last_touch is not None:

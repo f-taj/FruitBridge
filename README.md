@@ -86,6 +86,7 @@ These are the default bindings. Use the number keys in the top keyboard row.
 | **5** | Previous track. |
 | **6** | Play/pause. |
 | **7** | Next track. |
+| **9** | Rotate the Virtual Android screen. Press again to return to the app's own orientation. |
 | **F5** | Toggle the Virtual Android microphone when visible. Mute it while iFruit is stowed. |
 | Normal iFruit back/stow control | Close the phone while keeping the selected Android provider running. |
 

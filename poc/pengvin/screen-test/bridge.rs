@@ -6,7 +6,7 @@ use pengvin_mod::input::PAD_DPAD_UP;
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
 use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel, NativeMod};
-use std::{ffi::c_void, sync::{Mutex, OnceLock, atomic::{AtomicBool, Ordering}}, time::Instant};
+use std::{ffi::c_void, sync::{Mutex, OnceLock, atomic::{AtomicU8, AtomicBool, Ordering}}, time::Instant};
 use vise_bridge::ViseBridgeMod;
 
 unsafe extern "C" {
@@ -37,6 +37,9 @@ struct Recognition {
     ambiguous: bool,
 }
 static ANDROID_PAGE: AtomicBool = AtomicBool::new(false);
+// Android's rotation in the current session, 0 to 3; odd values are landscape.
+static TURN: AtomicU8 = AtomicU8::new(0);
+fn sideways() -> bool { TURN.load(Ordering::Acquire) & 1 == 1 }
 static KEEP_CALLS: AtomicBool = AtomicBool::new(false);
 static CAMERAS: AtomicBool = AtomicBool::new(true);
 static INPUT_PAUSED: AtomicBool = AtomicBool::new(false);
@@ -126,6 +129,8 @@ struct Trial {
     next: usize,
     live: Option<live::Live>,
     cached: Vec<u8>,
+    upright: Vec<u8>,
+    turn: u8,
     cursor: Option<(u16, u16)>,
     dirty: bool,
     held: bool,
@@ -143,10 +148,13 @@ struct Cameras {
     next_try: Option<Instant>,
     lens: u8,
     selfie: bool,
+    sideways: bool,
 }
 #[derive(Default)]
 struct Floating {
     canvas: Option<u32>,
+    size: (u32, u32),
+    turn: u8,
     picture: usize,
 }
 const VOLUME_DOWN: usize = 0;
@@ -157,7 +165,8 @@ const NEXT: usize = 4;
 const MICROPHONE: usize = 5;
 const TOUCH: usize = 6;
 const MODE_MENU: usize = 7;
-const ACTION_COUNT: usize = 8;
+const ROTATE: usize = 8;
+const ACTION_COUNT: usize = 9;
 
 struct Probe {
     host: Host,
@@ -167,6 +176,8 @@ struct Probe {
     consumed: Mutex<[bool; 256]>,
     cameras: Mutex<Cameras>,
     selfie: AtomicBool,
+    window: AtomicBool,
+    lens: AtomicU8,
     floating: Mutex<Floating>,
 }
 
@@ -174,6 +185,14 @@ impl Probe {
     /// Follow the lens an Android app has open. The rear lens shares the whole
     /// game; the front lens turns the view into a selfie while the handset is up.
     fn update_cameras(&self) {
+        let visible = ANDROID_PAGE.load(Ordering::Acquire) && !INPUT_PAUSED.load(Ordering::Acquire)
+            && MATCH.lock().unwrap().virtual_mode;
+        self.follow_lens(visible);
+        let window = self.selfie.load(Ordering::Acquire) || (visible && sideways());
+        live::UPRIGHT.store(window, Ordering::Release);
+        self.window.store(window, Ordering::Release);
+    }
+    fn follow_lens(&self, visible: bool) {
         let mut c = self.cameras.lock().unwrap();
         let wanted = CAMERAS.load(Ordering::Acquire);
         if c.link.as_ref().is_some_and(|link| link.ended() || !wanted)
@@ -191,15 +210,15 @@ impl Probe {
         let extent = self.host.gpu_ext().card_grab_last_extent();
         let selfie = lens == camera::FRONT
             && extent.is_some()
-            && ANDROID_PAGE.load(Ordering::Acquire)
-            && !INPUT_PAUSED.load(Ordering::Acquire)
-            && MATCH.lock().unwrap().virtual_mode;
-        if selfie != c.selfie {
+            && visible;
+        if selfie != c.selfie || (selfie && sideways() != c.sideways) {
             c.selfie = selfie;
+            c.sideways = sideways();
             self.selfie.store(selfie, Ordering::Release);
-            let shift = extent.map_or(0.0, |(w, h)| camera::selfie_shift(w as f32, h as f32));
+            let shift = extent.map_or(0.0, |(w, h)| camera::selfie_shift(w as f32, h as f32, sideways()));
             unsafe { fruitbridge_ui_selfie(selfie, shift) };
         }
+        self.lens.store(lens, Ordering::Release);
         if lens != c.lens {
             let sent = c.link.as_ref().map_or(0, camera::Link::sent);
             c.lens = lens;
@@ -212,11 +231,15 @@ impl Probe {
             camera::REAR => link.request(self.host, None),
             // Never fall back to the game view on the front lens.
             camera::FRONT if selfie => {
-                let crop = extent.map(|(w, h)| camera::selfie_crop(w, h));
+                let crop = extent.map(|(w, h)| camera::selfie_crop(w, h, sideways()));
                 link.request(self.host, crop);
             }
             _ => {}
         }
+    }
+
+    fn camera_open(&self) -> bool {
+        self.lens.load(Ordering::Acquire) != camera::CLOSED
     }
 
     fn media_path(&self, action: usize) -> Option<std::path::PathBuf> {
@@ -235,10 +258,11 @@ impl Probe {
         }
         match action {
             MODE_MENU => ANDROID_PAGE.load(Ordering::Acquire),
-            TOUCH => {
+            TOUCH | ROTATE => {
                 let t = self.trial.lock().unwrap();
                 let m = MATCH.lock().unwrap();
                 m.active && !m.ambiguous && m.generation == t.generation && !t.cached.is_empty()
+                    && (action == TOUCH || m.virtual_mode)
             }
             _ => self.media_path(action).is_some(),
         }
@@ -268,6 +292,12 @@ unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId
     }
     if ACTION == TOUCH {
         probe.toggle_touch();
+        return;
+    }
+    if ACTION == ROTATE {
+        if let Some(live) = &probe.trial.lock().unwrap().live {
+            live.gesture([6, 0, 0]);
+        }
         return;
     }
     if ACTION == MODE_MENU {
@@ -325,6 +355,8 @@ impl NativeMod for Probe {
             consumed: Mutex::new([false; 256]),
             cameras: Mutex::default(),
             selfie: AtomicBool::new(false),
+            window: AtomicBool::new(false),
+            lens: AtomicU8::new(camera::CLOSED),
             floating: Mutex::default(),
         })
     }
@@ -364,6 +396,7 @@ impl NativeMod for Probe {
             ("microphone", "Virtual Android microphone", 0x74, PadChord::UNBOUND, invoke_action::<MICROPHONE>),
             ("touch-cursor", "Toggle Android touch cursor", 0x38, PadChord::UNBOUND, invoke_action::<TOUCH>),
             ("mode-menu", "Return to FruitBridge mode menu", 0x09, PadChord::new(PAD_DPAD_UP), invoke_action::<MODE_MENU>),
+            ("rotate", "Rotate Android screen", 0x39, PadChord::UNBOUND, invoke_action::<ROTATE>),
         ];
         let mut ids = [0; ACTION_COUNT];
         for (index, (id, label, key, pad, callback)) in actions.into_iter().enumerate() {
@@ -377,7 +410,7 @@ impl NativeMod for Probe {
     const HAS_OVERLAY: bool = true;
     fn overlay(&self, surface: &Overlay) {
         let mut f = self.floating.lock().unwrap();
-        if !self.selfie.load(Ordering::Acquire) {
+        if !self.window.load(Ordering::Acquire) {
             if let Some(id) = f.canvas.take() {
                 surface.canvas_destroy(id);
             }
@@ -388,22 +421,30 @@ impl NativeMod for Probe {
         // Keep the previous picture when the title thread is using the frame.
         if let Ok(t) = self.trial.try_lock() {
             cursor = t.cursor;
-            if t.cached.len() == (W * H * 4) as usize && f.picture != t.picture {
-                if f.canvas.is_none() {
-                    f.canvas = surface.canvas_create(W, H);
+            if t.upright.len() == 512 * 1024 * 4 && f.picture != t.picture {
+                let size = if t.turn & 1 == 1 { (1024, 512) } else { (512, 1024) };
+                if f.size != size && let Some(id) = f.canvas.take() {
+                    surface.canvas_destroy(id);
                 }
-                if let Some(id) = f.canvas && surface.canvas_update(id, &t.cached, W * 4) {
+                if f.canvas.is_none() {
+                    f.canvas = surface.canvas_create(size.0, size.1);
+                    f.size = size;
+                }
+                if let Some(id) = f.canvas && surface.canvas_update(id, &t.upright, size.0 * 4) {
                     f.picture = t.picture;
+                    f.turn = t.turn;
                 }
             }
         }
         let Some(id) = f.canvas else { return };
-        let [x, y, w, h] = camera::window(surface.width, surface.height);
+        let [x, y, w, h] = camera::window(surface.width, surface.height, f.turn & 1 == 1, self.camera_open());
         let edge = surface.height * 0.006;
         surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], edge * 2.0);
         surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
         if let Some((cx, cy)) = cursor {
-            let (cx, cy) = (x + w * f32::from(cx) / 512.0, y + h * f32::from(cy) / 1024.0);
+            let (px, py) = (f32::from(cx) / 512.0, f32::from(cy) / 1024.0);
+            let (u, v) = match f.turn { 1 => (py, 1.0 - px), 3 => (1.0 - py, px), _ => (px, py) };
+            let (cx, cy) = (x + w * u, y + h * v);
             surface.circle(cx, cy, edge * 1.5, [1.0; 4], 0.0);
             surface.circle(cx, cy, edge * 1.5, [0.0, 0.0, 0.0, 1.0], edge * 0.4);
         }
@@ -456,6 +497,12 @@ impl NativeMod for Probe {
             t.dirty = true;
             return false;
         }
+        // The mouse follows what is on screen: turned upright in the window.
+        let (dx, dy) = match t.turn {
+            1 if self.window.load(Ordering::Acquire) => (dy.saturating_neg(), dx),
+            3 if self.window.load(Ordering::Acquire) => (dy, dx.saturating_neg()),
+            _ => (dx, dy),
+        };
         let x = dx.saturating_add(x as i32).clamp(0, 511) as u16;
         let y = dy.saturating_add(y as i32).clamp(0, 1023) as u16;
         t.cursor = Some((x, y));
@@ -496,6 +543,7 @@ impl NativeMod for Probe {
             if t.generation == generation {
                 return;
             }
+            TURN.store(0, Ordering::Release);
             *t = Trial {
                 generation,
                 ..Default::default()
@@ -561,6 +609,9 @@ impl NativeMod for Probe {
                 }
                 t.live = None;
                 t.cached.clear();
+                t.upright.clear();
+                t.turn = 0;
+                TURN.store(0, Ordering::Release);
                 t.press = false;
                 t.cursor = None;
                 t.dirty = false;
@@ -586,6 +637,9 @@ impl NativeMod for Probe {
                 t.previous_sequence = frame.sequence;
                 t.max_age_ms = t.max_age_ms.max(frame.received.elapsed().as_millis());
                 t.cached = frame.bytes;
+                t.upright = frame.upright;
+                t.turn = frame.turn;
+                TURN.store(frame.turn, Ordering::Release);
                 t.picture = t.picture.wrapping_add(1).max(1);
                 fresh = true;
             } else if !t.dirty || t.cached.is_empty() {
@@ -688,6 +742,7 @@ impl NativeMod for Probe {
     fn shutdown(&self) {
         fruitbridge_screen_active(0);
         self.selfie.store(false, Ordering::Release);
+        self.window.store(false, Ordering::Release);
         if let Some(link) = self.cameras.lock().unwrap().link.take() {
             link.close(self.host);
         }
