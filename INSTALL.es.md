@@ -271,7 +271,7 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 
 ### Configurar los atajos de FruitBridge
 
-Abre **Hotkeys** en el lanzador de PengVIn y busca las acciones de FruitBridge. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
+Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y selecciona la acción que quieras reasignar. Cuando aparezca el aviso, pulsa una combinación de teclas o botones del mando. Esc cancela la asignación. Backspace o Delete la elimina. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
 
 **Brillo de pantalla.** Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y cambia **Android screen brightness (%)**. El valor predeterminado es 75 %, ajustable de 35 a 100 % en pasos de 5 %. Se guarda y se aplica a la imagen de ambos modos Android.
 

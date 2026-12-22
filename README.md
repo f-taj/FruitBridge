@@ -4,7 +4,7 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Installation](INSTALL.md) · [Download FruitBridge](https://github.com/f-taj/FruitBridge/releases/latest) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
 
 ## Installing for the first time?
 
@@ -14,6 +14,92 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 If you don't have too much experience with Linux, I suggest you use an AI agent to help you with the installation. It will make things much more easier.
 
 **For developers:** [standalone build instructions](docs/pengvin-release-build.md), [catalog recipe](docs/pengvin-catalog-request.md) and [contributing](CONTRIBUTING.md).
+
+## What FruitBridge can do
+
+| Feature | How it works |
+|---|---|
+| Physical Android | Mirror your connected USB phone and control its real apps from iFruit. |
+| Virtual Android | Use a persistent Android 16 system with Google Play from a locally supplied compatible image. Apps, accounts, settings and files stay in its Android profile. |
+| Touch controls | Move the mouse over the virtual cursor, click, hold and drag to interact with Android. |
+| Audio and media | Play Android audio on the PC, change volume, and control music with iFruit open or stowed. Physical audio requires Android 11+. |
+| PC microphone | Select a recording input and explicitly enable it in Virtual Android. |
+| Background operation | Stowing iFruit or opening the pause menu suspends video while the active Android provider and audio continue running. |
+| Vehicle radio | Turn off the vehicle radio on entry when recent Android audio playback is detected. |
+| Customization | Rebind the mod hotkeys and adjust Android screen brightness. |
+
+## Installation and requirements
+
+1. Install **FruitBridge**, **FruitBridge Supervisor** and **VISE**. Use the [latest release](https://github.com/f-taj/FruitBridge/releases/latest) for a complete standalone installation, or choose FruitBridge in PengVIn's **Mods → Browse** when the version is available there.
+2. Complete the one-time Android setup in the [English installation guide](INSTALL.md) or [Spanish installation guide](INSTALL.es.md). You supply the compatible Android image for virtual mode. USB-only users can skip the virtual image and emulator setup.
+3. Check that all three mods are enabled and start PengVIn from its normal launcher. The supervisor starts the selected Android provider on demand.
+4. When updating a Browse installation, update both FruitBridge components together. Keep the prepared Android profile and tools.
+
+**Requirements.** Linux x86_64 and a compatible PengVIn/VISE build. Physical mode uses an authorized USB Android, scrcpy and FFmpeg. Virtual mode uses KVM, host graphics, Android Emulator, ADB, Python and PipeWire with PulseAudio compatibility. The tested image is Android 16, API 36, Google Play x86_64, revision 7. ViceHook is optional. The image and game files are obtained separately.
+
+The reference configuration is Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 and RX 9070 XT. [Recorded tests](PENGVIN-ACCEPTANCE.md) · [Android image requirements and terms](VIRTUAL_ANDROID.md).
+
+## Quick start
+
+### Use Physical Android
+
+1. Prepare scrcpy and save your authorized USB device using the [USB setup instructions](INSTALL.md#physical-android-use-your-own-phone).
+2. Connect and unlock your phone. Accept USB debugging if Android asks. You can leave the device connected before starting the game.
+3. Open the character's iFruit phone, select **FruitBridge**, then **Physical Android**.
+4. When the live screen appears, press **8** to enable the touch cursor. Move the mouse, left-click to tap, or hold and drag to swipe. Press **8** again to return mouse control to the game.
+
+On Android 11 or newer, the phone's audio is redirected to the PC during capture. The physical phone supplies its own microphone. If you use Android Studio or another ADB client, FruitBridge can reuse its compatible local server. See the [ADB access guide](INSTALL.md#optional-access-android-through-adb) for advanced troubleshooting.
+
+### Use Virtual Android
+
+1. Prepare the compatible Android image and tools using the [installation guide](INSTALL.md).
+2. Open iFruit, choose **FruitBridge → Virtual Android** and wait for the Android screen. First boot may take a little longer.
+3. Press **8** to enable touch. Open apps, use the Android Home/Back gestures and install apps from your chosen image's app store when supported.
+4. Press **Tab** or **D-pad up** to return to FruitBridge's mode selector. Changing to Physical Android may shut down the virtual guest. Its data is retained.
+
+Virtual Android uses full network speed and zero simulated latency. The actual internet speed depends on the host connection, VPN and online service.
+
+### Music, calls and background use
+
+- Start music inside Android. You can stow iFruit and continue playing GTA VI. Use the volume and playback hotkeys while the Android provider is active and the game is focused.
+- For a PC microphone, return to the FruitBridge selector and open **Microphone**. Choose your recording input, return to **Virtual Android**, and press **F5** to enable it. Allow the Android app's microphone permission when requested. Press **F5** again to mute. Selecting a microphone alone does not enable capture.
+- In Fluxer web, use **Voice & video → Voice processing → Direct input**. The owner confirmed continuous audio in both directions with iFruit stowed while Chrome remained in the foreground inside Android. Switching Android apps can interrupt Chrome's microphone capture. Calls are still experimental.
+- If you open the game's pause menu, FruitBridge releases handset controls and suspends video. When you return, the Android screen resumes if the phone is still open.
+
+## Controls and hotkeys
+
+These are the default bindings. Use the number keys in the top keyboard row.
+
+| Key or button | Function |
+|---|---|
+| Up/down arrows or D-pad up/down | Move through the FruitBridge selector or microphone list. |
+| Enter or bottom face button (Xbox A / PlayStation Cross) | Select the highlighted option. |
+| Tab or D-pad up | Return from an Android screen to the mode selector. |
+| Tab or top face button (Xbox Y / PlayStation Triangle) | Leave the microphone list. |
+| **8** | Toggle the Android touch cursor and release it again to control the game. |
+| Left mouse button (touch cursor enabled) | Tap, or hold and move to swipe or drag. |
+| **3** | Android volume down. |
+| **4** | Android volume up. |
+| **5** | Previous track. |
+| **6** | Play/pause. |
+| **7** | Next track. |
+| **F5** | Toggle the Virtual Android microphone when visible. Mute it while iFruit is stowed. |
+| Normal iFruit back/stow control | Close the phone while keeping the selected Android provider running. |
+
+Media controls work even with iFruit stowed. Keyboard shortcuts only consume input when the corresponding FruitBridge action is available. The pause menu retains its usual controls.
+
+### Change hotkeys
+
+1. Open the game's pause menu and go to **Settings → PengVIn → Mods → FruitBridge**.
+2. Select the action you want to change, such as **Android play / pause**, **Virtual Android microphone**, **Toggle Android touch cursor** or **Return to FruitBridge mode menu**.
+3. Press the desired key combination or controller buttons when the capture prompt appears. **Esc** cancels the capture. **Backspace** or **Delete** removes the binding.
+4. Return to the game. The in-phone selector shows the default bindings, so use your assigned keys after customizing them.
+
+The menu's standard arrow/D-pad navigation and mouse touch gestures use their normal controls. See the [complete hotkey instructions](INSTALL.md#configure-fruitbridge-hotkeys).
+
+### Adjust display brightness
+
+Open **Settings → PengVIn → Mods → FruitBridge → Android screen brightness (%)**. The default is **75%**, adjustable from **35% to 100%** in 5% increments. The setting is saved and affects both physical and virtual Android images.
 
 ## Screenshots from PengVIn
 
@@ -41,40 +127,6 @@ FruitBridge mode selector.
 | [![Microphone selection](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/microphone.jpg) | [![Android version settings](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-version.jpg) |
 
 </details>
-
-## Features
-
-- Choose Physical Android or Virtual Android in a single native app. Navigate with the touch cursor.
-- Keep virtual apps and playback running when the handset is put away. Choose a PC microphone and explicitly unmute it for virtual input.
-- Keep Android apps and files across game restarts. Supply your own unrooted Android 16 API 36 Google Play x86_64 revision 7 ZIP.
-
-## Installation and requirements
-
-enable FruitBridge, FruitBridge Supervisor and VISE. Complete the one-time Android setup and start the game from the normal launcher. The supervisor requests network access for Android through the runtime API. [Step-by-step guide](INSTALL.md).
-
-The reference build was tested on Nobara Linux x86_64, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, a Ryzen 7 7700 and RX 9070 XT. VISE is required. ViceHook is optional. Virtual Android needs accessible KVM, host graphics, Android Emulator and ADB, the Python transport and a PipeWire session with PulseAudio compatibility. Physical Android needs an authorized USB phone, the pinned scrcpy transport and FFmpeg. [Recorded results](PENGVIN-ACCEPTANCE.md) · [Image requirements and terms](VIRTUAL_ANDROID.md) The owner confirmed physical and virtual image and touch, USB audio, configurable shortcuts, brightness and pause-menu navigation in the 0.1.4 development tests.
-
-**0.1.4 network configuration:** the virtual emulator explicitly uses full network speed and zero simulated latency. A local HTTP connectivity test succeeded; actual internet speed still depends on the host network and services.
-
-## Configure physical USB
-
-Physical Android mirrors your actual USB phone and sends your touches back to it. On Android 11 or newer it can also forward the device audio to the PC while the handset is put away. Follow the [USB setup guide](INSTALL.md#physical-android-use-your-own-phone) to install scrcpy, authorize the PC and select your phone. Virtual Android uses its own local ADB server. Physical Android reuses an existing compatible local ADB server when available, or starts an owned USB server. Normal use needs no manual ADB commands. For debugging or direct access, follow the [ADB instructions](INSTALL.md#optional-access-android-through-adb).
-
-## Default controls
-
-| Where | Input | Action |
-|---|---|---|
-| Mode menu | Up/down arrows or D-pad, Enter or bottom face button | Highlight and select |
-| Android view | Tab or D-pad up | Return to the mode menu |
-| Microphone list | Tab or top face button | Back |
-| Android view | 8, top number row | Toggle the touch cursor |
-| Game focused, Android provider active | 3 / 4, top number row | Volume down / up, including with the handset stowed |
-| Game focused, Android provider active | 5 / 6 / 7, top number row | Previous / play-pause / next, including with the handset stowed |
-| Virtual Android | F5 | Toggle selected PC microphone while visible. While hidden it can only mute. |
-
-Media, microphone, touch cursor and mode menu shortcuts can be reassigned in PengVIn’s **Hotkeys** tab. Keyboard chords are intercepted while the corresponding FruitBridge action is available. The game pause menu temporarily takes input ownership, while Android and its audio remain active. See [hotkey setup](INSTALL.md#configure-fruitbridge-hotkeys).
-
-Adjust **Android screen brightness (%)** under the game's **Settings → PengVIn → Mods → FruitBridge**. The default is 75%; it applies to both Android providers.
 
 ## Troubleshooting and limitations
 

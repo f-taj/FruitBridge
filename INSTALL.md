@@ -272,7 +272,7 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 
 ### Configure FruitBridge hotkeys
 
-Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
 
 **Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 
