@@ -18,6 +18,8 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 |---|---|
 | [![A full-screen video on the 3D phone, Virtual Android](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![A USB phone in landscape on the 3D phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
 
+> **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
+
 The menu and hotkey pictures below are from 0.1.5 and still show the old key.
 
 ## New in 0.1.5

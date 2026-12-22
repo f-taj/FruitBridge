@@ -20,6 +20,8 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 |---|---|
 | [![Un vídeo a pantalla completa en el móvil 3D, Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![Un móvil por USB en horizontal sobre el móvil 3D](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
 
+> **Gracias, de corazón, a FaZeBuns y a todas las personas detrás de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** Me había comido la cabeza con el modo horizontal, intentando ver por qué no funcionaba. Su código me mostró el camino, y lo compartieron abiertamente para que otros pudiéramos aprender. El móvil gira en FruitBridge gracias a su trabajo. Si te gusta esta función, visita su proyecto y déjale una estrella.
+
 Las imágenes del menú y de los atajos son de la 0.1.5 y aún muestran la tecla anterior.
 
 ## Novedades de la 0.1.5
