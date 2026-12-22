@@ -94,7 +94,6 @@ end
 -- Android's front camera looks at the character from arm's length. The face sits
 -- left of centre, clear of the floating Android window.
 local selfie = {wanted=false, shift=0, cam=nil}
-local selfieReach = .75
 local faceBones = {"SKEL_Head", "FACIAL_L_EyelidUpper", "FACIAL_L_LipCorner"}
 vise.events.on("fruitbridge.camera.selfie", function(p)
     if type(p) ~= "table" then return end
@@ -106,22 +105,31 @@ local function vector(name, signature, ...)
     if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then return x, y, z end
     return nil
 end
+local function bonePosition(ped, name)
+    local hash = vise.joaat(string.lower(name))
+    if hash >= 0x80000000 then hash -= 0x100000000 end
+    local bone = invoke("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, hash)
+    if bone and bone >= 0 then
+        local x, y, z = vector("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+        if x and (x ~= 0 or y ~= 0) then return x, y, z end
+    end
+    return nil
+end
 local function facePosition(ped)
     for _, name in faceBones do
-        local hash = vise.joaat(string.lower(name))
-        if hash >= 0x80000000 then hash -= 0x100000000 end
-        local bone = invoke("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, hash)
-        if bone and bone >= 0 then
-            local x, y, z = vector("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
-            if x and (x ~= 0 or y ~= 0) then return x, y, z + (if name == "SKEL_Head" then .06 else 0) end
-        end
+        local x, y, z = bonePosition(ped, name)
+        if x then return x, y, z + (if name == "SKEL_Head" then .06 else 0) end
     end
     return vector("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", ped, 0, 0, .68)
 end
 local function endSelfie()
     local cam = selfie.cam
     if not cam then return end
-    selfie.cam, selfie.x, selfie.cx = nil, nil, nil
+    selfie.cam, selfie.at, selfie.shown = nil, nil, nil
+    if selfie.hidden and vise.native.handle_valid(selfie.hidden) then
+        invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", selfie.hidden, true)
+    end
+    selfie.hidden = nil
     invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
     invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, false)
     invoke("CAMERA::DESTROY_CAM", "i32,b->", cam, false)
@@ -131,79 +139,61 @@ local function updateSelfie(dt)
     if not selfie.wanted then endSelfie(); return end
     local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
     if not ped or not vise.native.handle_valid(ped) then endSelfie(); return end
+    local rx, ry, rz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
     local x, y, z = facePosition(ped)
     local fx, fy = vector("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ped)
-    if not x or not fx then endSelfie(); return end
-    -- Follow the head gently, as a hand would, but never lag behind a vehicle.
-    local blend = 1
-    if selfie.x and (x-selfie.x)^2 + (y-selfie.y)^2 + (z-selfie.z)^2 < .01 then blend = math.min(1, dt*14) end
-    selfie.x = (selfie.x or x) + (x-(selfie.x or x))*blend
-    selfie.y = (selfie.y or y) + (y-(selfie.y or y))*blend
-    selfie.z = (selfie.z or z) + (z-(selfie.z or z))*blend
-    -- The character looks at the handset, so film from its screen: the gaze meets
-    -- the lens, and the phone and hand stay behind it.
-    local tx, ty, tz = selfie.x + fx*selfieReach, selfie.y + fy*selfieReach, selfie.z + .06
-    if session and session.entity and vise.native.handle_valid(session.entity) then
-        local px, py, pz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", session.entity, true)
-        if px then
-            local ax, ay, az = selfie.x-px, selfie.y-py, selfie.z-pz
-            local reach = math.sqrt(ax*ax + ay*ay + az*az)
-            if reach > .2 and reach < 1 then
-                local lift = .06/reach
-                tx, ty, tz = px + ax*lift, py + ay*lift, pz + az*lift
-            end
+    local length = if fx then math.sqrt(fx*fx + fy*fy) else 0
+    if not x or not rx or length < .1 then endSelfie(); return end
+    fx, fy = fx/length, fy/length
+    -- Everything below is relative to the character: right, ahead and up.
+    -- The gaze stays on the handset, so the lens goes on that line, in front of
+    -- the hand. Without a usable hand position it is straight ahead.
+    local gr, ga, gu, reach = 0, .98, -.2, .4
+    local hx, hy, hz = bonePosition(ped, "PH_R_Hand")
+    if hx then
+        local r, a, u = (hx-x)*fy - (hy-y)*fx, (hx-x)*fx + (hy-y)*fy, hz-z + .05
+        local distance = math.sqrt(r*r + a*a + u*u)
+        if distance > .22 and distance < 1 and a/distance > .4 then
+            gr, ga, gu = r/distance, a/distance, u/distance
+            reach = math.clamp(distance - .06, .27, .45)
         end
     end
-    if not selfie.cx or (tx-selfie.cx)^2 + (ty-selfie.cy)^2 + (tz-selfie.cz)^2 > .25 then
-        selfie.cx, selfie.cy, selfie.cz = tx, ty, tz
-    end
-    selfie.cx += (tx-selfie.cx)*blend
-    selfie.cy += (ty-selfie.cy)*blend
-    selfie.cz += (tz-selfie.cz)*blend
-    local cx, cy, cz = selfie.cx, selfie.cy, selfie.cz
-    local dx, dy, dz = selfie.x-cx, selfie.y-cy, selfie.z-cz
-    local flat = math.sqrt(dx*dx + dy*dy)
+    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz, gr=gr, ga=ga, gu=gu, reach=reach}
+    local at = selfie.at or now
+    -- Follow only slow changes of posture; the engine carries the camera along.
+    local blend = math.min(1, dt*2.5)
+    for key, value in now do at[key] += (value-at[key])*blend end
+    selfie.at = at
     -- Keep the head the same size at any arm length.
-    local half = math.clamp(math.atan(.27/math.max(.1, math.sqrt(flat*flat + dz*dz))), math.rad(17), math.rad(38))
-    local selfieFov = math.deg(half*2)
-    local pitch = math.atan2(dz, flat)
-    -- Turning right of the face moves it left on the screen.
-    local turn, c = 0, math.cos(pitch)
-    for _ = 1, 3 do
-        turn = math.asin(math.clamp(selfie.shift*math.tan(half)*(c*c*math.cos(turn) + 1 - c*c)/math.max(.3, c), -.8, .8))
-    end
-    local yaw = math.atan2(-dx, dy) - turn
+    local half = math.clamp(math.atan(.19/at.reach), math.rad(20), math.rad(36))
     if not selfie.cam then
         local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
-            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), cx, cy, cz, pitch, 0, yaw, selfieFov, true, 2)
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*at.reach, y + fy*at.reach, z, 0, 0, math.atan2(fx, -fy), math.deg(half*2), true, 2)
         if not cam or cam == 0 or cam == -1 then
             selfie.wanted = false
             vise.log("FruitBridge: selfie camera unavailable")
             return
         end
         selfie.cam = cam
-        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, true)
-        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
-        vise.log("FruitBridge: selfie camera opened")
-        return
     end
-    invoke("CAMERA::SET_CAM_COORD", "i32,v3,b->", selfie.cam, cx, cy, cz, false)
-    invoke("CAMERA::SET_CAM_FOV", "i32,f32->", selfie.cam, selfieFov)
-    invoke("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", selfie.cam, pitch, 0, yaw, 2, false)
-end
--- Read only: note which handset pose the game's own apps use, so a landscape
--- pose can be identified from the log.
-local pose, posePoll = nil, 0
-local function watchPose(dt)
-    posePoll -= dt
-    if posePoll > 0 then return end
-    posePoll = .25
-    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
-    if not ped or not vise.native.handle_valid(ped) then return end
-    local state = invoke("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED", "h->i32", ped)
-    if state ~= pose then
-        pose = state
-        vise.log("FruitBridge: handset pose " .. tostring(state) .. (if session then " (FruitBridge open)" else ""))
+    -- The engine moves and aims the camera with the character in the same frame.
+    -- Doing that from this script trails by a frame and shakes while walking.
+    invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", selfie.cam, ped,
+        at.right + at.gr*at.reach, at.ahead + at.ga*at.reach, at.up + at.gu*at.reach, true)
+    -- Aiming right of the face moves it left on the screen.
+    local flat = math.max(.1, math.sqrt(at.gr*at.gr + at.ga*at.ga))
+    local aside = selfie.shift*math.tan(half)*at.reach
+    invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", selfie.cam, ped,
+        at.right - at.ga/flat*aside, at.ahead + at.gr/flat*aside, at.up, true)
+    if not selfie.shown then
+        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", selfie.cam, true)
+        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
+        selfie.shown = true
+        if session and session.entity and vise.native.handle_valid(session.entity) then
+            selfie.hidden = session.entity
+            invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", selfie.hidden, false)
+        end
+        vise.log(string.format("FruitBridge: selfie camera opened, gaze %.2f %.2f %.2f reach %.2f", at.gr, at.ga, at.gu, at.reach))
     end
 end
 local vehicle, entry = nil, 0
@@ -369,7 +359,6 @@ vise.on_tick(function(dt)
     end
     if paused then endSelfie(); return end
     updateSelfie(dt)
-    watchPose(dt)
     updateVehicle(dt)
     if not tile then
         retry -= dt
