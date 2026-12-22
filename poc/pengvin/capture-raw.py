@@ -1,5 +1,6 @@
 """Private USB preview: decode scrcpy's raw H.264 socket directly to tight RGBA."""
 from endpoint import tool_root
+from private_adb import usb_devices
 import secrets
 import signal
 import socket
@@ -30,7 +31,7 @@ def interrupted(signum, frame):
 
 def capture(serial, touch=False):
     adb = [str(TOOLS / "adb")]
-    rows = sp.check_output(adb + ["devices", "-l"], text=True).splitlines()
+    rows = usb_devices(adb[0])
     if not any(row.split()[:2] == [serial, "device"] and " usb:" in row for row in rows):
         raise SystemExit("Selected USB device is absent or unauthorized")
     adb += ["-s", serial]

@@ -7,7 +7,7 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.3.** Usa el paquete completo `FruitBridge-PengVIn-0.1.3-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
+**Instalar FruitBridge 0.1.4.** Usa el paquete completo `FruitBridge-PengVIn-0.1.4-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
 El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
@@ -16,6 +16,8 @@ El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod
 | Primera instalación, tengo el instalador | Sigue los pasos 1 a 8. En el paso 5 elige **Paquete independiente**. |
 | Instalé FruitBridge desde **Mods → Browse** | Cuando el catálogo ofrezca FruitBridge, usa **Desde Browse** en el paso 5. El catálogo instala el mod; tú preparas Android una vez. |
 | Ya tengo un perfil Android compatible | Conserva el perfil y reutilízalo en el paso 8. |
+
+**Actualizar desde Browse:** actualiza FruitBridge y FruitBridge Supervisor juntos. Conserva tu perfil Android y las herramientas ya preparadas. Si falta la configuración, sigue los pasos de esta guía.
 
 **Solo la primera vez:** compruebas que el PC puede ejecutar Android, preparas las herramientas y eliges la imagen. **Cada vez que juegues:** abre PengVIn normalmente desde su launcher y deja activados FruitBridge, FruitBridge Supervisor y VISE.
 
@@ -55,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La versión 0.1.3 se ha probado con VISE 0.9.1. Las otras versiones admitidas por el instalador requieren validación independiente. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
+La ruta activa debe terminar en `versions/bd66bedcb0c3-fe183255`, seguida de la versión de VISE instalada. La configuración de referencia utiliza VISE 0.9.1. Las otras versiones admitidas por el instalador requieren validación independiente. ViceHook es opcional. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada. Si la compilación es distinta, no se ha confirmado la compatibilidad. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
 ## 3. Comprueba las herramientas de Linux
 
@@ -98,7 +100,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Paquete independiente
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.3-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.4-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
@@ -191,7 +193,7 @@ Este modo muestra en iFruit la pantalla **en directo de tu Android conectado por
 
 1. **Instala el transporte USB.** En una instalación nueva, cierra PengVIn y abre la terminal en la carpeta de `install.py` del paso 5. Para instalar **solo el modo físico**, ejecuta `python3 install.py install`. Para instalar **ambos modos**, prepara primero el perfil virtual y usa el comando del paso 8 quitando `--skip-physical`. Cuando el instalador te ofrezca scrcpy 5.1, revisa la fuente y escribe `DOWNLOAD` si aceptas. El instalador verifica el archivo e instala las herramientas para tu usuario. Si ya instalaste solo el modo virtual, sigue las instrucciones de desinstalación de esta guía antes de reinstalar ambos modos; conserva tu perfil Android.
 2. **Autoriza tu móvil.** Activa las opciones de desarrollador en los ajustes de Android (en muchos modelos, pulsa siete veces **Número de compilación**). Dentro de esas opciones activa **Depuración USB**. Conecta el móvil desbloqueado con un cable que admita datos y acepta **Permitir depuración USB** si reconoces tu PC.
-3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando inicia un servidor ADB temporal de FruitBridge. Pulsa Enter cuando el móvil esté conectado y autorizado para mostrar los dispositivos USB. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
+3. **Selecciona el dispositivo.** En una terminal Bash, ejecuta el bloque de abajo. El primer comando enumera los dispositivos mediante un servidor ADB local compatible existente o uno temporal de FruitBridge. Pulsa Enter cuando el móvil esté conectado y autorizado. Puedes dejar el móvil conectado antes de abrir FruitBridge. Busca la fila de tu móvil con estado `device` y un campo `usb:`. Cuando se te pida, pega solo el identificador de la primera columna de esa fila y pulsa Enter. El resto guarda la selección en un archivo privado de tu usuario. Si ves `unauthorized`, cancela con Ctrl+C, desbloquea el móvil y acepta el aviso. Si no hay fila USB, comprueba el cable y el puerto antes de repetir.
 
 ```bash
 python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
@@ -200,11 +202,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
 ```
 
+**Audio USB:** a partir de Android 11, FruitBridge transmite el audio mediante la captura de salida de scrcpy. El PC reproduce el sonido y durante la captura se redirige la reproducción local del móvil. La música puede continuar con el teléfono guardado. Android puede restringir determinadas aplicaciones o llamadas. El móvil utiliza su propio micrófono.
+
 4. **Abre tu móvil en iFruit.** Activa FruitBridge, FruitBridge Supervisor y VISE, inicia PengVIn normalmente y elige **iFruit → FruitBridge → Physical Android**. Pulsa **8** en la fila superior, haz clic en Ajustes y comprueba que también se abre en el móvil. Pulsa **8** otra vez para soltar el cursor.
 
 ## Opcional: acceder a Android mediante ADB
 
-FruitBridge 0.1.3 inicia un servidor ADB independiente para el modo Android seleccionado, en un puerto privado de la interfaz local. No necesitas iniciar ADB manualmente para jugar. El comando de detección USB anterior también crea un servidor temporal y lo cierra al terminar. Android Studio y otras aplicaciones conservan sus propias sesiones de ADB.
+Android virtual inicia un servidor ADB propio en un puerto privado de la interfaz local. Android físico comprueba si ya existe un servidor ADB local compatible y lo reutiliza, incluso si el móvil estaba conectado de antes. Si no existe, inicia uno propio para USB. El comando de detección USB sigue las mismas reglas. FruitBridge solo cierra los servidores que crea.
 
 Para realizar comprobaciones avanzadas mientras FruitBridge está abierto, entra en Android desde iFruit, abre una terminal de Linux y ejecuta:
 
@@ -223,7 +227,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
 ```
 
-Para **Android físico**, usa el ejecutable ADB de scrcpy:
+Para **Android físico**, usa el ejecutable ADB de scrcpy. Si el registro del supervisor indica que reutiliza un servidor compatible, utiliza el puerto de ese servidor (normalmente 5037); puede no aparecer en el listado de procesos privados.
 
 ```bash
 read -rp 'Puerto ADB de FruitBridge: ' fb_adb_port
@@ -231,7 +235,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
 ```
 
-Para cualquier otro comando ADB, selecciona el identificador de tu propio teléfono autorizado. Si otra aplicación ADB está usando el dispositivo USB, ciérrala o libera su conexión antes de volver a conectar el móvil. Ejecuta estos comandos solo mientras esté activo el servidor correspondiente de FruitBridge. FruitBridge cierra su servidor al terminar el modo Android. Evita ejecutar `adb kill-server` contra el servidor ADB del sistema o exponer el puerto a la red.
+Para cualquier otro comando ADB, selecciona el identificador de tu propio teléfono autorizado. Si un servidor ADB incompatible está usando el USB, cierra esa aplicación o libera su conexión antes de volver a conectar el móvil. Ejecuta estos comandos solo mientras esté activo el servidor correspondiente de FruitBridge. FruitBridge cierra su servidor al terminar el modo Android. Evita ejecutar `adb kill-server` contra el servidor ADB del sistema o exponer el puerto a la red.
 
 ## Si algo sale mal
 
@@ -261,10 +265,15 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 | Android se queda esperando o la pantalla está vacía | Activa los tres mods, comprueba KVM y las herramientas del SDK, espera al primer arranque y comprueba que otro emulador no use los puertos 5584/5585 u 8566. Cierra únicamente una instancia que reconozcas. |
 | Se ve Android pero los clics afectan al juego | Pon el juego en primer plano, espera a que llegue la imagen de Android y alterna el cursor con el **8** de la fila superior. |
 | Se rechaza la imagen | Obtén el ZIP original de revisión 7. Cambiar el nombre, descomprimir o volver a comprimir otra imagen no la hace compatible. |
-| Las llamadas en Fluxer se oyen mal | En la app nativa, la otra persona puede oír tu micrófono distorsionado o entrecortado aunque tú la escuches con claridad. La calidad de las llamadas todavía es irregular. |
+| El micrófono se corta en Fluxer | En Fluxer web abre **Voice & video → Voice processing → Direct input**. Confirmamos que mantiene la voz continua. Deja Chrome en primer plano dentro de Android; puedes guardar iFruit y seguir en la llamada. Cambiar a otra aplicación Android puede cortar la captura de Chrome. [Ayuda de Fluxer](https://fluxer.com/help/noise-suppression). |
+| Las llamadas suenan mal en la aplicación nativa de Fluxer | Su ruta de audio de 8 kHz para emuladores puede reducir la calidad. Usa la configuración web comprobada. |
 | Spotify rechaza el inicio de sesión en Android virtual | La app nativa no funcionó en los perfiles de emulador probados. Abre Chrome **dentro de Android** y usa el [reproductor web de Spotify](https://open.spotify.com/). Así funcionó en las pruebas de ftaj. |
 
-Las teclas de volumen, música y micrófono son configurables en **Hotkeys** de PengVIn. No consumen las pulsaciones del juego.
+### Configurar los atajos de FruitBridge
+
+Abre **Hotkeys** en el lanzador de PengVIn y busca las acciones de FruitBridge. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
+
+**Brillo de pantalla.** Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y cambia **Android screen brightness (%)**. El valor predeterminado es 75 %, ajustable de 35 a 100 % en pasos de 5 %. Se guarda y se aplica a la imagen de ambos modos Android.
 
 **Registros y ayuda.** En el gestor de archivos, abre la carpeta de PengVIn del paso 2 y entra en `mods/.pengvin/logs`. Muestra las carpetas ocultas si hace falta. Abre `fruitbridge.log` y `vise.log` con un editor de texto. También puedes ejecutar lo siguiente desde cualquier terminal después de reproducir el problema. Muestra las últimas 30 líneas de cada registro. Si falta un archivo, revisa la carpeta de datos, que estén activados los mods y que hayas abierto el juego.
 

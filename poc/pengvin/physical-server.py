@@ -10,7 +10,7 @@ import struct
 import sys
 import subprocess
 from endpoint import endpoint
-from media import physical_audio, media_controls
+from media import physical_audio, media_controls, usb_connected
 from private_adb import private_adb
 
 def stop_server(_signum, _frame):
@@ -28,13 +28,12 @@ args = parser.parse_args()
 capture = [sys.executable, str(Path(__file__).with_name("capture-raw.py").resolve())]
 def send_media(key):
     adb = str(tool_root() / "scrcpy-linux-x86_64-v5.1/adb")
-    devices = subprocess.check_output([adb, "devices", "-l"], text=True, timeout=2)
-    if any(row.split()[:2] == [args.serial, "device"] and " usb:" in row for row in devices.splitlines()):
+    if usb_connected(adb, args.serial):
         subprocess.run([adb, "-s", args.serial, "shell", "input", "keyevent", key], timeout=2, check=True)
 
 
 os.umask(0o077)
-with private_adb(tool_root() / "scrcpy-linux-x86_64-v5.1/adb", usb_serial=args.serial), endpoint() as server, physical_audio(args.serial) as connect_audio, media_controls(send_media):
+with private_adb(tool_root() / "scrcpy-linux-x86_64-v5.1/adb", usb_serial=args.serial), endpoint() as server, physical_audio(args.serial) as connect_audio, media_controls(send_media, announce_ready=False):
     while True:
         client, _ = server.accept()
         with client:

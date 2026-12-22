@@ -1,5 +1,18 @@
 # FruitBridge for PengVIn
 
+## 0.1.4
+
+- Forward physical Android audio using scrcpy whole-output PCM, with independent playback and reconnection while video is suspended.
+- Verify the selected virtual microphone, emulator input and playback endpoints before enabling the guest microphone. Monitor the route during calls and mute if it changes.
+- Register touch cursor and mode-menu hotkeys alongside media and microphone actions. Consume keyboard chords only when the corresponding provider or screen is ready.
+- Explicitly configure full network speed and zero simulated latency, and verify guest HTTP connectivity.
+- Reduce Android screen brightness and add a persistent brightness setting for both providers.
+- Reuse an existing compatible local ADB server for physical USB devices already attached to the PC, without restarting it.
+- Release handset input and video during the game pause menu while keeping the Android provider and audio running.
+
+- Owner confirmed Subway Surfers was playable in Virtual Android. Game compatibility remains experimental.
+- Calls remain experimental. Document the tested Fluxer web Direct input configuration and Chrome background limitations.
+
 ## 0.1.3
 
 - Declare GPL-3.0-or-later for FruitBridge's original code and include third-party notices.

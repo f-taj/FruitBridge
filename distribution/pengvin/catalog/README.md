@@ -4,7 +4,7 @@ Use your own Android phone or persistent Virtual Android inside the 3D iFruit ha
 
 ## First-time setup required
 
-Installing FruitBridge in Browse also installs and enables VISE and FruitBridge Supervisor. You still need to prepare Android once before using FruitBridge in the game.
+Installing FruitBridge in Browse also installs and enables VISE and FruitBridge Supervisor. You still need to prepare Android once before using FruitBridge in the game. If it is already set up, update both FruitBridge components and reuse the existing Android profile and tools.
 
 1. Install FruitBridge from Browse and check that **FruitBridge**, **FruitBridge Supervisor** and **VISE** appear in Installed.
 2. Close the game and launcher. Open Konsole (or Terminal) and paste this command:
@@ -23,7 +23,7 @@ If it returns without errors, open the matching full guide in that folder. Use [
 
 ### Play
 
-After setup, start PengVIn normally with all three mods enabled. Open iFruit, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away.
+After setup, start PengVIn normally with all three mods enabled. Open iFruit, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. Physical Android forwards USB audio to the PC (Android 11+). With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away. Rebind the actions in PengVIn Hotkeys, and adjust Android screen brightness in Settings → PengVIn → Mods → FruitBridge.
 
 If Android does not start, check the setup, device authorization and enabled mods.
 

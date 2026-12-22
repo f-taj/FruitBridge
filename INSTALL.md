@@ -7,7 +7,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.3.** Use the complete `FruitBridge-PengVIn-0.1.3-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.4.** Use the complete `FruitBridge-PengVIn-0.1.4-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
@@ -16,6 +16,8 @@ The standalone package installs FruitBridge on a PC that has never had the mod. 
 | First install, and I have the installer archive | Follow steps 1 through 8. Choose **Standalone archive** in step 5. |
 | I installed FruitBridge from **Mods → Browse** | Once the catalog offers FruitBridge, use **From Browse** in step 5. Browse installs the mod; you set up Android once. |
 | I already have a compatible Android profile | Keep the profile and reuse it at step 8. |
+
+**Updating from Browse:** update both FruitBridge and FruitBridge Supervisor together. Reuse your prepared Android profile and installed tools. If setup is missing, follow the setup steps below.
 
 **First time only:** check that the PC can run Android, prepare the tools and select the image. **Each time you play:** use the ordinary PengVIn launcher with FruitBridge, FruitBridge Supervisor and VISE enabled.
 
@@ -55,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. Version 0.1.3 was tested with VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
+Expected: the active path ends in `versions/bd66bedcb0c3-fe183255`, followed by the installed VISE version. The reference configuration uses VISE 0.9.1. The other versions accepted by the installer require separate validation. ViceHook is optional. A missing manifest means the corresponding mod is absent from the expected folder. If the build differs, compatibility is unconfirmed. Close the game **and the PengVIn launcher** before installation.
 
 ## 3. Check Linux tools
 
@@ -98,7 +100,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.3-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.4-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -191,7 +193,7 @@ This mode shows the **live screen of your USB-connected Android phone** inside i
 
 1. **Install the USB tools.** For a fresh install, close PengVIn and open a terminal in the `install.py` folder from step 5. For **physical only**, run `python3 install.py install`. For **both modes**, prepare the virtual profile first and use the step 8 command without `--skip-physical`. When offered scrcpy 5.1, review the source and type `DOWNLOAD` if you agree. The installer verifies the archive and installs the tools for your user. If you already installed virtual-only mode, follow this guide's uninstall instructions before reinstalling both modes; keep your Android profile.
 2. **Authorize your phone.** Enable Developer options in Android Settings (on many phones, tap **Build number** seven times). Enable **USB debugging** in Developer options. Unlock your phone, connect a data-capable USB cable and accept **Allow USB debugging** if you recognize the PC.
-3. **Select the device.** Run the block below in a Bash terminal. The first command opens FruitBridge’s temporary ADB server and lists USB devices after you press Enter. If another ADB application already owns the USB phone, close that application and release its device before trying again. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
+3. **Select the device.** Run the block below in a Bash terminal. The first command lists USB devices through an existing compatible local ADB server or a temporary FruitBridge server after you press Enter. You can leave the phone connected before opening FruitBridge. Find your phone's row with status `device` and a `usb:` field. When prompted, paste only the identifier in the first column of that row and press Enter. The remaining commands save the selection in a private per-user file. If you see `unauthorized`, cancel with Ctrl+C, unlock the phone and accept the prompt. If no USB row appears, check the cable and port before retrying.
 
 ```bash
 python3 "${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/poc/pengvin/private_adb.py"
@@ -200,11 +202,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 (umask 077 && mkdir -p "$cfg" && printf '%s\n' "$serial" > "$cfg/usb-serial")
 ```
 
+**USB audio:** on Android 11 or newer, FruitBridge forwards audio with scrcpy’s whole-output capture. The PC plays the phone’s audio and local handset playback is redirected during capture. Music can continue when the phone is stowed. Android may restrict capture of particular apps or calls. The phone supplies its own microphone.
+
 4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
 ## Optional: access Android through ADB
 
-FruitBridge 0.1.3 starts a separate ADB server for the selected Android provider, on a private loopback port. You do not need to start ADB manually to play. The USB detection command above also starts a temporary server and closes it when finished. Any ADB server already used by Android Studio or other applications keeps its own session.
+Virtual Android starts a separate ADB server on a private loopback port. Physical Android first checks for an existing compatible local ADB server and reuses it, including when the phone is already attached. If none is available, FruitBridge starts its own USB server. The USB detection command uses the same rules. FruitBridge closes only servers it starts; an external server keeps running.
 
 For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
 
@@ -223,7 +227,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" -s emulator-5584 shell getprop sys.boot_completed
 ```
 
-For **Physical Android**, use the ADB executable from scrcpy instead:
+For **Physical Android**, use the ADB executable from scrcpy instead. If the supervisor log says it reused an existing compatible server, use that server's port (normally 5037); it may not appear in the private-process listing above.
 
 ```bash
 read -rp 'FruitBridge ADB port: ' fb_adb_port
@@ -231,7 +235,7 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 "$fb_adb" -H 127.0.0.1 -P "$fb_adb_port" devices -l
 ```
 
-Use the serial of your own authorized phone for any further ADB command. If a USB device is already held by another ADB application, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
+Use the serial of your own authorized phone for any further ADB command. If an incompatible ADB server holds the USB device, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
 
 ## If something goes wrong
 
@@ -261,10 +265,16 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Android waits forever or the phone is blank | Enable all three mods, check KVM and the SDK tools, allow the first boot to finish and make sure another emulator is not using ports 5584/5585 or 8566. Close only a competing instance you recognize. |
 | Android appears but clicks affect the game | Focus the game window, wait for a live Android frame and toggle the cursor with the top-row **8**. |
 | The image is rejected | Obtain the original revision 7 ZIP. Renaming, unpacking or recompressing another image cannot make it compatible. |
-| Calls sound poor in Fluxer | The native app can produce distorted or intermittent microphone audio, even when you hear the other person clearly. Call quality is not yet reliable. |
+| No microphone in Virtual Android | Select the correct PC recording input in FruitBridge’s Microphone menu, return to Android and use the microphone hotkey. Allow microphone permission in the Android app. Check the supervisor log for route errors. |
+| Fluxer microphone cuts out | In Fluxer web, open **Voice & video → Voice processing → Direct input**. This was confirmed to keep microphone audio continuous. Keep Chrome in the foreground inside Android; you can stow iFruit and keep the call running. Switching to another Android app can interrupt Chrome microphone capture. [Fluxer voice settings](https://fluxer.com/help/noise-suppression). |
+| Calls sound poor in the native Fluxer app | Its emulator-specific 8 kHz audio path can reduce quality. Use the confirmed web configuration. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 
-The media and microphone keys are defaults. Change them in PengVIn’s **Hotkeys** tab. They do not consume the game’s key presses.
+### Configure FruitBridge hotkeys
+
+Open the PengVIn launcher's **Hotkeys** tab and find the FruitBridge actions. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+
+**Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 
 **Logs and help.** In the file manager open the PengVIn folder from step 2, then `mods/.pengvin/logs`. Show hidden folders if needed. Open `fruitbridge.log` and `vise.log` in a text editor. Alternatively run this in any terminal after reproducing the issue. It prints the last 30 lines of each log. If a file is missing, check the data folder, mod enablement and whether you actually launched the game.
 

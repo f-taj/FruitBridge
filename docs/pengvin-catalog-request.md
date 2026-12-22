@@ -1,13 +1,13 @@
-# PengVIn mod catalog integration for 0.1.3
+# PengVIn mod catalog integration for 0.1.4
 
 Browse uses its catalog source layout for both FruitBridge components. The proposed schema 1 source entry uses id and path `fruitbridge`, standalone Cargo, C++ and dependencies `vise` and `fruitbridge-supervisor`. There is no prebuilt URL in the entry.
 
 ## Prepare the catalog change
 
-From the FruitBridge repository, run the following with a local checkout of the PengVIn mod catalog main branch. The exporter reads that checkout and writes a **new directory** with the modified catalog.json, Cargo.toml, build.sh and both mod source trees. Review the diff against the same upstream revision before integration. Regenerate against the destination branch if it moves.
+From the FruitBridge repository, run the following with a local checkout of the PengVIn mod catalog main branch. The exporter reads that checkout and writes a **new directory** with the modified catalog.json and both mod source trees. For the first listing it also adds the crates to Cargo.toml and build.sh. Use --update when both FruitBridge entries are already in the catalog. Review the diff against the same upstream revision before integration. Regenerate against the destination branch if it moves.
 
 ```bash
-python3 distribution/pengvin/prepare_catalog.py --catalog /path/to/pengvin-community-mods --out /path/to/new-overlay
+python3 distribution/pengvin/prepare_catalog.py --catalog /path/to/pengvin-community-mods --out /path/to/new-overlay --update
 ```
 
 In a disposable checkout of that same catalog revision, apply the overlay and build from the catalog root:

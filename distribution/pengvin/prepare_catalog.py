@@ -46,12 +46,18 @@ def populate_mods(overlay, version):
     (setup / "SHA256SUMS").write_text("".join(sums))
 
 
-def prepare(upstream, destination):
+def prepare(upstream, destination, *, update=False):
     entry = json.loads((HERE / "catalog-entry.draft.json").read_text())
     catalog = json.loads((upstream / "catalog.json").read_text())
     slug = entry["id"]
-    if catalog["schema_version"] != 1 or any(mod["id"] in (slug, "fruitbridge-supervisor") for mod in catalog["mods"]):
-        raise ValueError("Expected a schema 1 catalog without an existing FruitBridge entry")
+    existing = [mod["id"] for mod in catalog["mods"] if mod["id"] in (slug, "fruitbridge-supervisor")]
+    if catalog["schema_version"] != 1:
+        raise ValueError("Expected a schema 1 catalog")
+    if update:
+        if sorted(existing) != sorted((slug, "fruitbridge-supervisor")):
+            raise ValueError("Both FruitBridge entries must already exist exactly once")
+    elif existing:
+        raise ValueError("FruitBridge entries already exist; use --update")
     script = (upstream / "build.sh").read_text()
     anchor = "STANDALONE_MODS=(\n"
     if script.count(anchor) != 1:
@@ -66,7 +72,7 @@ def prepare(upstream, destination):
         overlay = Path(tmp) / "overlay"
         populate_mods(overlay, version)
         supervisor = overlay / "fruitbridge-supervisor"
-        catalog["mods"].extend([{
+        entries = [{
             "id": supervisor.name, "path": supervisor.name, "name": "FruitBridge Supervisor",
             "version": version, "author": "ftaj", "category": "Runtime", "license": "GPL-3.0-or-later",
             "summary": "Owns the Android provider session for the running PengVIn title.",
@@ -74,22 +80,28 @@ def prepare(upstream, destination):
             "library": "libfruitbridge_supervisor.so", "workspace": False, "cxx": False,
             "requires": [], "notes": "Select this mod or FruitBridge under Installed for the setup instructions. Close PengVIn, open the setup directory and follow INSTALL.md or INSTALL.es.md. After setup, enable all three mods and launch normally.",
             "hotkeys": "", "upstream": entry["upstream"],
-        }, entry])
+        }, entry]
+        if update:
+            replacements = {mod["id"]: mod for mod in entries}
+            catalog["mods"] = [replacements.get(mod["id"], mod) for mod in catalog["mods"]]
+        else:
+            catalog["mods"].extend(entries)
         (overlay / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False)+"\n")
-        # Insert the two entries near their alphabetical neighbors without reordering
-        # unrelated mods.
-        build_anchor = '  "garage-lens:'
-        if script.count(build_anchor) != 1:
-            raise ValueError("Review the upstream standalone build list")
-        (overlay / "build.sh").write_text(script.replace(build_anchor,
-            f'  "{slug}:{entry["library"]}"\n  "fruitbridge-supervisor:libfruitbridge_supervisor.so"\n'+build_anchor))
-        manifest = (upstream / "Cargo.toml").read_text()
-        exclude_anchor = '    "garage-lens",'
-        if manifest.count(exclude_anchor) != 1:
-            raise ValueError("Review the upstream workspace excludes")
-        (overlay / "Cargo.toml").write_text(manifest.replace(exclude_anchor,
-            '    "fruitbridge",\n    "fruitbridge-supervisor",\n'+exclude_anchor))
-        shutil.copymode(upstream / "build.sh", overlay / "build.sh")
+        if not update:
+            # Insert the two entries near their alphabetical neighbors without reordering
+            # unrelated mods.
+            build_anchor = '  "garage-lens:'
+            if script.count(build_anchor) != 1:
+                raise ValueError("Review the upstream standalone build list")
+            (overlay / "build.sh").write_text(script.replace(build_anchor,
+                f'  "{slug}:{entry["library"]}"\n  "fruitbridge-supervisor:libfruitbridge_supervisor.so"\n'+build_anchor))
+            manifest = (upstream / "Cargo.toml").read_text()
+            exclude_anchor = '    "garage-lens",'
+            if manifest.count(exclude_anchor) != 1:
+                raise ValueError("Review the upstream workspace excludes")
+            (overlay / "Cargo.toml").write_text(manifest.replace(exclude_anchor,
+                '    "fruitbridge",\n    "fruitbridge-supervisor",\n'+exclude_anchor))
+            shutil.copymode(upstream / "build.sh", overlay / "build.sh")
         overlay.rename(destination)
 
 
@@ -97,5 +109,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--update", action="store_true", help="Replace the two existing FruitBridge entries")
     args = parser.parse_args()
-    prepare(args.catalog, args.out)
+    prepare(args.catalog, args.out, update=args.update)
