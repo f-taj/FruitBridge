@@ -1,6 +1,6 @@
 # FruitBridge for PengVIn
 
-## Unreleased
+## 0.1.5
 
 - Set up FruitBridge with any installed VISE version. The installer no longer stops on releases newer than 0.9.1.
 
