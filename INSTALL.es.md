@@ -78,6 +78,14 @@ Deben aparecer las dos versiones de Python, cinco rutas de programas y datos del
 sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec /usr/bin/pw-cli
 ```
 
+**Cámaras dentro del juego.** Las cámaras de Android virtual necesitan además un codificador H.264 en FFmpeg. Este comando debe mostrar `libx264` o `libopenh264`:
+
+```bash
+ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libx264 |libopenh264 '
+```
+
+Si no muestra nada, instala una versión de FFmpeg que incluya uno de los dos. El resto de FruitBridge no lo necesita.
+
 **Otras distribuciones.** Solo se probó el recorrido completo en Nobara. Busca esos mismos ejecutables y el soporte `venv` de Python en el gestor de software de tu distribución. Los nombres de los paquetes, permisos de KVM y ajustes de audio varían. Ejecuta las comprobaciones de lectura anteriores; continúa cuando funcionen y tu compilación de PengVIn ejecute el juego. En Fedora también influye la versión y qué repositorios estén habilitados.
 
 ## 4. Obtén las herramientas Android y tu imagen con Google Play
@@ -279,7 +287,9 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 
 ### Configurar los atajos de FruitBridge
 
-Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y selecciona la acción que quieras reasignar. Cuando aparezca el aviso, pulsa una combinación de teclas o botones del mando. Esc cancela la asignación. Backspace o Delete la elimina. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
+Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y selecciona la acción que quieras reasignar. Cuando aparezca el aviso, pulsa una combinación de teclas o botones del mando. Esc cancela la asignación. Backspace o Delete la elimina. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil, el giro de pantalla, la ventana grande y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
+
+En Android virtual, **9** gira la pantalla y **0** abre la ventana grande con tu teclado, ratón y mando. Pulsa **0** otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. Son las teclas de la fila superior de números. Con la ventana grande abierta, el **0** de esa fila la cierra en lugar de escribir un cero: usa el **0** del teclado numérico para PIN y teléfonos, o asigna otra tecla.
 
 **Brillo de pantalla.** Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y cambia **Android screen brightness (%)**. El valor predeterminado es 75 %, ajustable de 35 a 100 % en pasos de 5 %. Se guarda y se aplica a la imagen de ambos modos Android.
 

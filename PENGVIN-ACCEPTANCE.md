@@ -153,3 +153,9 @@ The provider now watches for that read error while the virtual microphone is on 
 ### Owner results and open gates for 0.1.5
 
 On PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 and ViceHook 0.28.1, the owner confirmed the large window (0), its keyboard and controller input, landscape apps (9), the selfie view, and calls. They played Minecraft in the large window with a controller. A screenshot from the owner shows the rear camera in landscape. Three consecutive game restarts and game performance were not measured for this version. VISE 0.9.7 was not tested. The front camera showed solid magenta in about 1 of 25 lab openings; the cause is unknown.
+
+## Catalog review fixes after 0.1.5 (2026-12-22)
+
+Catalog request 73 reported that Virtual Android stops after boot when FFmpeg offers neither `libx264` nor `libopenh264`. The lab reproduced it with the 0.1.5 provider (`TypeError` in `guest()`). With the fix the same lab guest boots, the provider stays up, logs that cameras are unavailable and exits cleanly.
+
+Camera pictures now carry the lens and sequence they were requested with, and the mod collects captures only while its own request is pending. Muting the microphone runs every cleanup step even if one fails (8 of 8 simulated cases). The seven unit tests pass against the catalog SDK. The camera change has not been tried in game.

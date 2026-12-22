@@ -310,11 +310,11 @@ impl Probe {
         }
         let Some(link) = c.link.as_mut() else { return };
         match lens {
-            camera::REAR => link.request(self.host, None),
+            camera::REAR => link.request(self.host, camera::REAR, None),
             // Never fall back to the game view on the front lens.
             camera::FRONT if selfie => {
                 let crop = extent.map(|(w, h)| camera::selfie_crop(w, h, sideways()));
-                link.request(self.host, crop);
+                link.request(self.host, camera::FRONT, crop);
             }
             _ => {}
         }

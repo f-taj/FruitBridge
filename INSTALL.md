@@ -78,6 +78,14 @@ Look for both Python versions, five program paths and audio server information. 
 sudo dnf install /usr/bin/python3.14 /usr/bin/ffmpeg /usr/bin/pactl /usr/bin/pacat /usr/bin/parec /usr/bin/pw-cli
 ```
 
+**In-game cameras.** Virtual Android's cameras also need an H.264 encoder in FFmpeg. This command should print `libx264` or `libopenh264`:
+
+```bash
+ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libx264 |libopenh264 '
+```
+
+If it prints nothing, install a FFmpeg build that includes one of them. The rest of FruitBridge does not need it.
+
 **Other distributions.** Only Nobara was tested end to end. Use your distribution's software manager to find those same executables and Python's `venv` support. Package names, KVM permissions and audio setup vary. Run the read-only checks above; continue only when they pass and your PengVIn build runs the game. Fedora package availability also depends on the release and enabled repositories.
 
 ## 4. Get the Android tools and your Google Play image
@@ -280,7 +288,9 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 
 ### Configure FruitBridge hotkeys
 
-Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor, screen rotation, large window and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
+
+In Virtual Android, **9** rotates the Android screen and **0** opens the large window with your keyboard, mouse and controller. Press **0** again, or hold both sticks for 4 seconds, to leave it. These are the keys on the top number row. While the large window is open, the top-row **0** closes it instead of typing a zero: use the numpad **0** for PINs and phone numbers, or assign another key.
 
 **Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 

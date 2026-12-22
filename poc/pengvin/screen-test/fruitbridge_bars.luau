@@ -330,7 +330,7 @@ local function draw(dt)
                         left+24,y+51,20,ink,false)
                 end
                 text("Default controls",left,562,28,ink,true)
-                text("Change bindings in PengVIn Hotkeys",left,601,19,muted,false)
+                text("Change keys in Settings > PengVIn > Mods",left,601,19,muted,false)
                 text("Tab / D-pad up   Mode menu",left,639,23,ink,false)
                 text("8   Toggle touch cursor",left,687,23,ink,false)
                 text("9   Rotate Android screen",left,735,23,ink,false)
