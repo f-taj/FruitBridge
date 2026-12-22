@@ -121,6 +121,61 @@ class BackgroundCalls:
             self._stop.wait(3)
 
 
+class InputRepair:
+    """Reopen Android's microphone input when the emulator's sound card stalls.
+
+    A pause of about 0.15 s in the emulator can overrun the guest's capture stream.
+    Its driver never recovers: Android keeps the recording open and hands silence to
+    the app until the input is closed. Preferring another input for an instant and
+    then dropping that preference makes Android close and reopen it, so the app keeps
+    its call. This runs only while the virtual microphone is on.
+    """
+    TAG = "android.hardware.audio@7.1-impl.ranchu"
+    # Binder codes of setPreferredDevicesForCapturePreset and its clear call. They
+    # belong to one Android build, so no other build is ever sent them.
+    BUILD, SET, CLEAR = "13818094", 174, 175
+    # MIC, CAMCORDER, VOICE_RECOGNITION, VOICE_COMMUNICATION, UNPROCESSED, VOICE_PERFORMANCE
+    SOURCES = "1 5 6 7 9 10"
+    # One input device: type remote submix, address "0", no name, profiles or descriptors.
+    DEVICE = "i32 1 i32 1 i32 1 i32 25 s16 0 s16 '' i32 -2147483392 i32 0 i32 0"
+
+    def __init__(self):
+        self._watch = self._reader = None
+
+    def __call__(self, on):
+        if self._watch is not None:
+            self._watch.terminate()
+            self._watch.wait(5)
+            self._reader.join()
+            self._watch.stdout.close()
+            self._watch = self._reader = None
+        if on:
+            try:
+                if shell("getprop", "ro.build.version.incremental") != self.BUILD:
+                    print("Microphone repair is not available for this Android build", file=sys.stderr, flush=True)
+                    return
+                self._watch = subprocess.Popen([*ADB[:-1], "logcat", "-T", "1", "-v", "brief", "-s", self.TAG + ":W"],
+                                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+            except (OSError, subprocess.SubprocessError):
+                return
+            self._reader = threading.Thread(target=self._follow, args=(self._watch.stdout,))
+            self._reader.start()
+
+    def _follow(self, lines):
+        last, wait = float("-inf"), 2
+        for line in lines:
+            now = time.monotonic()
+            if "pcm_readi failed" not in line or now - last < wait:
+                continue
+            # Errors that go on right after a reopening mean it did not help: slow down.
+            wait = min(wait * 2, 30) if now - last < wait + 1 else 2
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
+                shell(f"for p in {self.SOURCES}; do service call audio {self.SET} i32 $p {self.DEVICE}; "
+                      f"service call audio {self.CLEAR} i32 $p; done")
+                print("Android microphone input stalled; reopened", file=sys.stderr, flush=True)
+            last = time.monotonic()
+
+
 class Rotation:
     """Follow Android's display rotation and flip it on request.
 
@@ -389,7 +444,7 @@ def guest():
                         else:
                             shell("input", "keyevent", key)
 
-                with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background, recording_rate), playback(stub, metadata, pb):
+                with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background, recording_rate, InputRepair()), playback(stub, metadata, pb):
                     rotation = Rotation()
                     with rotation.landscape_camera(lenses["back"]):
                         yield stub, metadata, rotation

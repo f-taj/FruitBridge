@@ -239,7 +239,7 @@ class MicrophoneLevel:
 
 
 @contextlib.contextmanager
-def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None, recording_rate=lambda: None):
+def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None, recording_rate=lambda: None, repair=lambda on: None):
     from google.protobuf.empty_pb2 import Empty
     import grpc
     def gate(enabled):
@@ -281,6 +281,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         child.wait(timeout=5)
             finally:
                 level.stop()
+                repair(False)
                 recorder = sender = None
                 enabled = False
                 if kept:
@@ -358,6 +359,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         enabled = True
                         gate(True)
                         level.start(input_sink)
+                        repair(True)
                         if msg == b"toggle-keep":
                             kept = True
                             background(True)
