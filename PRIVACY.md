@@ -19,3 +19,11 @@ Browse setup uses a local manifest of helper files and stores its receipt and ru
 When an app inside Virtual Android opens the rear camera, it receives the whole game picture, including menus and overlays. The front camera receives a view of your character while the handset is open. Pictures are captured only while an Android app has a camera open, stay in memory and are not recorded by FruitBridge. The receiving app handles them under its own terms. Turn this off with **Game view as Android camera** in the mod's settings.
 
 **Keep calls in the Android background** is off by default. When enabled, it relaxes Android's rule that silences apps after they leave the foreground. It applies only while the virtual microphone is on and is undone when you mute it. During that time other recently used Android apps could also keep microphone access.
+
+## Microphone level and repair
+
+While the virtual microphone is on, FruitBridge measures how loud the sound reaching Android is. It keeps one digit from 0 to 9 in a small file in the private runtime directory, for the on-screen indicator. No sound is stored. It also checks which rate Android's microphone input uses. If that input stalls, it asks Android to reopen it, only while the microphone is on. The app's permission and your mute setting do not change.
+
+## Large window
+
+In the large window, your keyboard, mouse and controller input goes to Android, so the open Android app receives what you type and press. FruitBridge creates a virtual controller inside Android for this and removes it when you leave. Input is not recorded.

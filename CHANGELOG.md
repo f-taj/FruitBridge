@@ -12,7 +12,9 @@
 - Reopen Android's microphone by itself when a short pause in the emulator leaves it silent during a call. The call stays open.
 - Show on screen when the virtual microphone is on, and how loud it reaches Android. Only a level is measured; no audio is kept.
 - Show a notice when an Android app has opened the microphone at a low rate. Android then gives every other app the same low quality until that app stops recording.
-- Known limitation: apps built on stock WebRTC force 8 kHz audio when they detect an emulator. The web version of the same service can use 48 kHz.
+- Minecraft was playable in the large window with a controller. Game compatibility remains experimental.
+- Known limitation: the front camera occasionally shows solid magenta. Reopen the camera.
+- Known limitation: apps built on stock WebRTC force 8 kHz audio when they detect an emulator. For Fluxer calls, use Fluxer in Chrome, which records at 48 kHz.
 
 ## 0.1.4
 

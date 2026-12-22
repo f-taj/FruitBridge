@@ -25,6 +25,10 @@ If it returns without errors, open the matching full guide in that folder. Use [
 
 After setup, start PengVIn normally with all three mods enabled. Open iFruit, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. Physical Android forwards USB audio to the PC (Android 11+). With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away. Rebind the actions in PengVIn Hotkeys, and adjust Android screen brightness in Settings → PengVIn → Mods → FruitBridge.
 
+In Virtual Android, press **9** to rotate the screen and **0** for a large window that sends your keyboard, mouse and controller to Android. Leave it with **0**, or hold both sticks for 4 seconds. Apps that open the front camera see your character, and the rear camera shows the game. **F5** toggles the microphone.
+
+FruitBridge is experimental. For Fluxer calls, use Fluxer in Chrome inside Android, because its app sounds bad on emulators. See [what does not work yet](https://github.com/f-taj/FruitBridge#what-does-not-work-yet).
+
 If Android does not start, check the setup, device authorization and enabled mods.
 
 If you already have a managed standalone installation, uninstall it with its installer before switching to Browse. Keep your Android profile. To remove the catalog version, run the setup uninstaller first, then remove the mods in Browse. Your Android userdata remains on disk.

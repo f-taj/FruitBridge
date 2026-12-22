@@ -57,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
+La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. FruitBridge 0.1.5 se usó dentro del juego en `versions/8c15f8748c80-1e878820` con VISE 0.9.5. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
 
 **Versión de VISE:** el instalador usa la versión de VISE que PengVIn tenga instalada. Mantén VISE actualizado desde la página **Mods** de PengVIn. El instalador de 0.1.4 solo admite VISE 0.8.0, 0.9.0 y 0.9.1 y se detiene con `Unreviewed VISE version` en las demás; si ves ese mensaje, usa un paquete posterior de FruitBridge. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 

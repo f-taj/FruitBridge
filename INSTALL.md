@@ -57,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-The output shows the active PengVIn build followed by the installed VISE version. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
+The output shows the active PengVIn build followed by the installed VISE version. FruitBridge 0.1.5 was used in game on `versions/8c15f8748c80-1e878820` with VISE 0.9.5. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
 
 **VISE version:** setup uses whichever VISE version PengVIn has installed. Keep VISE updated from PengVIn's **Mods** page. The 0.1.4 installer only accepts VISE 0.8.0, 0.9.0 and 0.9.1 and stops with `Unreviewed VISE version` on others; use a later FruitBridge package if you see that message. Close the game **and the PengVIn launcher** before installation.
 

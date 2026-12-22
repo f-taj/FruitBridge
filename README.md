@@ -4,7 +4,37 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.5](#new-in-015) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
+
+## New in 0.1.5
+
+**FruitBridge is still experimental.** Read [what does not work yet](#what-does-not-work-yet) before you install it. Everything in this table is for **Virtual Android**.
+
+| New | Key | How it works |
+|---|---|---|
+| **Large window with your controls** | **0** | Opens Android in a large centred window. Your keyboard, mouse and controller go to Android and stop moving the game. Android sees a real controller. Works in portrait and landscape. Press **0** again to leave, or hold **both sticks (L3 + R3) for 4 seconds**. |
+| **Landscape apps** | **9** | Full-screen video and other landscape apps open by themselves in a small window on the right. Press **9** to rotate by hand, and again to go back. |
+| **Selfie camera** | none | Open an Android app that uses the front camera. It sees your character, and Android moves to a floating window on the right so you can keep using it. |
+| **Rear camera** | none | The rear camera shows the game, like a screen share. Android turns sideways by itself while it is open. |
+| **Microphone indicator** | **F5** | Shows **MIC ON** with a level, **MIC ON - NO SOUND** or **MIC OFF** on screen. |
+| **Calls in the background** | setting | Turn on **Keep calls in the Android background** to leave the calling app without losing your microphone. It is off by default. |
+| **Microphone repair** | automatic | If the emulator stalls and the call goes silent, FruitBridge reopens the microphone without hanging up. |
+
+Setup also works with whichever VISE version you have installed, and `install.py get-image` takes you to Google's official Android image and checks the file.
+
+**Games:** I played Minecraft in the large window with my controller and it worked perfectly. Subway Surfers was playable in 0.1.4.
+
+**Calling on Fluxer? Use the browser.** Open Fluxer in Chrome inside Android instead of the Fluxer app. The app limits sound to 8 kHz on emulators, so you sound bad to everyone. End any call in the app first, or it lowers the browser's quality too.
+
+### What does not work yet
+
+- **The native Fluxer app sounds bad.** FruitBridge cannot change that. Other calling apps built the same way may do it too.
+- **Spotify's app** failed to sign in on the emulator. The [web player](https://open.spotify.com/) works in Chrome.
+- **The front camera can show solid magenta** once in a while. Close the camera and open it again. I have not found the cause.
+- **The selfie view** can still look odd in some poses.
+- **Cameras, the large window, rotation and the PC microphone** do not work with Physical Android.
+- **Games, calls and DRM apps** depend on the app. I have only tested a few.
+- **Not measured for 0.1.5:** the effect on game performance, and three game restarts in a row.
 
 ## Installing for the first time?
 
@@ -38,7 +68,7 @@ If you don't have too much experience with Linux, I suggest you use an AI agent 
 
 **Requirements.** Linux x86_64 and a compatible PengVIn/VISE build. Physical mode uses an authorized USB Android, scrcpy and FFmpeg. Virtual mode uses KVM, host graphics, Android Emulator, ADB, Python and PipeWire with PulseAudio compatibility. The tested image is Android 16, API 36, Google Play x86_64, revision 7. ViceHook is optional. The image and game files are obtained separately.
 
-**Compatibility update (December 22, 2026):** I tested the published FruitBridge 0.1.4 in game after updating to PengVIn `2aba0df3a036-90b0d47d`, VISE 0.9.5 and ViceHook 0.28.1, and confirmed it works. The test reused my prepared Android profile. For a first-time setup, see the VISE version note in the [installation guide](INSTALL.md#2-find-pengvin-and-check-the-build).
+**Tested with 0.1.5:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 and ViceHook 0.28.1, reusing my prepared Android profile. VISE 0.9.7 has not been tested.
 
 The original reference configuration was Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 and RX 9070 XT. [Recorded tests](PENGVIN-ACCEPTANCE.md) · [Android image requirements and terms](VIRTUAL_ANDROID.md).
 
@@ -66,7 +96,7 @@ Virtual Android uses full network speed and zero simulated latency. The actual i
 
 - Start music inside Android. You can stow iFruit and continue playing GTA VI. Use the volume and playback hotkeys while the Android provider is active and the game is focused.
 - For a PC microphone, return to the FruitBridge selector and open **Microphone**. Choose your recording input, return to **Virtual Android**, and press **F5** to enable it. Allow the Android app's microphone permission when requested. Press **F5** again to mute. Selecting a microphone alone does not enable capture.
-- In Fluxer web, use **Voice & video → Voice processing → Direct input**. The owner confirmed continuous audio in both directions with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless the experimental background calls option is on. Calls are still experimental.
+- For Fluxer calls, use Fluxer in Chrome instead of its app. Set **Voice & video → Voice processing → Direct input**. The owner confirmed continuous audio in both directions with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless **Keep calls in the Android background** is on in the mod's settings. Calls are still experimental.
 - If you open the game's pause menu, FruitBridge releases handset controls and suspends video. When you return, the Android screen resumes if the phone is still open.
 
 ## Controls and hotkeys
@@ -137,7 +167,7 @@ FruitBridge mode selector.
 
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
 
-**Android games:** I tested Subway Surfers in Virtual Android for 0.1.4 and was able to play it. Game support is still in development and compatibility varies by title. In Physical Android mode, games run on your own phone.
+**Android games:** I played Minecraft in the large window (**0**) with a controller, and Subway Surfers in 0.1.4. Game support is still in development and compatibility varies by title. In Physical Android mode, games run on your own phone.
 
 - **No phone image.** Start PengVIn normally with the three required mods enabled, and check USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
