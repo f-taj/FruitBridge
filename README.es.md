@@ -89,6 +89,7 @@ Estos son los controles predeterminados. Usa los números de la fila superior de
 | **6** | Pausar/reanudar la reproducción. |
 | **7** | Canción siguiente. |
 | **9** | Girar la pantalla de Android virtual. Pulsa otra vez para volver a la orientación de la app. |
+| **0** | Abrir Android virtual en una ventana grande que toma el teclado, el ratón y el mando. Pulsa otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. |
 | **F5** | Activar o silenciar el micrófono virtual con Android visible. Silenciarlo con iFruit guardado. |
 | Control habitual de volver/guardar iFruit | Cerrar el teléfono manteniendo el proveedor Android activo. |
 
