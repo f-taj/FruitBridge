@@ -190,9 +190,80 @@ struct Probe {
     /// Asked for by the key or the controller; the next tick acts on it.
     toggle_large: AtomicBool,
     pads: Mutex<play::Pads>,
+    microphone: Mutex<Microphone>,
+}
+
+/// What the provider last said about the virtual microphone.
+#[derive(Default)]
+struct Microphone {
+    level: Option<u8>,
+    checked: Option<Instant>,
+    /// Last time a sound arrived, or the microphone was switched on.
+    heard: Option<Instant>,
+    switched_off: Option<Instant>,
 }
 
 impl Probe {
+    fn update_microphone(&self) {
+        let mut m = self.microphone.lock().unwrap();
+        let now = Instant::now();
+        if m.checked.is_some_and(|at| now.duration_since(at).as_millis() < 100) {
+            return;
+        }
+        m.checked = Some(now);
+        // The provider rewrites the level ten times a second; ignore a stale file.
+        let level = endpoint("FRUITBRIDGE_MIC_SOCKET", "mic").and_then(|path| {
+            let path = path.with_file_name("mic-level");
+            let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().unwrap_or_default();
+            let digit = *std::fs::read(&path).ok()?.first()?;
+            (age.as_secs() < 3 && digit.is_ascii_digit()).then(|| digit - b'0')
+        });
+        if m.level.is_some() && level.is_none() {
+            m.switched_off = Some(now);
+        }
+        if level.is_some_and(|l| l > 0) || (level.is_some() && m.level.is_none()) {
+            m.heard = Some(now);
+        }
+        m.level = level;
+    }
+    /// A small badge at the top right: on with its level, or just switched off.
+    fn draw_microphone(&self, surface: &Overlay) {
+        let (level, silent) = {
+            let m = self.microphone.lock().unwrap();
+            let off = m.switched_off.is_some_and(|at| at.elapsed().as_secs() < 3);
+            if m.level.is_none() && !off {
+                return;
+            }
+            (m.level, m.heard.is_none_or(|at| at.elapsed().as_secs() >= 4))
+        };
+        let label = match level {
+            None => "MIC OFF",
+            Some(_) if silent => "MIC ON - NO SOUND",
+            Some(_) => "MIC ON",
+        };
+        let unit = surface.height * 0.01;
+        let scale = surface.text_scale(0.017);
+        let (tw, th) = surface.measure(label, scale);
+        let bars = if level.is_some() && !silent { unit * 8.0 } else { 0.0 };
+        let (w, h) = (tw + bars + unit * 5.0, unit * 3.2);
+        let (x, y) = (surface.width - w - unit * 1.2, unit * 1.2);
+        surface.rect(x, y, w, h, [0.04, 0.05, 0.04, 0.85], h * 0.5);
+        let dot = match level {
+            None => [0.6, 0.6, 0.6, 1.0],
+            Some(_) if silent => [0.95, 0.7, 0.2, 1.0],
+            Some(_) => [0.9, 0.2, 0.2, 1.0],
+        };
+        surface.circle(x + unit * 1.7, y + h * 0.5, unit * 0.6, dot, 0.0);
+        surface.text(x + unit * 3.0, y + (h - th) * 0.5, label, scale, [1.0; 4], 0);
+        if bars > 0.0 {
+            for i in 0..9u8 {
+                let lit = level.is_some_and(|l| l > i);
+                let bar = unit * (0.6 + f32::from(i) * 0.15);
+                surface.rect(x + unit * 4.0 + tw + f32::from(i) * unit * 0.8, y + h * 0.5 + unit * 0.9 - bar, unit * 0.45, bar,
+                    if lit { [0.5, 0.85, 0.5, 1.0] } else { [0.35, 0.37, 0.35, 1.0] }, 0.0);
+            }
+        }
+    }
     /// Follow the lens an Android app has open. The rear lens shares the whole
     /// game; the front lens turns the view into a selfie while the handset is up.
     fn update_cameras(&self) {
@@ -436,6 +507,7 @@ impl NativeMod for Probe {
             large: AtomicBool::new(false),
             toggle_large: AtomicBool::new(false),
             pads: Mutex::default(),
+            microphone: Mutex::default(),
         })
     }
     fn register(&self, host: Host) -> Result<(), String> {
@@ -488,6 +560,7 @@ impl NativeMod for Probe {
     }
     const HAS_OVERLAY: bool = true;
     fn overlay(&self, surface: &Overlay) {
+        self.draw_microphone(surface);
         let mut f = self.floating.lock().unwrap();
         if !self.window.load(Ordering::Acquire) {
             if let Some(id) = f.canvas.take() {
@@ -648,6 +721,7 @@ impl NativeMod for Probe {
         true
     }
     fn tick(&self, _: u32, _: f64, _: bool) {
+        self.update_microphone();
         self.update_large();
         self.update_cameras();
         let (generation, active, id, ambiguous, virtual_mode) = {

@@ -2,8 +2,10 @@
 from endpoint import tool_root, title_peer
 from private_adb import usb_devices
 from audio_activity import activity_meter, watch_scrcpy
+import array
 import contextlib
 import json
+import math
 import os
 from pathlib import Path
 import socket
@@ -199,6 +201,43 @@ def verify_microphone_pipe(recorder, sender, source, sink, devices=None):
             and process_route(devices, sender.pid, "sink_inputs", "sink", "sinks", sink))
 
 
+class MicrophoneLevel:
+    """Tell the game overlay that the microphone is on and how loud it arrives.
+
+    This listens to the private route that Android records from, not to the PC
+    microphone, and keeps only one level from 0 to 9. The file exists only while
+    the microphone is on.
+    """
+    def __init__(self, control_path):
+        self._path = Path(control_path).with_name("mic-level")
+        self._meter = self._worker = None
+        self._path.unlink(missing_ok=True)
+
+    def start(self, sink):
+        self._meter = subprocess.Popen(["parec", "--raw", "--rate=8000", "--channels=1", "--format=s16le",
+                                        "--latency-msec=50", "--device=" + sink + ".monitor",
+                                        "--client-name=FruitBridge"], stdout=subprocess.PIPE)
+        self._worker = threading.Thread(target=self._run, args=(self._meter.stdout,))
+        self._worker.start()
+
+    def _run(self, stream):
+        with self._path.open("wb", buffering=0) as state:
+            while len(block := stream.read(1600)) == 1600:
+                samples = array.array("h", block)
+                power = sum(v * v for v in samples) / len(samples) / 32768**2
+                level = round((10 * math.log10(power + 1e-12) + 60) / 5)
+                os.pwrite(state.fileno(), b"%d" % min(9, max(0, level)), 0)
+
+    def stop(self):
+        if self._meter is not None:
+            self._meter.terminate()
+            self._meter.wait(timeout=5)
+            self._worker.join()
+            self._meter.stdout.close()
+            self._meter = self._worker = None
+        self._path.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
 def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda keep: None, recording_rate=lambda: None):
     from google.protobuf.empty_pb2 import Empty
@@ -213,8 +252,10 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
         yield
         return
     stopping = threading.Event()
+    level = MicrophoneLevel(path)
 
     def report(message):
+        print("Virtual microphone: " + message, file=sys.stderr, flush=True)
         with contextlib.suppress(OSError, subprocess.SubprocessError):
             subprocess.run(["notify-send", "-t", "1800", "FruitBridge", message], timeout=2)
 
@@ -239,6 +280,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                     if child is not None:
                         child.wait(timeout=5)
             finally:
+                level.stop()
                 recorder = sender = None
                 enabled = False
                 if kept:
@@ -315,6 +357,7 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         selected_device = device
                         enabled = True
                         gate(True)
+                        level.start(input_sink)
                         if msg == b"toggle-keep":
                             kept = True
                             background(True)

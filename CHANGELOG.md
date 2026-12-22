@@ -9,6 +9,7 @@
 - Virtual Android apps that turn the screen sideways, such as full-screen video, open in a small landscape window on the right. Press 9 to rotate by hand.
 - Press 0 in Virtual Android for a large centred window that takes the keyboard, mouse and controller away from the game. Android sees a real controller. Leave with 0, or by holding both sticks for 4 seconds.
 - Experimental, off by default: keep calls recording after leaving the app inside Android, only while the virtual microphone is on.
+- Show on screen when the virtual microphone is on, and how loud it reaches Android. Only a level is measured; no audio is kept.
 - Show a notice when an Android app has opened the microphone at a low rate. Android then gives every other app the same low quality until that app stops recording.
 - Known limitation: apps built on stock WebRTC force 8 kHz audio when they detect an emulator. The web version of the same service can use 48 kHz.
 
