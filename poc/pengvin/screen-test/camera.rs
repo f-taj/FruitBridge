@@ -25,22 +25,24 @@ unsafe extern "C" fn frame_ready(_: usize) {
     READY.1.notify_one();
 }
 
-/// Where the floating Android window goes, as x, y, width, height. A camera needs
-/// most of the screen, so a sideways window is then smaller and sits on the right.
-pub fn window(width: f32, height: f32, sideways: bool, camera: bool) -> [f32; 4] {
+/// Where the floating Android window goes, as x, y, width, height. It normally
+/// sits small on the right; `large` is the centred window that takes the controls.
+pub fn window(width: f32, height: f32, sideways: bool, large: bool) -> [f32; 4] {
     let margin = height * 0.012;
-    if !sideways {
-        let h = height * 0.84;
-        return [width - h * 0.5 - margin, (height - h) * 0.5, h * 0.5, h];
-    }
-    let w = if camera { width * 0.36 } else { (height * 1.24).min(width * 0.9) };
-    let x = if camera { width - w - margin } else { (width - w) * 0.5 };
-    [x, (height - w * 0.5) * 0.5, w, w * 0.5]
+    let aspect = if sideways { 2.0 } else { 0.5 };
+    let w = match (large, sideways) {
+        (true, _) => (width * 0.9).min(height * 0.92 * aspect),
+        (false, true) => width * 0.36,
+        (false, false) => height * 0.84 * aspect,
+    };
+    let h = w / aspect;
+    let x = if large { (width - w) * 0.5 } else { width - w - margin };
+    [x, (height - h) * 0.5, w, h]
 }
 /// The part of the screen sent as the selfie: clear of the window, and in the
 /// shape Android shows. Centred on the screen when the window leaves room.
 pub fn selfie_crop(width: u32, height: u32, sideways: bool) -> [u32; 4] {
-    let free = window(width as f32, height as f32, sideways, true)[0].max(64.0) as u32;
+    let free = window(width as f32, height as f32, sideways, false)[0].max(64.0) as u32;
     let (across, down) = if sideways { (4, 3) } else { (3, 4) };
     let w = free.min(height * across / down);
     let h = (w * down / across).clamp(1, height);
@@ -224,12 +226,13 @@ mod tests {
         for (w, h) in [(1920u32, 1080u32), (2560, 1440), (1920, 1200), (3440, 1440), (1280, 800)] {
             for (sideways, shape) in [(false, 0.75), (true, 4.0 / 3.0)] {
                 let [x, y, cw, ch] = selfie_crop(w, h, sideways);
-                let win = window(w as f32, h as f32, sideways, true);
+                let win = window(w as f32, h as f32, sideways, false);
                 assert!((x + cw) as f32 <= win[0], "{w}x{h}");
                 assert!(y + ch <= h && win[0] + win[2] <= w as f32);
                 assert!((cw as f32 / ch as f32 - shape).abs() < 0.02);
                 assert!((0.0..1.0).contains(&selfie_shift(w as f32, h as f32, sideways)));
-                let [x, y, cw, ch] = window(w as f32, h as f32, sideways, false);
+                let [x, y, cw, ch] = window(w as f32, h as f32, sideways, true);
+                assert!((x + cw * 0.5 - w as f32 * 0.5).abs() < 1.0);
                 assert!(x >= 0.0 && y >= 0.0 && x + cw <= w as f32 && y + ch <= h as f32);
             }
         }

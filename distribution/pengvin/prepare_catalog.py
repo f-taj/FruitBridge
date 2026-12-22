@@ -14,7 +14,7 @@ def populate_mods(overlay, version):
     for name in ("Cargo.toml", "build.rs"):
         copy(HERE / "catalog" / name, mod / name)
     copy(HERE / "Cargo.lock", mod / "Cargo.lock")
-    for name in ("bridge.rs", "live.rs", "camera.rs", "probe.cpp"):
+    for name in ("bridge.rs", "live.rs", "camera.rs", "play.rs", "probe.cpp"):
         copy(P / "screen-test" / name, mod / "src" / name)
     copy(P / "mod.toml", mod / "mod.toml")
     copy(ROOT / "assets/fruitbridge-icon-256.png", mod / "scripts/lib/fruitbridge-icon.png")

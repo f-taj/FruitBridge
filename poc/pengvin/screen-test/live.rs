@@ -169,28 +169,29 @@ impl Live {
         self.ended.load(Ordering::Acquire)
     }
     pub fn gesture(&self, coords: [u16; 3]) {
+        self.send(&[coords], true);
+    }
+    /// Send packets without waiting. False means nothing was sent; with `vital`
+    /// packets a full link is also closed, so Android never keeps a stuck touch.
+    pub fn send(&self, packets: &[[u16; 3]], vital: bool) -> bool {
         use std::os::fd::AsRawFd;
         unsafe extern "C" {
             fn send(fd: i32, buf: *const u8, len: usize, flags: i32) -> isize;
         }
-        let packet = coords.map(u16::to_be_bytes).concat();
-        if let Ok(mut writer) = self.writer.try_lock()
-            && let Some(socket) = writer.as_ref()
-        {
-            // Linux MSG_DONTWAIT | MSG_NOSIGNAL. Never queue input on the title thread.
-            let count = unsafe {
-                send(
-                    socket.as_raw_fd(),
-                    packet.as_ptr(),
-                    packet.len(),
-                    0x40 | 0x4000,
-                )
-            };
-            if count != packet.len() as isize {
-                let _ = socket.shutdown(std::net::Shutdown::Write);
-                *writer = None;
-            }
+        let bytes: Vec<u8> = packets.iter().flatten().flat_map(|v| v.to_be_bytes()).collect();
+        let Ok(mut writer) = self.writer.try_lock() else { return false };
+        let Some(socket) = writer.as_ref() else { return false };
+        // Linux MSG_DONTWAIT | MSG_NOSIGNAL. Never queue input on the title thread.
+        let count = unsafe { send(socket.as_raw_fd(), bytes.as_ptr(), bytes.len(), 0x40 | 0x4000) };
+        if count == bytes.len() as isize {
+            return true;
         }
+        let full = count < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock;
+        if vital || !full {
+            let _ = socket.shutdown(std::net::Shutdown::Write);
+            *writer = None;
+        }
+        false
     }
 }
 impl Drop for Live {

@@ -7,6 +7,7 @@ from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
 from private_adb import private_adb
 import contextlib
+import json
 import mmap
 import os
 import re
@@ -157,6 +158,112 @@ class Rotation:
             shell(f"cmd window user-rotation lock {1 - sideways}; cmd window fixed-to-user-rotation enabled")
 
 
+class Controls:
+    """The player's keyboard and controller while the large window is open.
+
+    Keys go to the emulator's own keyboard. The controller is a virtual input
+    device made by Android's `uinput` tool; it disappears when that tool ends.
+    """
+    BUTTONS = {0: 315, 1: 314, 2: 304, 3: 305, 4: 307, 5: 308, 10: 310, 11: 311, 12: 317, 13: 318}
+    AXES = {1: 0, 2: 1, 3: 3, 4: 4, 5: 2, 6: 5}
+    HATS = {17: (6, 7), 16: (8, 9)}
+
+    def __init__(self, stub, metadata):
+        self._stub, self._metadata = stub, metadata
+        self._keys = set()
+        self._pad = None
+        self._state = [0] * 7
+        self._wanted = list(self._state)
+        self._ready = 0
+        self._used = False
+        self.open = False
+
+    def _key(self, code, down):
+        kind = pb.KeyboardEvent.keydown if down else pb.KeyboardEvent.keyup
+        self._stub.sendKey(pb.KeyboardEvent(codeType=pb.KeyboardEvent.Evdev, eventType=kind, keyCode=code),
+                           metadata=self._metadata, timeout=1)
+
+    def key(self, code, down):
+        if not self.open or not 0 < code < 128 or (code in self._keys) == bool(down):
+            return
+        (self._keys.add if down else self._keys.discard)(code)
+        self._key(code, down)
+
+    def pad(self, field, value):
+        if self.open and field < len(self._wanted):
+            self._wanted[field] = value
+            self._used = True
+
+    def _write(self, **command):
+        self._pad.stdin.write((json.dumps({"id": 1, **command}) + "\n").encode())
+        self._pad.stdin.flush()
+
+    def _connect(self):
+        self._pad = subprocess.Popen([*ADB[:-1], "shell", "-T", "uinput -"], stdin=subprocess.PIPE,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        def axis(code, low, high, flat=0):
+            return {"code": code, "info": {"value": 0, "minimum": low, "maximum": high,
+                                           "fuzz": 0, "flat": flat, "resolution": 0}}
+        # These ids select Android's stock layout for a common USB controller.
+        self._write(command="register", name="FruitBridge Controller", vid=0x045e, pid=0x028e, bus="usb",
+                    configuration=[{"type": 100, "data": [1, 3]},
+                                   {"type": 101, "data": sorted([*self.BUTTONS.values(), 316])},
+                                   {"type": 103, "data": [0, 1, 2, 3, 4, 5, 16, 17]}],
+                    abs_info=[*(axis(code, -32768, 32767, 128) for code in (0, 1, 3, 4)),
+                              *(axis(code, 0, 255) for code in (2, 5)), *(axis(code, -1, 1) for code in (16, 17))])
+        # Android needs a moment to open the new device; earlier events are lost.
+        self._ready = time.monotonic() + 1
+
+    def flush(self):
+        """Send the controller's changes since the last call as one report."""
+        if not self.open or self._wanted == self._state and self._pad is not None:
+            return
+        if self._pad is None:
+            if not self._used:
+                return
+            self._connect()
+        if time.monotonic() < self._ready or self._pad.poll() is not None:
+            return
+        old, new = self._state, self._wanted
+        events = []
+        for bit, code in self.BUTTONS.items():
+            if (old[0] ^ new[0]) >> bit & 1:
+                events += [1, code, new[0] >> bit & 1]
+        for code, (low, high) in self.HATS.items():
+            before, after = ((v[0] >> high & 1) - (v[0] >> low & 1) for v in (old, new))
+            if before != after:
+                events += [3, code, after]
+        for field, code in self.AXES.items():
+            if old[field] != new[field]:
+                value = new[field]
+                events += [3, code, value - 65536 if field < 5 and value > 32767 else value]
+        self._state = list(new)
+        if events:
+            with contextlib.suppress(OSError):
+                self._write(command="inject", events=[*events, 0, 0, 0])
+
+    def mode(self, on):
+        if on:
+            self.open = True
+            return
+        self.open = False
+        for code in self._keys:
+            with contextlib.suppress(grpc.RpcError):
+                self._key(code, False)
+        self._keys.clear()
+        self._used = False
+        self._state, self._wanted = [0] * 7, [0] * 7
+        if self._pad is not None:
+            with contextlib.suppress(OSError):
+                self._pad.stdin.close()
+            try:
+                self._pad.wait(2)
+            except subprocess.TimeoutExpired:
+                self._pad.kill()
+                self._pad.wait()
+            self._pad = None
+
+
 @contextlib.contextmanager
 def guest():
     profile_file = LAB / "active-profile"
@@ -238,6 +345,7 @@ def guest():
 def stream(client, stub, metadata, rotation):
     pending = bytearray()
     last_touch = None
+    controls = Controls(stub, metadata)
 
     def touch(x, y, pressure):
         event = pb.TouchEvent(touches=[pb.Touch(x=x, y=y, pressure=pressure, identifier=0)])
@@ -267,6 +375,15 @@ def stream(client, stub, metadata, rotation):
                             if action == 6 and x == y == 0:
                                 volume.submit(rotation.flip)
                                 continue
+                            if action == 7:
+                                controls.key(x, y)
+                                continue
+                            if action == 8:
+                                controls.pad(x, y)
+                                continue
+                            if action == 9:
+                                controls.mode(x == 1)
+                                continue
                             if x >= WIDTH or y >= HEIGHT or action > 3:
                                 raise ValueError("Invalid touch packet")
                             if action == 0 or (last_touch is not None and action == 2):
@@ -275,6 +392,7 @@ def stream(client, stub, metadata, rotation):
                             elif last_touch is not None and action in (1, 3):
                                 touch(*(last_touch if action == 3 else (x, y)), 0)
                                 last_touch = None
+                    controls.flush()
                     if time.monotonic() >= deadline:
                         deadline = time.monotonic() + 1/30
                         frame = stub.getScreenshot(request, metadata=metadata, timeout=2)
@@ -284,6 +402,7 @@ def stream(client, stub, metadata, rotation):
                         pixels[3] = 255 - rotation.turn
                         client.sendall(pixels)
             finally:
+                controls.mode(False)
                 if last_touch is not None:
                     touch(*last_touch, 0)
 

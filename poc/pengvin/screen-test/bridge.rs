@@ -1,8 +1,9 @@
 mod camera;
 mod live;
+mod play;
 use pengvin_mod::actions::{ActionFn, ActionId, KeyChord, PadChord};
 use pengvin_mod::config::ConfigId;
-use pengvin_mod::input::PAD_DPAD_UP;
+use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE, PAD_DPAD_UP, Pad};
 use pengvin_mod::screens::{ScreenPoint, ScreenWatcher};
 use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel, NativeMod};
@@ -14,6 +15,7 @@ unsafe extern "C" {
     fn fruitbridge_ui_retry();
     fn fruitbridge_ui_boot_failed();
     fn fruitbridge_ui_mode_menu();
+    fn fruitbridge_ui_large(on: bool);
     fn fruitbridge_ui_selfie(on: bool, shift: f32);
     fn vise_plugin_shutdown(host: *const c_void);
 }
@@ -132,6 +134,9 @@ struct Trial {
     upright: Vec<u8>,
     turn: u8,
     cursor: Option<(u16, u16)>,
+    cursor_before: bool,
+    /// When the mouse last moved in the large window.
+    pointed: Option<Instant>,
     dirty: bool,
     held: bool,
     press: bool,
@@ -166,7 +171,8 @@ const MICROPHONE: usize = 5;
 const TOUCH: usize = 6;
 const MODE_MENU: usize = 7;
 const ROTATE: usize = 8;
-const ACTION_COUNT: usize = 9;
+const LARGE: usize = 9;
+const ACTION_COUNT: usize = 10;
 
 struct Probe {
     host: Host,
@@ -179,6 +185,11 @@ struct Probe {
     window: AtomicBool,
     lens: AtomicU8,
     floating: Mutex<Floating>,
+    /// The large window is open and Android owns every control.
+    large: AtomicBool,
+    /// Asked for by the key or the controller; the next tick acts on it.
+    toggle_large: AtomicBool,
+    pads: Mutex<play::Pads>,
 }
 
 impl Probe {
@@ -188,7 +199,7 @@ impl Probe {
         let visible = ANDROID_PAGE.load(Ordering::Acquire) && !INPUT_PAUSED.load(Ordering::Acquire)
             && MATCH.lock().unwrap().virtual_mode;
         self.follow_lens(visible);
-        let window = self.selfie.load(Ordering::Acquire) || (visible && sideways());
+        let window = self.selfie.load(Ordering::Acquire) || (visible && (sideways() || self.large()));
         live::UPRIGHT.store(window, Ordering::Release);
         self.window.store(window, Ordering::Release);
     }
@@ -238,8 +249,61 @@ impl Probe {
         }
     }
 
-    fn camera_open(&self) -> bool {
-        self.lens.load(Ordering::Acquire) != camera::CLOSED
+    fn large(&self) -> bool {
+        self.large.load(Ordering::Acquire)
+    }
+    /// Open or close the large window, and keep the game's controls away while it
+    /// is open. Everything that ends the Android picture also ends this mode.
+    fn update_large(&self) {
+        let input = self.host.input();
+        let toggle = self.toggle_large.swap(false, Ordering::AcqRel);
+        let usable = self.action_available(LARGE);
+        if self.large() {
+            if toggle || !usable {
+                self.set_large(false);
+            }
+        } else if toggle && usable && input.focus(true) {
+            self.set_large(true);
+        }
+        if self.large() {
+            input.block_title(BLOCK_KEYBOARD | BLOCK_MOUSE | BLOCK_ALL_PAD);
+        } else if self.pads.lock().unwrap().draining {
+            input.block_title(BLOCK_ALL_PAD);
+        }
+    }
+    fn set_large(&self, on: bool) {
+        {
+            let mut t = self.trial.lock().unwrap();
+            if let Some(live) = &t.live {
+                if t.press {
+                    live.gesture([3, 0, 0]);
+                }
+                // Closing releases every key and removes the controller.
+                live.gesture([play::MODE, u16::from(on), 0]);
+            }
+            t.press = false;
+            t.dirty = true;
+            if on {
+                t.cursor_before = t.cursor.is_some();
+                t.cursor = t.cursor.or(Some((256, 512)));
+                t.pointed = Some(Instant::now());
+            } else if !t.cursor_before {
+                t.cursor = None;
+            }
+        }
+        let draining = !on && (0..4).any(|slot| self.host.input().pad_state(slot)
+            .is_some_and(|pad| play::Pads::holds_sticks(pad.buttons)));
+        *self.pads.lock().unwrap() = play::Pads::new(draining);
+        self.large.store(on, Ordering::Release);
+        if !on {
+            self.host.input().focus(false);
+        }
+        unsafe { fruitbridge_ui_large(on) };
+        self.host.log(LogLevel::Info, if on {
+            "FruitBridge: large window opened, controls go to Android"
+        } else {
+            "FruitBridge: large window closed, controls back to the game"
+        });
     }
 
     fn media_path(&self, action: usize) -> Option<std::path::PathBuf> {
@@ -258,13 +322,19 @@ impl Probe {
         }
         match action {
             MODE_MENU => ANDROID_PAGE.load(Ordering::Acquire),
-            TOUCH | ROTATE => {
+            TOUCH | ROTATE | LARGE => {
                 let t = self.trial.lock().unwrap();
                 let m = MATCH.lock().unwrap();
                 m.active && !m.ambiguous && m.generation == t.generation && !t.cached.is_empty()
                     && (action == TOUCH || m.virtual_mode)
             }
             _ => self.media_path(action).is_some(),
+        }
+    }
+
+    fn send_key(&self, code: u16, down: bool) {
+        if let Some(live) = &self.trial.lock().unwrap().live {
+            live.gesture([play::KEY, code, u16::from(down)]);
         }
     }
 
@@ -287,7 +357,12 @@ impl Probe {
 // below only consumes a chord when FruitBridge can actually use it.
 unsafe extern "C" fn invoke_action<const ACTION: usize>(user: usize, _: ActionId) {
     let probe = unsafe { &*(user as *const Probe) };
-    if !probe.action_available(ACTION) {
+    // The large window leaves only its own key to FruitBridge.
+    if !probe.action_available(ACTION) || (probe.large() && ACTION != LARGE) {
+        return;
+    }
+    if ACTION == LARGE {
+        probe.toggle_large.store(true, Ordering::Release);
         return;
     }
     if ACTION == TOUCH {
@@ -358,6 +433,9 @@ impl NativeMod for Probe {
             window: AtomicBool::new(false),
             lens: AtomicU8::new(camera::CLOSED),
             floating: Mutex::default(),
+            large: AtomicBool::new(false),
+            toggle_large: AtomicBool::new(false),
+            pads: Mutex::default(),
         })
     }
     fn register(&self, host: Host) -> Result<(), String> {
@@ -397,6 +475,7 @@ impl NativeMod for Probe {
             ("touch-cursor", "Toggle Android touch cursor", 0x38, PadChord::UNBOUND, invoke_action::<TOUCH>),
             ("mode-menu", "Return to FruitBridge mode menu", 0x09, PadChord::new(PAD_DPAD_UP), invoke_action::<MODE_MENU>),
             ("rotate", "Rotate Android screen", 0x39, PadChord::UNBOUND, invoke_action::<ROTATE>),
+            ("large-window", "Large Android window with controls", 0x30, PadChord::UNBOUND, invoke_action::<LARGE>),
         ];
         let mut ids = [0; ACTION_COUNT];
         for (index, (id, label, key, pad, callback)) in actions.into_iter().enumerate() {
@@ -417,10 +496,12 @@ impl NativeMod for Probe {
             f.picture = 0;
             return;
         }
+        let large = self.large();
         let mut cursor = None;
         // Keep the previous picture when the title thread is using the frame.
         if let Ok(t) = self.trial.try_lock() {
-            cursor = t.cursor;
+            // A controller game should not keep a pointer on top of it.
+            cursor = t.cursor.filter(|_| !large || t.pointed.is_some_and(|at| at.elapsed().as_secs() < 3));
             if t.upright.len() == 512 * 1024 * 4 && f.picture != t.picture {
                 let size = if t.turn & 1 == 1 { (1024, 512) } else { (512, 1024) };
                 if f.size != size && let Some(id) = f.canvas.take() {
@@ -437,7 +518,7 @@ impl NativeMod for Probe {
             }
         }
         let Some(id) = f.canvas else { return };
-        let [x, y, w, h] = camera::window(surface.width, surface.height, f.turn & 1 == 1, self.camera_open());
+        let [x, y, w, h] = camera::window(surface.width, surface.height, f.turn & 1 == 1, large);
         let edge = surface.height * 0.006;
         surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], edge * 2.0);
         surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
@@ -456,7 +537,11 @@ impl NativeMod for Probe {
         // when the provider closes or the modifier is released mid-press.
         let mut held = self.consumed.lock().unwrap();
         if !down {
-            return std::mem::replace(&mut held[vk as usize], false);
+            let owned = std::mem::replace(&mut held[vk as usize], false);
+            if self.large() && let Some(code) = play::key_code(vk) {
+                self.send_key(code, false);
+            }
+            return owned;
         }
         if repeats != 0 {
             return held[vk as usize];
@@ -465,21 +550,59 @@ impl NativeMod for Probe {
         let Some(ids) = self.actions.get() else { return false };
         let chord = KeyChord::new(vk, modifiers);
         for (action, id) in ids.iter().enumerate() {
-            if self.host.actions_ext().get_binding(*id).is_some_and(|(key, _)| key == chord)
+            if (!self.large() || action == LARGE)
+                && self.host.actions_ext().get_binding(*id).is_some_and(|(key, _)| key == chord)
                 && self.action_available(action)
             {
                 held[vk as usize] = true;
                 return true;
             }
         }
+        if self.large() {
+            held[vk as usize] = true;
+            if let Some(code) = play::key_code(vk) {
+                self.send_key(code, true);
+            }
+            return true;
+        }
         false
+    }
+    const HAS_GAMEPAD_LISTENER: bool = true;
+    fn on_gamepad(&self, slot: u32, connected: bool, pad: &mut Pad) -> u32 {
+        let mut pads = self.pads.lock().unwrap();
+        if !self.large() {
+            if pads.draining {
+                let held = (0..4).any(|slot| self.host.input().pad_state(slot)
+                    .is_some_and(|pad| play::Pads::holds_sticks(pad.buttons)));
+                pads.draining = held;
+                return u32::MAX;
+            }
+            return 0;
+        }
+        let now = Instant::now();
+        let state = if connected { play::pad_state(pad) } else { Default::default() };
+        if (connected || pads.follows(slot))
+            && let Some(news) = pads.news(slot, state, now)
+            && let Ok(t) = self.trial.try_lock()
+            && t.live.as_ref().is_some_and(|live| live.send(&news, false))
+        {
+            pads.delivered(state, now);
+        }
+        if connected && pads.leaving(slot, pad.buttons, now) {
+            self.toggle_large.store(true, Ordering::Release);
+        }
+        u32::MAX
     }
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, _: i32) -> bool {
         let mut t = self.trial.lock().unwrap();
         let pressed = buttons & 1 != 0;
         let previous = t.held;
         t.held = pressed;
-        let Some((x, y)) = t.cursor else { return false };
+        let large = self.large();
+        let Some((x, y)) = t.cursor else { return large };
+        if large && (dx != 0 || dy != 0 || pressed) {
+            t.pointed = Some(Instant::now());
+        }
         let m = MATCH.lock().unwrap();
         if INPUT_PAUSED.load(Ordering::Acquire)
             || !m.active
@@ -525,6 +648,7 @@ impl NativeMod for Probe {
         true
     }
     fn tick(&self, _: u32, _: f64, _: bool) {
+        self.update_large();
         self.update_cameras();
         let (generation, active, id, ambiguous, virtual_mode) = {
             let m = MATCH.lock().unwrap();
@@ -740,6 +864,9 @@ impl NativeMod for Probe {
         );
     }
     fn shutdown(&self) {
+        if self.large() {
+            self.set_large(false);
+        }
         fruitbridge_screen_active(0);
         self.selfie.store(false, Ordering::Release);
         self.window.store(false, Ordering::Release);

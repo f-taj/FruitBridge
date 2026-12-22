@@ -19,7 +19,7 @@ FILES = [
     "distribution/pengvin/virtual-wheels.json",
     "references/VISE/LICENSE", "assets/fruitbridge-icon.png", "assets/fruitbridge-icon-256.png",
     "poc/pengvin/mod.toml", *["poc/pengvin/"+n for n in build.HELPERS],
-    *["poc/pengvin/screen-test/"+n for n in ("bridge.rs","live.rs","camera.rs","probe.cpp","fruitbridge_bars.luau")],
+    *["poc/pengvin/screen-test/"+n for n in ("bridge.rs","live.rs","camera.rs","play.rs","probe.cpp","fruitbridge_bars.luau")],
 ]
 
 

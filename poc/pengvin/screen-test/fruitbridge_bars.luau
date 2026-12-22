@@ -35,6 +35,19 @@ end)
 vise.events.on("fruitbridge.setup.required", function(payload)
     if session and type(payload) == "table" then session.setupRequired = payload.missing end
 end)
+-- In the large window Android owns the keys and the controller, so Back, Escape
+-- and B must not close the app here. After it closes, wait until they are up.
+local large, leaving = false, false
+vise.events.on("fruitbridge.window.large", function(p)
+    large = type(p) == "table" and p.on == true
+    leaving = not large
+end)
+local function closeAsked()
+    local held = vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B")
+    if large then return false end
+    if leaving then leaving = held; return false end
+    return held
+end
 vise.events.on("fruitbridge.control.menu", function()
     if session and selected then
         selected = nil
@@ -146,29 +159,29 @@ local function updateSelfie(dt)
     if not x or not rx or length < .1 then endSelfie(); return end
     fx, fy = fx/length, fy/length
     -- Everything below is relative to the character: right, ahead and up.
-    -- The gaze stays on the handset, so the lens goes on that line, in front of
-    -- the hand. Without a usable hand position it is straight ahead.
-    local gr, ga, gu, reach = 0, .98, -.2, .4
+    -- The gaze stays on the handset, held to the left of the hand's own position,
+    -- so the lens goes on that line. It also keeps the fingers out of the way.
+    -- Without a usable hand position it is straight ahead.
+    local gr, ga, gu = 0, .98, -.2
     local hx, hy, hz = bonePosition(ped, "PH_R_Hand")
     if hx then
-        local r, a, u = (hx-x)*fy - (hy-y)*fx, (hx-x)*fx + (hy-y)*fy, hz-z + .05
+        local r, a, u = (hx-x)*fy - (hy-y)*fx - .08, (hx-x)*fx + (hy-y)*fy, hz-z + .06
         local distance = math.sqrt(r*r + a*a + u*u)
-        if distance > .22 and distance < 1 and a/distance > .4 then
+        if distance > .2 and distance < 1 and a/distance > .4 then
             gr, ga, gu = r/distance, a/distance, u/distance
-            reach = math.clamp(distance - .06, .27, .45)
         end
     end
-    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz, gr=gr, ga=ga, gu=gu, reach=reach}
+    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz, gr=gr, ga=ga, gu=gu}
     local at = selfie.at or now
     -- Follow only slow changes of posture; the engine carries the camera along.
     local blend = math.min(1, dt*2.5)
     for key, value in now do at[key] += (value-at[key])*blend end
     selfie.at = at
-    -- Keep the head the same size at any arm length.
-    local half = math.clamp(math.atan(.19/at.reach), math.rad(20), math.rad(36))
+    -- Nearer than this the lens can end up inside the head while walking.
+    local reach, half = .52, math.rad(20)
     if not selfie.cam then
         local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
-            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*at.reach, y + fy*at.reach, z, 0, 0, math.atan2(fx, -fy), math.deg(half*2), true, 2)
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*reach, y + fy*reach, z, 0, 0, math.atan2(fx, -fy), math.deg(half*2), true, 2)
         if not cam or cam == 0 or cam == -1 then
             selfie.wanted = false
             vise.log("FruitBridge: selfie camera unavailable")
@@ -179,10 +192,10 @@ local function updateSelfie(dt)
     -- The engine moves and aims the camera with the character in the same frame.
     -- Doing that from this script trails by a frame and shakes while walking.
     invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", selfie.cam, ped,
-        at.right + at.gr*at.reach, at.ahead + at.ga*at.reach, at.up + at.gu*at.reach, true)
+        at.right + at.gr*reach, at.ahead + at.ga*reach, at.up + at.gu*reach, true)
     -- Aiming right of the face moves it left on the screen.
     local flat = math.max(.1, math.sqrt(at.gr*at.gr + at.ga*at.ga))
-    local aside = selfie.shift*math.tan(half)*at.reach
+    local aside = selfie.shift*math.tan(half)*reach
     invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", selfie.cam, ped,
         at.right - at.ga/flat*aside, at.ahead + at.gr/flat*aside, at.up, true)
     if not selfie.shown then
@@ -193,7 +206,7 @@ local function updateSelfie(dt)
             selfie.hidden = session.entity
             invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", selfie.hidden, false)
         end
-        vise.log(string.format("FruitBridge: selfie camera opened, gaze %.2f %.2f %.2f reach %.2f", at.gr, at.ga, at.gu, at.reach))
+        vise.log(string.format("FruitBridge: selfie camera opened, gaze %.2f %.2f %.2f reach %.2f", at.gr, at.ga, at.gu, reach))
     end
 end
 local vehicle, entry = nil, 0
@@ -303,9 +316,10 @@ local function draw(dt)
                 text("Tab / D-pad up   Mode menu",left,639,23,ink,false)
                 text("8   Toggle touch cursor",left,687,23,ink,false)
                 text("9   Rotate Android screen",left,735,23,ink,false)
-                text("3   Volume down     4   Volume up",left,783,23,ink,false)
-                text("F5   Toggle virtual microphone",left,831,23,ink,false)
+                text("0   Large window, plays with your controls",left,783,23,ink,false)
+                text("3   Volume down     4   Volume up",left,831,23,ink,false)
                 text("5 Previous   6 Play/pause   7 Next",left,879,22,ink,false)
+                text("F5   Toggle virtual microphone",left,915,22,ink,false)
             end
             text("Vibe coded by ftaj",left,948,20,muted,false)
             if version:sub(1,1) ~= "@" then Draw.text("v"..version,w-left,948,{size=20,color=muted,align="right"}) end
@@ -373,7 +387,7 @@ vise.on_tick(function(dt)
     if opened and opened > 0 and not session then session = {elapsed=0, frames=0} end
     local s = session
     if not s then return end
-    if not phone.is_open() or vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    if not phone.is_open() or closeAsked() then close(); return end
     if s.paused then
         s.paused = false
         s.keysReady = false

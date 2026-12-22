@@ -27,6 +27,9 @@ extern "C" void fruitbridge_ui_selfie(bool on, float shift) {
         + R"(,"shift":)" + std::to_string(static_cast<int>(shift * 1000.0f)) + "}";
     vise::Host(display_host).emit_event("fruitbridge.camera.selfie", payload.c_str());
 }
+extern "C" void fruitbridge_ui_large(bool on) {
+    if (display_host) vise::Host(display_host).emit_event("fruitbridge.window.large", on ? R"({"on":true})" : R"({"on":false})");
+}
 extern "C" void fruitbridge_ui_retry() {
     if (display_host) vise::Host(display_host).emit_event("fruitbridge.display.retry", "{}");
 }
