@@ -117,3 +117,9 @@ The candidate package installed in an isolated PengVIn configuration and both na
 Candidate library SHA256 values:
 - libfruitbridge.so: f5594350ecf93bb29f6ead00ca8170f80a508cf0eaf3d193319cb2571139f74b
 - libfruitbridge_supervisor.so: 351aaa8a966dfb73f1814f7a19acc81c26ce18f876719b6435fc9e5948b44db3
+
+### Owner test and follow-up
+
+The owner confirmed the new hotkeys and reported two failures. Physical Android failed before video startup because direct_touch.py imported touch.py, which the package allowlist omitted. The dependency is restored and the extracted helper import passes. The isolated installation received only that missing source file, allowing a subsequent USB test without changing the compiled libraries.
+
+For the virtual call, the owner reported that reception quality was good in Fluxer web but outgoing voice stopped after a short time in both the browser and native app. The native app's call playback sounded poor. During a failed web call, the guest microphone gate remained enabled, the verified Corsair capture and private input playback streams remained active, and QEMU's capture stream remained uncorked. The Android voice-communication input thread read frames continuously at 8 kHz. A private-monitor amplitude check and Android HAL signal-power history showed voice reaching Android (approximately -20 to -29 dBFS in voiced blocks) without storing audio. The owner noted a brief recovery when toggling mute within Fluxer. These observations locate the reported loss downstream of the verified host-to-guest transport. Fluxer's official noise-suppression guide describes speech cutoffs and provides a Direct input option; a controlled application setting comparison was requested. No application compatibility claim is made yet.
