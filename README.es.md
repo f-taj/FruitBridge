@@ -8,6 +8,14 @@ Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas
 
 FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
+## Novedades de la 0.1.6
+
+- **El móvil 3D gira en horizontal** (experimental). Cuando una app de Android se pone en horizontal, el móvil gira en la mano del personaje y la imagen lo llena. Funciona con Android virtual y físico. El giro está adaptado de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6), de FaZeBuns. Para volver a la ventana flotante pequeña, apaga **Turn the 3D phone for landscape apps** en Settings → PengVIn → Mods → FruitBridge.
+- **La ventana grande ahora se abre con F12** en lugar de 0, para que puedas escribir ceros en Android. Si asignaste otra tecla, se conserva.
+- **Corregido:** Android virtual se cerraba al arrancar si FFmpeg no tenía codificador H.264. Ahora arranca sin las cámaras.
+
+Las imágenes siguientes son de la 0.1.5 y aún muestran la tecla anterior.
+
 ## Novedades de la 0.1.5
 
 **FruitBridge sigue siendo experimental.** Lee [lo que todavía no funciona](#lo-que-todavía-no-funciona) antes de instalarlo. Todo lo de esta tabla es para **Android virtual**.
@@ -34,8 +42,8 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 | Novedad | Tecla | Cómo funciona |
 |---|---|---|
-| **Ventana grande con tus controles** | **0** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **0** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
-| **Apps en horizontal** | **9** | Los vídeos a pantalla completa y otras apps horizontales se abren solos en una ventana pequeña a la derecha. Pulsa **9** para girar a mano, y otra vez para volver. |
+| **Ventana grande con tus controles** | **F12** | Abre Android en una ventana grande y centrada. El teclado, el ratón y el mando pasan a Android y dejan de mover el juego. Android ve un mando real. Funciona en vertical y horizontal. Para salir pulsa **F12** otra vez, o mantén pulsados **los dos sticks (L3 + R3) 4 segundos**. |
+| **Apps en horizontal** | **9** | El móvil 3D gira en horizontal con los vídeos a pantalla completa y otras apps horizontales. Pulsa **9** para girar a mano, y otra vez para volver. |
 | **Cámara selfie** (muy experimental) | ninguna | Pensada para videollamadas. Abre una app de Android que use la cámara frontal. Verá a tu personaje, y Android pasa a una ventana flotante a la derecha para que puedas seguir usándolo. |
 | **Cámara trasera** (muy experimental) | ninguna | Pensada para videollamadas. La cámara trasera muestra el juego, como si compartieras pantalla. Android se pone en horizontal solo mientras está abierta. |
 | **Indicador de micrófono** | **F5** | Muestra en pantalla **MIC ON** con el nivel, **MIC ON - NO SOUND** (no entra sonido) o **MIC OFF**. |
@@ -141,7 +149,7 @@ Estos son los controles predeterminados. Usa los números de la fila superior de
 | **6** | Pausar/reanudar la reproducción. |
 | **7** | Canción siguiente. |
 | **9** | Girar la pantalla de Android virtual. Pulsa otra vez para volver a la orientación de la app. |
-| **0** | Abrir Android virtual en una ventana grande que toma el teclado, el ratón y el mando. Pulsa otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. |
+| **F12** | Abrir Android virtual en una ventana grande que toma el teclado, el ratón y el mando. Pulsa otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. |
 | **F5** | Activar o silenciar el micrófono virtual con Android visible. Silenciarlo con iFruit guardado. |
 | Control habitual de volver/guardar iFruit | Cerrar el teléfono manteniendo el proveedor Android activo. |
 
@@ -199,7 +207,7 @@ Selector de modos de FruitBridge.
 
 **¿Solo ves una barra al escribir en Android virtual?** Desactiva la barra de herramientas del teclado físico en Gboard. [Pasos para mostrar el teclado táctil](INSTALL.es.md#gboard-solo-muestra-una-barra-al-tocar-un-campo-de-texto).
 
-**Juegos Android:** Jugué a Minecraft en la ventana grande (**0**) con el mando, y a Subway Surfers en la 0.1.4. El soporte para juegos sigue en desarrollo y la compatibilidad con el emulador varía según el título. En el modo físico, los juegos se ejecutan en tu propio móvil.
+**Juegos Android:** Jugué a Minecraft en la ventana grande (**F12**) con el mando, y a Subway Surfers en la 0.1.4. El soporte para juegos sigue en desarrollo y la compatibilidad con el emulador varía según el título. En el modo físico, los juegos se ejecutan en tu propio móvil.
 
 Probé la configuración de referencia en Nobara con PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y Radeon RX 9070 XT. Ambos modos funcionaron en esa configuración. Durante las pruebas de 0.1.4 confirmé ambos modos, el toque, el audio USB, los atajos configurables, el brillo y la navegación del menú de pausa. El objetivo de vídeo Android es 30 FPS. La autenticación completa de Google aún no se ha comprobado. [Resultados](PENGVIN-ACCEPTANCE.md)
 

@@ -1,4 +1,5 @@
 mod camera;
+mod handset;
 mod live;
 mod play;
 use pengvin_mod::actions::{ActionFn, ActionId, KeyChord, PadChord};
@@ -44,6 +45,9 @@ static TURN: AtomicU8 = AtomicU8::new(0);
 fn sideways() -> bool { TURN.load(Ordering::Acquire) & 1 == 1 }
 static KEEP_CALLS: AtomicBool = AtomicBool::new(false);
 static CAMERAS: AtomicBool = AtomicBool::new(true);
+static TURN_HANDSET: AtomicBool = AtomicBool::new(true);
+/// Asked for by the script: the phone's reference, or None once it is put away.
+static HANDSET: Mutex<Option<Option<[u64; 2]>>> = Mutex::new(None);
 static INPUT_PAUSED: AtomicBool = AtomicBool::new(false);
 
 #[unsafe(no_mangle)]
@@ -72,6 +76,20 @@ extern "C" fn fruitbridge_screen_active(mode: i32) {
     m.virtual_mode = mode == 2;
     m.screen = None;
     m.ambiguous = false;
+}
+/// The payload carries the phone's 16-byte reference as hexadecimal, or nothing.
+#[unsafe(no_mangle)]
+extern "C" fn fruitbridge_handset(data: *const u8, len: usize) {
+    if data.is_null() || len > 256 { return; }
+    let payload = unsafe { std::slice::from_raw_parts(data, len) };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(payload) else { return };
+    *HANDSET.lock().unwrap() = Some(value["ref"].as_str().and_then(handset_reference));
+}
+fn handset_reference(hex: &str) -> Option<[u64; 2]> {
+    if hex.len() != 32 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) { return None; }
+    // Printed byte by byte; the game keeps both halves little-endian.
+    let half = |part: &str| u64::from_str_radix(part, 16).ok().map(u64::swap_bytes);
+    Some([half(&hex[..16])?, half(&hex[16..])?])
 }
 #[unsafe(no_mangle)]
 extern "C" fn fruitbridge_pick_microphone(data: *const u8, len: usize) {
@@ -156,6 +174,14 @@ struct Cameras {
     sideways: bool,
 }
 #[derive(Default)]
+struct Handset {
+    hook: Option<u64>,
+    /// Current turn, from -1 to 1, and when it last moved.
+    turn: f32,
+    moved: Option<Instant>,
+    reported: bool,
+}
+#[derive(Default)]
 struct Floating {
     canvas: Option<u32>,
     size: (u32, u32),
@@ -185,6 +211,9 @@ struct Probe {
     window: AtomicBool,
     lens: AtomicU8,
     floating: Mutex<Floating>,
+    handset: Mutex<Handset>,
+    /// The 3D phone itself shows the landscape picture.
+    turned: AtomicBool,
     /// The large window is open and Android owns every control.
     large: AtomicBool,
     /// Asked for by the key or the controller; the next tick acts on it.
@@ -267,12 +296,49 @@ impl Probe {
     /// Follow the lens an Android app has open. The rear lens shares the whole
     /// game; the front lens turns the view into a selfie while the handset is up.
     fn update_cameras(&self) {
-        let visible = ANDROID_PAGE.load(Ordering::Acquire) && !INPUT_PAUSED.load(Ordering::Acquire)
-            && MATCH.lock().unwrap().virtual_mode;
-        self.follow_lens(visible);
-        let window = self.selfie.load(Ordering::Acquire) || (visible && (sideways() || self.large()));
+        let visible = ANDROID_PAGE.load(Ordering::Acquire) && !INPUT_PAUSED.load(Ordering::Acquire);
+        let virtual_mode = MATCH.lock().unwrap().virtual_mode;
+        self.follow_lens(visible && virtual_mode);
+        self.turn_handset(visible);
+        let turned = self.turned.load(Ordering::Acquire);
+        let window = self.selfie.load(Ordering::Acquire)
+            || (visible && ((sideways() && !turned) || self.large()));
         live::UPRIGHT.store(window, Ordering::Release);
         self.window.store(window, Ordering::Release);
+    }
+    /// Turn the 3D phone with Android's screen. Without the hook, or with the
+    /// setting off, landscape pictures use the floating window instead.
+    fn turn_handset(&self, visible: bool) {
+        let mut h = self.handset.lock().unwrap();
+        if h.hook.is_none() {
+            return;
+        }
+        if let Some(reference) = HANDSET.lock().unwrap().take() {
+            let found = handset::track(self.host, reference);
+            if reference.is_some() {
+                self.host.log(LogLevel::Info, if found {
+                    "FruitBridge: 3D phone found"
+                } else {
+                    "FruitBridge: 3D phone not found; using the floating window"
+                });
+            }
+        }
+        let usable = visible && handset::tracked() && TURN_HANDSET.load(Ordering::Acquire);
+        self.turned.store(usable && sideways(), Ordering::Release);
+        let target = match TURN.load(Ordering::Acquire) {
+            1 if usable => 1.0,
+            3 if usable => -1.0,
+            _ => 0.0,
+        };
+        let now = Instant::now();
+        let elapsed = h.moved.replace(now).map_or(0.0, |at| now.duration_since(at).as_secs_f32().min(0.1));
+        let step = elapsed / 0.26;
+        h.turn += (target - h.turn).clamp(-step, step);
+        handset::set_turn(h.turn);
+        if !h.reported && handset::turned() > 0 {
+            h.reported = true;
+            self.host.log(LogLevel::Info, "FruitBridge: 3D phone turned sideways");
+        }
     }
     fn follow_lens(&self, visible: bool) {
         let mut c = self.cameras.lock().unwrap();
@@ -480,6 +546,10 @@ unsafe extern "C" fn change_cameras(_: usize, _: ConfigId, on: bool) {
     CAMERAS.store(on, Ordering::Release);
 }
 
+unsafe extern "C" fn change_turn_handset(_: usize, _: ConfigId, on: bool) {
+    TURN_HANDSET.store(on, Ordering::Release);
+}
+
 unsafe extern "C" fn change_brightness(_: usize, _: ConfigId, percent: i64) {
     live::set_brightness(percent);
 }
@@ -504,6 +574,8 @@ impl NativeMod for Probe {
             window: AtomicBool::new(false),
             lens: AtomicU8::new(camera::CLOSED),
             floating: Mutex::default(),
+            handset: Mutex::default(),
+            turned: AtomicBool::new(false),
             large: AtomicBool::new(false),
             toggle_large: AtomicBool::new(false),
             pads: Mutex::default(),
@@ -530,6 +602,22 @@ impl NativeMod for Probe {
             CAMERAS.store(config.get_bool(id), Ordering::Release);
         }
         if let Some(id) = config.register_bool(
+            "turn_handset",
+            "Turn the 3D phone for landscape apps",
+            "Turn the phone sideways in your character's hand when Android is in landscape. Off uses a small floating window.",
+            true, Some(change_turn_handset), 0,
+        ) {
+            TURN_HANDSET.store(config.get_bool(id), Ordering::Release);
+        }
+        match handset::install(host) {
+            Ok(hook) => {
+                self.handset.lock().unwrap().hook = Some(hook);
+                host.log(LogLevel::Info, "FruitBridge: 3D phone rotation ready");
+            }
+            Err(why) => host.log(LogLevel::Warn, &format!(
+                "FruitBridge: 3D phone rotation unavailable, {why}; using the floating window")),
+        }
+        if let Some(id) = config.register_bool(
             "background_calls",
             "Keep calls in the Android background",
             "While the virtual microphone is on, let Android apps keep recording after you leave them. Applies the next time you turn the microphone on.",
@@ -547,7 +635,7 @@ impl NativeMod for Probe {
             ("touch-cursor", "Toggle Android touch cursor", 0x38, PadChord::UNBOUND, invoke_action::<TOUCH>),
             ("mode-menu", "Return to FruitBridge mode menu", 0x09, PadChord::new(PAD_DPAD_UP), invoke_action::<MODE_MENU>),
             ("rotate", "Rotate Android screen", 0x39, PadChord::UNBOUND, invoke_action::<ROTATE>),
-            ("large-window", "Large Android window with controls", 0x30, PadChord::UNBOUND, invoke_action::<LARGE>),
+            ("large-window", "Large Android window with controls", 0x7B, PadChord::UNBOUND, invoke_action::<LARGE>),
         ];
         let mut ids = [0; ACTION_COUNT];
         for (index, (id, label, key, pad, callback)) in actions.into_iter().enumerate() {
@@ -693,10 +781,11 @@ impl NativeMod for Probe {
             t.dirty = true;
             return false;
         }
-        // The mouse follows what is on screen: turned upright in the window.
+        // The mouse follows what is on screen: the window or the turned phone.
+        let upright = self.window.load(Ordering::Acquire) || self.turned.load(Ordering::Acquire);
         let (dx, dy) = match t.turn {
-            1 if self.window.load(Ordering::Acquire) => (dy.saturating_neg(), dx),
-            3 if self.window.load(Ordering::Acquire) => (dy, dx.saturating_neg()),
+            1 if upright => (dy.saturating_neg(), dx),
+            3 if upright => (dy, dx.saturating_neg()),
             _ => (dx, dy),
         };
         let x = dx.saturating_add(x as i32).clamp(0, 511) as u16;
@@ -944,6 +1033,9 @@ impl NativeMod for Probe {
         fruitbridge_screen_active(0);
         self.selfie.store(false, Ordering::Release);
         self.window.store(false, Ordering::Release);
+        if let Some(hook) = self.handset.lock().unwrap().hook.take() {
+            handset::remove(self.host, hook);
+        }
         if let Some(link) = self.cameras.lock().unwrap().link.take() {
             link.close(self.host);
         }
@@ -956,3 +1048,16 @@ impl NativeMod for Probe {
     }
 }
 pengvin_mod::declare_mod!(Probe);
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_handset_reference_is_read_in_memory_order() {
+        let bytes: Vec<u8> = (1..=16).collect();
+        let hex: String = bytes.iter().map(|b| format!("{b:02X}")).collect();
+        let want = [&bytes[..8], &bytes[8..]].map(|b| u64::from_le_bytes(b.try_into().unwrap()));
+        assert_eq!(super::handset_reference(&hex), Some(want));
+        assert_eq!(super::handset_reference(""), None);
+        assert_eq!(super::handset_reference(&"+1".repeat(16)), None);
+    }
+}

@@ -2,7 +2,7 @@
 
 **ftaj** (GitHub account **f-taj**) conceived this personal project, directed AI-assisted implementation from the beginning, chose its behavior and performed the in-game tests. FruitBridge's selector, provider supervision, frame transport integration and PengVIn phone presentation are project work, with the adaptations called out below.
 
-**FaZeBuns and Pocket-iOS-GTA6 contributors** inspired the idea of integrating a phone into the game. The project was also consulted for historical technical research. No copied Pocket-iOS implementation or artwork was identified in the PengVIn package. [Pocket-iOS-GTA6](https://github.com/FaZeBuns/Pocket-iOS-GTA6)
+**FaZeBuns and Pocket-iOS-GTA6 contributors** inspired the idea of integrating a phone into the game. From 0.1.6, the rotation of the 3D phone for landscape apps (`handset.rs`) is adapted from their `src/victory-mods/phone_bridge.rs`: the game function it hooks, the rotation and its offsets. That file is a change to **LarpCity** (`larpcity/larp`) and is licensed GPL-3.0-or-later. No Pocket-iOS artwork is included. [Pocket-iOS-GTA6](https://github.com/FaZeBuns/Pocket-iOS-GTA6)
 
 **letilav0 and VISE contributors**, and **PengVIn and mod SDK contributors**, provide the host APIs and bridge. FruitBridge adapts the installed VISE phone-folder target attachment and restoration sequence and uses its drawing API. Input action identifiers were consulted in VISE scripts. The native plugin links PengVIn mod and bridge crates. These are concrete implementation dependencies. [VISE](https://github.com/letilav0/VISE) · PengVIn (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`)
 

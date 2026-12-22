@@ -159,3 +159,7 @@ On PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 and ViceHook 0.28.1, the owner co
 Catalog request 73 reported that Virtual Android stops after boot when FFmpeg offers neither `libx264` nor `libopenh264`. The lab reproduced it with the 0.1.5 provider (`TypeError` in `guest()`). With the fix the same lab guest boots, the provider stays up, logs that cameras are unavailable and exits cleanly.
 
 Camera pictures now carry the lens and sequence they were requested with, and the mod collects captures only while its own request is pending. Muting the microphone runs every cleanup step even if one fails (8 of 8 simulated cases). The seven unit tests pass against the catalog SDK. The camera change has not been tried in game.
+
+## 0.1.6 landscape phone (2026-12-22)
+
+The hooked function and the entity lookup match the owner's 1.0.2.1 executable byte for byte. Unit tests cover the rotation in both directions and the reference format. The USB filter was tested with generated portrait, landscape and portrait H.264: orientation, landscape mark and touch mapping were correct. No physical phone was used. The result in game is pending.

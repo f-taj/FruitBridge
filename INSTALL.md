@@ -7,7 +7,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.5.** Use the complete `FruitBridge-PengVIn-0.1.5-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.6.** Use the complete `FruitBridge-PengVIn-0.1.6-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
@@ -110,7 +110,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.5-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.6-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -290,7 +290,7 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 
 Open the game's **Settings → PengVIn → Mods → FruitBridge** and select the action you want to reassign. When prompted, press a key combination or controller buttons. Esc cancels the capture. Backspace or Delete removes the binding. Reassign volume, previous/play-pause/next, the virtual microphone, touch cursor, screen rotation, large window and mode menu. The in-phone controls show the defaults. Keyboard chords assigned to FruitBridge are intercepted while the corresponding Android action is available; otherwise they remain available to the game. Opening the game pause menu releases the handset input and suspends its video until play resumes. Standard phone menu navigation uses the normal arrow keys, D-pad and confirm button.
 
-In Virtual Android, **9** rotates the Android screen and **0** opens the large window with your keyboard, mouse and controller. Press **0** again, or hold both sticks for 4 seconds, to leave it. These are the keys on the top number row. While the large window is open, the top-row **0** closes it instead of typing a zero: use the numpad **0** for PINs and phone numbers, or assign another key.
+In Virtual Android, **9** on the top number row rotates the Android screen and **F12** opens the large window with your keyboard, mouse and controller. Press **F12** again, or hold both sticks for 4 seconds, to leave it. The 3D phone turns sideways with landscape apps; **Turn the 3D phone for landscape apps** in the same menu switches that off and uses a small floating window.
 
 **Screen brightness.** In the game, open **Settings → PengVIn → Mods → FruitBridge** and change **Android screen brightness (%)**. The default is 75%, adjustable from 35% to 100% in 5% steps. The setting is saved and applies to the image of either Android provider.
 

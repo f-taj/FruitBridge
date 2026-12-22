@@ -1,5 +1,14 @@
 # FruitBridge for PengVIn
 
+## 0.1.6
+
+- Experimental: the 3D phone turns sideways in the character's hand when Android is in landscape, on Virtual and Physical Android. Adapted from Pocket-iOS by FaZeBuns (GPL-3.0-or-later). A setting returns to the floating window, which is also used on unknown game builds.
+- Physical Android fills the phone in landscape instead of showing a narrow band.
+- Open the large window with F12 by default instead of 0. Bindings you changed are kept.
+- Fix Virtual Android closing after boot when FFmpeg offers neither libx264 nor libopenh264. It starts without cameras.
+- Never send a rear camera picture as a front camera one, and collect game captures only while an Android camera needs one.
+- Finish every cleanup step when the virtual microphone is muted, even if one fails.
+
 ## 0.1.5
 
 - Set up FruitBridge with any installed VISE version. The installer no longer stops on releases newer than 0.9.1.

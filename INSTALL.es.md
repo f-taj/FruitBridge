@@ -7,7 +7,7 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.5.** Usa el paquete completo `FruitBridge-PengVIn-0.1.5-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
+**Instalar FruitBridge 0.1.6.** Usa el paquete completo `FruitBridge-PengVIn-0.1.6-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
 El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
@@ -110,7 +110,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Paquete independiente
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.5-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.6-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
@@ -289,7 +289,7 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 
 Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y selecciona la acción que quieras reasignar. Cuando aparezca el aviso, pulsa una combinación de teclas o botones del mando. Esc cancela la asignación. Backspace o Delete la elimina. Puedes reasignar el volumen, la música, el micrófono virtual, el cursor táctil, el giro de pantalla, la ventana grande y el regreso al selector. El teléfono muestra los controles predeterminados. Los atajos de teclado asignados al mod se interceptan mientras la acción Android correspondiente está disponible; en caso contrario siguen disponibles para el juego. Al abrir el menú de pausa, FruitBridge libera la navegación y suspende el vídeo hasta volver al juego. La navegación normal por los menús usa las flechas, la cruceta y la tecla de confirmación.
 
-En Android virtual, **9** gira la pantalla y **0** abre la ventana grande con tu teclado, ratón y mando. Pulsa **0** otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. Son las teclas de la fila superior de números. Con la ventana grande abierta, el **0** de esa fila la cierra en lugar de escribir un cero: usa el **0** del teclado numérico para PIN y teléfonos, o asigna otra tecla.
+En Android virtual, **9** en la fila superior de números gira la pantalla y **F12** abre la ventana grande con tu teclado, ratón y mando. Pulsa **F12** otra vez, o mantén pulsados los dos sticks 4 segundos, para salir. El móvil 3D gira con las apps horizontales; **Turn the 3D phone for landscape apps**, en el mismo menú, lo apaga y usa una ventana flotante pequeña.
 
 **Brillo de pantalla.** Dentro del juego, abre **Settings → PengVIn → Mods → FruitBridge** y cambia **Android screen brightness (%)**. El valor predeterminado es 75 %, ajustable de 35 a 100 % en pasos de 5 %. Se guarda y se aplica a la imagen de ambos modos Android.
 

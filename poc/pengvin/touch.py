@@ -1,4 +1,4 @@
-"""Map a completed gesture from the 512x1024 letterboxed image to display zero."""
+"""Map a completed gesture from the 512x1024 image to display zero."""
 import re
 import struct
 import subprocess
@@ -7,12 +7,12 @@ PACKET = struct.Struct("!5H")
 
 
 def map_point(x, y, w, h):
-    scale = min(512 / w, 1024 / h)
-    width, height = round(w * scale), round(h * scale)
-    x -= (512 - width) // 2
-    y -= (1024 - height) // 2
-    if 0 <= x < width and 0 <= y < height:
-        return min(w-1, x*w//width), min(h-1, y*h//height)
+    if not (0 <= x < 512 and 0 <= y < 1024):
+        return None
+    if w > h:
+        # A landscape picture is stored on its side: its left edge is at the top.
+        return y*w//1024, (511-x)*h//512
+    return x*w//512, y*h//1024
 
 
 def dispatch(adb, packet):
