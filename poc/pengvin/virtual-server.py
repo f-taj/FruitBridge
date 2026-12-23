@@ -462,7 +462,7 @@ def guest():
                     if not lenses:
                         print("Cameras unavailable: FFmpeg offers no libx264 or libopenh264 encoder", file=sys.stderr, flush=True)
                     with rotation.landscape_camera(lenses["back"]) if lenses else contextlib.nullcontext():
-                        yield stub, metadata, rotation
+                        yield proc, stub, metadata, rotation
         finally:
             # Release audio routes before waiting for the emulator to power off.
             audio.close()
@@ -551,10 +551,14 @@ def main():
                 pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                 if not title_peer(pid, uid):
                     continue
+                if controller is not None and controller[0].poll() is not None:
+                    print("Android ended unexpectedly. Starting it again.", file=sys.stderr, flush=True)
+                    controller = None
+                    lifetime.close()
                 if controller is None:
                     controller = lifetime.enter_context(guest())
                 try:
-                    stream(client, *controller)
+                    stream(client, *controller[1:])
                 except (OSError, grpc.RpcError, ValueError, RuntimeError) as error:
                     print(f"Virtual session ended: {type(error).__name__}", file=sys.stderr)
 
