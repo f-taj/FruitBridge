@@ -17,6 +17,7 @@
 #include <vector>
 #include <vise.h>
 #include <vise/game_ui.hpp>
+#include "touch.hpp"
 
 namespace {
 constexpr DWORD kMagic = 0x56504846, kHeader = 64;
@@ -26,7 +27,8 @@ constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
-vise_handle_t tick_handle, open_handle, close_handle;
+vise_handle_t tick_handle, open_handle, close_handle, touch_handle;
+static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's size.
 vise_gameui_api_v1 ui;
 HANDLE quit;
 std::thread receiver_thread, reader_thread;
@@ -247,6 +249,18 @@ bool bridge() {
 }
 
 void VISE_CALL tick(void*, double) {
+    if (static bool once; !once) {
+        once = true;
+        log(VISE_LOG_INFO, std::format("FruitBridge: mouse readers filtered: {}", touch::filter()));
+    }
+    if (touch::on && (!visible || state != State::live || !touch::focused())) touch::set(false);
+    static uint64_t shown;
+    const uint64_t cursor = !touch::on ? 0 : 1ull << 40 | uint64_t(touch::held) << 32 | uint64_t(touch::y) << 16 | uint64_t(touch::x);
+    if (cursor != shown) {
+        shown = cursor;
+        emit("fruitbridge.cursor", std::format("{{\"on\":{},\"x\":{},\"y\":{},\"down\":{}}}",
+            cursor != 0, int(touch::x), int(touch::y), bool(touch::held)));
+    }
     if (!visible || !bridge()) return;
     if (const State now = state; tell || now != told || brightness != told_brightness) {
         told = now;
@@ -278,9 +292,17 @@ void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t) {
     wanted = true;
     visible = true;
 }
-void VISE_CALL closed(void*, vise_str_view_t, vise_str_view_t) { visible = false; }
+void VISE_CALL closed(void*, vise_str_view_t, vise_str_view_t) {
+    visible = false;
+    touch::set(false);
+}
+
+void VISE_CALL touched(void*, vise_str_view_t, vise_str_view_t) {
+    touch::set(!touch::on && visible && state == State::live && touch::focused());
+}
 
 void stop() {
+    touch::stop();
     if (quit) SetEvent(quit);
     if (reader_thread.joinable()) reader_thread.join();
     if (receiver_thread.joinable()) receiver_thread.join();
@@ -306,14 +328,17 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->name = {"FruitBridge", 11};
     info->version = {"0.2.0-windows", 13};
     info->author = {"ftaj", 4};
-    constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24};
+    constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24},
+        toggle{"fruitbridge.touch.toggle", 24};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, open, opened, nullptr, &open_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, close, closed, nullptr, &close_handle);
+    if (status == VISE_OK) status = host->subscribe_event(host->ctx, toggle, touched, nullptr, &touch_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (status == VISE_OK && !quit) status = VISE_ERR_INTERNAL;
     if (status == VISE_OK) {
         try {
+            touch::start();
             reader_thread = std::thread(read);
             receiver_thread = std::thread(supervise);
         } catch (...) { status = VISE_ERR_INTERNAL; }
@@ -328,6 +353,12 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unregister_tick(host->ctx, tick_handle);
     host->unsubscribe_event(host->ctx, open_handle);
     host->unsubscribe_event(host->ctx, close_handle);
+    host->unsubscribe_event(host->ctx, touch_handle);
     stop();
+    if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
+        HMODULE self{};
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+            reinterpret_cast<const wchar_t*>(&tick), &self);
+    }
     host = nullptr;
 }

@@ -59,41 +59,33 @@ impl Drop for Pipe {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Viewport {
-    Physical,
-    Virtual,
+/// The size of the video being shown. Android drops touches sent for another one.
+fn video_size() -> (u16, u16) {
+    let size = crate::transport::VIDEO_SIZE.load(Ordering::Acquire);
+    ((size >> 16) as u16, size as u16)
 }
 
-impl Viewport {
-    fn size(self) -> (u16, u16) {
-        match self {
-            Self::Physical => (464, 1024),
-            Self::Virtual => (512, 1024),
-        }
+/// From the 576x1024 picture to Android's video. An upright video fills the
+/// picture, a landscape one sits in the middle with bars above and below.
+fn point(size: (u16, u16), x: i32, y: i32, continuing: bool) -> Option<(i32, i32)> {
+    let (width, height) = (i32::from(size.0), i32::from(size.1));
+    if width == 0 || height == 0 || !(0..576).contains(&x) || !(0..1024).contains(&y) {
+        return None;
     }
-
-    fn point(self, x: i32, y: i32, continuing: bool) -> Option<(i32, i32)> {
-        if !(0..464).contains(&x) || !(0..1024).contains(&y) {
-            return None;
-        }
-        match self {
-            Self::Physical => Some((x, y)),
-            Self::Virtual if continuing || (48..976).contains(&y) => {
-                Some((x * 512 / 464, (y - 48).clamp(0, 927) * 1024 / 928))
-            }
-            Self::Virtual => None,
-        }
+    let shown = if width > height { (576 * height / width / 2 * 2).max(2) } else { 1024 };
+    let y = y - (1024 - shown) / 2;
+    if !continuing && !(0..shown).contains(&y) {
+        return None;
     }
+    Some((x * width / 576, y.clamp(0, shown - 1) * height / shown))
 }
 
 fn release_touch(
     control: &mut ControlChannel,
     active: &mut Option<(i32, i32)>,
-    viewport: Viewport,
 ) -> io::Result<()> {
     if let Some((x, y)) = active.take() {
-        let (width, height) = viewport.size();
+        let (width, height) = video_size();
         control.touch(ACTION_UP, x, y, width, height)?;
     }
 
@@ -104,7 +96,6 @@ fn process_event(
     control: &mut ControlChannel,
     packet: &[u8; 16],
     active: &mut Option<(i32, i32)>,
-    viewport: Viewport,
 ) -> io::Result<()> {
     let kind = u32::from_le_bytes(packet[0..4].try_into().unwrap());
 
@@ -112,42 +103,42 @@ fn process_event(
 
     let y = i32::from_le_bytes(packet[8..12].try_into().unwrap());
 
-    let (width, height) = viewport.size();
+    let (width, height) = video_size();
     match kind {
         1 => {
-            if let Some((x, y)) = viewport.point(x, y, false) {
-                release_touch(control, active, viewport)?;
+            if let Some((x, y)) = point((width, height), x, y, false) {
+                release_touch(control, active)?;
                 control.touch(ACTION_DOWN, x, y, width, height)?;
                 *active = Some((x, y));
             }
         }
 
         2 if active.is_some() => {
-            if let Some((x, y)) = viewport.point(x, y, true) {
+            if let Some((x, y)) = point((width, height), x, y, true) {
                 control.touch(ACTION_MOVE, x, y, width, height)?;
                 *active = Some((x, y));
             }
         }
 
         3 if active.is_some() => {
-            if let Some((x, y)) = viewport.point(x, y, true) {
+            if let Some((x, y)) = point((width, height), x, y, true) {
                 control.touch(ACTION_UP, x, y, width, height)?;
                 *active = None;
             }
         }
 
         4 => {
-            release_touch(control, active, viewport)?;
+            release_touch(control, active)?;
             control.press_key(4)?;
         }
 
         5 => {
-            release_touch(control, active, viewport)?;
+            release_touch(control, active)?;
             control.press_key(3)?;
         }
 
         6 => {
-            release_touch(control, active, viewport)?;
+            release_touch(control, active)?;
         }
 
         7 => control.press_key(24)?,
@@ -163,23 +154,13 @@ pub fn start(
     control: ControlChannel,
     running: Arc<AtomicBool>,
 ) -> io::Result<JoinHandle<io::Result<()>>> {
-    start_listener(control, running, PIPE_NAME, Viewport::Physical)
-}
-
-pub fn start_virtual(
-    control: ControlChannel,
-    running: Arc<AtomicBool>,
-    game_pid: u32,
-) -> io::Result<JoinHandle<io::Result<()>>> {
-    let name = format!(r"\\.\pipe\FruitBridge_Virtual_Input_v1_{game_pid}");
-    start_listener(control, running, &name, Viewport::Virtual)
+    start_listener(control, running, PIPE_NAME)
 }
 
 fn start_listener(
     mut control: ControlChannel,
     running: Arc<AtomicBool>,
     pipe_name: &str,
-    viewport: Viewport,
 ) -> io::Result<JoinHandle<io::Result<()>>> {
     let name: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
 
@@ -263,7 +244,7 @@ fn start_listener(
                     filled += count as usize;
 
                     if filled == 16 {
-                        process_event(&mut control, &packet, &mut active, viewport)?;
+                        process_event(&mut control, &packet, &mut active)?;
 
                         filled = 0;
                     }
@@ -282,7 +263,7 @@ fn start_listener(
                     continue;
                 }
 
-                release_touch(&mut control, &mut active, viewport)?;
+                release_touch(&mut control, &mut active)?;
 
                 unsafe {
                     DisconnectNamedPipe(handle);
@@ -297,7 +278,7 @@ fn start_listener(
             Ok(())
         })();
 
-        let _ = release_touch(&mut control, &mut active, viewport);
+        let _ = release_touch(&mut control, &mut active);
 
         drop(pipe);
 
@@ -308,15 +289,13 @@ fn start_listener(
 }
 
 #[test]
-fn virtual_touch_geometry_tracks_letterboxed_frame() {
-    let view = Viewport::Virtual;
-    assert_eq!(view.point(232, 512, false), Some((256, 512)));
-    assert_eq!(view.point(0, 47, false), None);
-    assert_eq!(view.point(0, 976, false), None);
-    assert_eq!(view.point(0, 47, true), Some((0, 0)));
-    assert_eq!(view.point(463, 1000, true), Some((510, 1022)));
-    assert_eq!(
-        Viewport::Physical.point(463, 1023, false),
-        Some((463, 1023))
-    );
+fn touches_follow_the_picture() {
+    assert_eq!(point((464, 1024), 288, 512, false), Some((232, 512)));
+    assert_eq!(point((464, 1024), 575, 1023, false), Some((463, 1023)));
+    // Landscape: 576x260 in the middle, from row 382.
+    assert_eq!(point((1024, 464), 288, 512, false), Some((512, 232)));
+    assert_eq!(point((1024, 464), 288, 381, false), None);
+    assert_eq!(point((1024, 464), 288, 381, true), Some((512, 0)));
+    assert_eq!(point((1024, 464), 0, 900, true), Some((0, 462)));
+    assert_eq!(point((0, 0), 5, 5, false), None);
 }

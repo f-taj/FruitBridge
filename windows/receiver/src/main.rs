@@ -37,7 +37,14 @@ unsafe extern "system" fn console_handler(event: u32) -> i32 {
     0
 }
 
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn timeBeginPeriod(milliseconds: u32) -> u32;
+}
+
 fn main() -> io::Result<()> {
+    // Short waits in the input loop otherwise last up to 16 ms.
+    unsafe { timeBeginPeriod(1) };
     let managed = std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--managed"));
     let audio = managed && std::env::args_os().skip(3).any(|arg| arg == "--audio");
     if managed {

@@ -39,6 +39,15 @@ vise.events.on("fruitbridge.status", function(p)
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
+vise.events.on("fruitbridge.cursor", function(p)
+    if session and type(p) == "table" then session.cursor = if p.on == true then p else nil end
+end)
+-- What the mouse does in the game, off while it moves Android's cursor.
+local mouseActions = {}
+for _, name in {"INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_MELEE_ATTACK",
+    "INPUT_VEH_ATTACK", "INPUT_VEH_AIM", "INPUT_VEH_PASSENGER_ATTACK", "INPUT_VEH_PASSENGER_AIM"} do
+    table.insert(mouseActions, vise.joaat(name))
+end
 vise.events.on("fruitbridge.frame", function(p)
     local s = session
     if not s or type(p) ~= "table" then return end
@@ -98,6 +107,13 @@ local function draw(s, dt)
         local p = s.picture
         if s.state == "live" and p then
             Draw.image(p, 0, 0, w, 1080)
+            local c = s.cursor
+            if c then
+                local x, y = c.x / p.width * w, c.y / p.height * 1080
+                local r = if c.down then 15 else 11
+                Draw.round_rect(x - r - 3, y - r - 3, r * 2 + 6, r * 2 + 6, r + 3, {0,0,0,.8})
+                Draw.round_rect(x - r, y - r, r * 2, r * 2, r, if c.down then tone({255,205,60,1}, 100) else {200,200,200,.85})
+            end
         else
             local text = messages[s.state] or messages.waiting
             local left, width = w * .08, w * .84
@@ -107,6 +123,8 @@ local function draw(s, dt)
             Draw.text(text[1], left, 340, {size=37, face="bold", color=ink, max_width=width})
             Draw.text(text[2], left, 419, {size=23, color=muted, max_width=width})
             Draw.text(text[3], left, 455, {size=23, color=muted, max_width=width})
+            Draw.text("8   Touch with the mouse, on and off", left, 850, {size=21, color=ink, max_width=width})
+            Draw.text("Left button: touch. Right: back. Wheel: home.", left, 888, {size=19, color=muted, max_width=width})
         end
     end)
     vise.native.call(set, "i32->", default)
@@ -143,6 +161,14 @@ vise.on_tick(function(dt)
     for _, action in homeActions do
         Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
     end
+    if s.cursor then
+        for _, action in mouseActions do
+            Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
+        end
+    end
+    local toggle = vise.input.is_key_down(0x38)
+    if toggle and s.toggle == false and s.attached then vise.events.emit("fruitbridge.touch.toggle", {}) end
+    s.toggle = toggle
     s.elapsed += dt
     if not s.target then
         s.entity = handset()
