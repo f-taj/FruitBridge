@@ -7,7 +7,7 @@ FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide s
 
 ## Start here
 
-**Install FruitBridge 0.1.6.** Use the complete `FruitBridge-PengVIn-0.1.6-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
+**Install FruitBridge 0.1.7.** Use the complete `FruitBridge-PengVIn-0.1.7-review.tar.gz` with its matching `SHA256SUMS`, or install both mods through Browse when available.
 
 The standalone package installs FruitBridge on a PC that has never had the mod. Choose your route:
 
@@ -57,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-The output shows the active PengVIn build followed by the installed VISE version. FruitBridge 0.1.6 was used in game on `versions/8c15f8748c80-1e878820` with VISE 0.9.5. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
+The output shows the active PengVIn build followed by the installed VISE version. FruitBridge 0.1.7 was used in game on `versions/2aba0df3a036-bbd0d97f` with VISE 0.9.5. The published FruitBridge 0.1.4 libraries have been confirmed in game on `versions/2aba0df3a036-90b0d47d` with VISE 0.9.5, after reinstalling both mods and reusing a prepared Android profile. The original reference is `versions/bd66bedcb0c3-fe183255` with VISE 0.9.1. ViceHook is optional. Other builds require separate validation. A missing manifest means the corresponding mod is absent from the expected folder.
 
 **VISE version:** setup uses whichever VISE version PengVIn has installed. Keep VISE updated from PengVIn's **Mods** page. The 0.1.4 installer only accepts VISE 0.8.0, 0.9.0 and 0.9.1 and stops with `Unreviewed VISE version` on others; use a later FruitBridge package if you see that message. Close the game **and the PengVIn launcher** before installation.
 
@@ -110,7 +110,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Standalone archive
 
-In your file manager, put **FruitBridge-PengVIn-0.1.6-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
+In your file manager, put **FruitBridge-PengVIn-0.1.7-review.tar.gz** and its matching **SHA256SUMS** together in an empty folder. This is the mod archive; you **will** extract this one. Right-click an empty spot in that folder and choose the option to open a terminal there. On KDE Dolphin you can also press **F4** to open a terminal panel in the current folder. Use Bash as in step 1.
 
 Run this in the folder containing **both files**. It checks that the archive matches the maintainer's checksum.
 
@@ -254,6 +254,16 @@ fb_adb="${XDG_DATA_HOME:-$HOME/.local/share}/fruitbridge-pengvin/runtime/build/p
 Use the serial of your own authorized phone for any further ADB command. If an incompatible ADB server holds the USB device, close or release that application's device before reconnecting. Use these commands only while the matching FruitBridge server is running. FruitBridge stops its own server when the provider ends. Avoid running `adb kill-server` against the system ADB server or exposing the port to the network.
 
 ## If something goes wrong
+
+### The game stutters or slows down
+
+The most common cause I found is the graphics card running out of video memory. The game can fill it almost completely, and other programs use it too. Try this in order:
+
+1. **Close your web browser**, above all with many tabs open, and any other app that uses the graphics card, such as chat apps, video players or launchers.
+2. Lower **Texture detail** one step in the game's graphics settings.
+3. Return to Physical Android, or close the game and start it again without opening Virtual Android, to see whether Android makes a difference.
+
+**Which card Android uses:** with an AMD card and an AMD processor with integrated graphics, such as most Ryzen 7000 and later desktop models, Virtual Android runs on the integrated graphics and leaves the card's memory to the game. Otherwise it shares the game's card, uses about 150 to 250 MB of its memory, and shows a notice while it starts. If your processor has integrated graphics but you see the notice, check that they are enabled in the BIOS.
 
 ### Supervisor reports "Network is unreachable"
 

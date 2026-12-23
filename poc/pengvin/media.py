@@ -278,7 +278,11 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
                         child.terminate()
                 for child in (recorder, sender):
                     if child is not None:
-                        child.wait(timeout=5)
+                        try:
+                            child.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            child.kill()
+                            child.wait()
             finally:
                 recorder = sender = None
                 enabled = False
@@ -300,85 +304,94 @@ def mic_control(stub, metadata, pb, input_sink, emulator_pid, background=lambda 
         limited = False
         try:
             while not stopping.is_set():
-                source = source_path.read_text() if source_path.is_file() else ""
-                if recorder is not None and source != previous:
-                    mute()
-                    report("Microphone selection changed; muted")
-                previous = source
-                if recorder is not None and (recorder.poll() is not None or sender.poll() is not None):
-                    mute()
-                    report("Microphone disconnected")
-                if enabled and time.monotonic() >= next_check:
-                    next_check = time.monotonic() + 2
-                    try:
-                        devices = pulse_snapshot()
-                        verify_input_route(emulator_pid, input_sink, devices)
-                        if not verify_microphone_pipe(recorder, sender, selected_device, input_sink, devices):
-                            raise RuntimeError("Microphone routing changed")
-                    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError) as exc:
-                        print("Virtual microphone route lost: " + type(exc).__name__, file=sys.stderr, flush=True)
-                        mute()
-                        report("Microphone disconnected; select an input again")
-                if enabled and time.monotonic() >= next_rate:
-                    next_rate = time.monotonic() + 6
-                    rate = recording_rate()
-                    if rate is not None and (rate < 32000) != limited:
-                        limited = not limited
-                        if limited:
-                            print(f"Android input opened at {rate} Hz by the first recording app", file=sys.stderr, flush=True)
-                            report(f"An Android app opened the microphone at {rate // 1000} kHz, which limits every call. End that call first.")
                 try:
-                    msg, creds, _, _ = control.recvmsg(16, socket.CMSG_SPACE(12))
-                except TimeoutError:
-                    continue
-                if not creds or creds[0][:2] != (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
-                    continue
-                game_pid, uid, _ = struct.unpack("3i", creds[0][2])
-                if not title_peer(game_pid, uid):
-                    continue
-                if msg in (b"toggle", b"toggle-keep") and recorder is None:
-                    try:
-                        device = source or subprocess.check_output(["pactl","get-default-source"], text=True, timeout=2).strip()
-                        if not device or device.endswith(".monitor"):
-                            raise ValueError("A recording input is required")
-                        verify_input_route(emulator_pid, input_sink)
-                        recorder = subprocess.Popen(["parec", "--raw", "--rate=48000", "--channels=1",
-                                                     "--format=s16le", "--latency-msec=20", "--device="+device,
-                                                     "--client-name=FruitBridge"], stdout=subprocess.PIPE)
-                        try:
-                            sender = subprocess.Popen(["pacat", "--playback", "--raw", "--rate=48000",
-                                                       "--channels=1", "--format=s16le", "--latency-msec=30",
-                                                       "--device="+input_sink, "--client-name=FruitBridge"],
-                                                      stdin=recorder.stdout)
-                        finally:
-                            recorder.stdout.close()
-                        # Both host streams must actually be connected to the chosen
-                        # endpoints before enabling the guest's microphone.
-                        deadline = time.monotonic() + 2
-                        while not verify_microphone_pipe(recorder, sender, device, input_sink):
-                            if time.monotonic() >= deadline:
-                                raise RuntimeError("Selected microphone route did not become ready")
-                            time.sleep(.1)
-                        verify_input_route(emulator_pid, input_sink)
-                        selected_device = device
-                        enabled = True
-                        gate(True)
-                        level.start(input_sink)
-                        repair(True)
-                        if msg == b"toggle-keep":
-                            kept = True
-                            background(True)
-                        next_check = next_rate = time.monotonic() + 2
-                        limited = False
-                        print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
-                        report("Microphone on")
-                    except (OSError, ValueError, RuntimeError, KeyError, grpc.RpcError, subprocess.SubprocessError) as exc:
-                        print("Virtual microphone unavailable: " + type(exc).__name__, file=sys.stderr, flush=True)
+                    source = source_path.read_text() if source_path.is_file() else ""
+                    if recorder is not None and source != previous:
                         mute()
-                        report("Microphone unavailable; check recording input and permissions")
-                elif msg in (b"toggle", b"toggle-keep", b"mute"):
-                    mute()
-                    report("Microphone muted")
+                        report("Microphone selection changed; muted")
+                    previous = source
+                    if recorder is not None and (recorder.poll() is not None or sender.poll() is not None):
+                        mute()
+                        report("Microphone disconnected")
+                    if enabled and time.monotonic() >= next_check:
+                        next_check = time.monotonic() + 2
+                        try:
+                            devices = pulse_snapshot()
+                            verify_input_route(emulator_pid, input_sink, devices)
+                            if not verify_microphone_pipe(recorder, sender, selected_device, input_sink, devices):
+                                raise RuntimeError("Microphone routing changed")
+                        except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError) as exc:
+                            print("Virtual microphone route lost: " + type(exc).__name__, file=sys.stderr, flush=True)
+                            mute()
+                            report("Microphone disconnected; select an input again")
+                    if enabled and time.monotonic() >= next_rate:
+                        next_rate = time.monotonic() + 6
+                        rate = recording_rate()
+                        if rate is not None and (rate < 32000) != limited:
+                            limited = not limited
+                            if limited:
+                                print(f"Android input opened at {rate} Hz by the first recording app", file=sys.stderr, flush=True)
+                                report(f"An Android app opened the microphone at {rate // 1000} kHz, which limits every call. End that call first.")
+                    try:
+                        msg, creds, _, _ = control.recvmsg(16, socket.CMSG_SPACE(12))
+                    except TimeoutError:
+                        continue
+                    if not creds or creds[0][:2] != (socket.SOL_SOCKET, socket.SCM_CREDENTIALS):
+                        continue
+                    game_pid, uid, _ = struct.unpack("3i", creds[0][2])
+                    if not title_peer(game_pid, uid):
+                        continue
+                    if msg in (b"toggle", b"toggle-keep") and recorder is None:
+                        try:
+                            device = source or subprocess.check_output(["pactl","get-default-source"], text=True, timeout=2).strip()
+                            if not device or device.endswith(".monitor"):
+                                raise ValueError("A recording input is required")
+                            verify_input_route(emulator_pid, input_sink)
+                            recorder = subprocess.Popen(["parec", "--raw", "--rate=48000", "--channels=1",
+                                                         "--format=s16le", "--latency-msec=20", "--device="+device,
+                                                         "--client-name=FruitBridge"], stdout=subprocess.PIPE)
+                            try:
+                                sender = subprocess.Popen(["pacat", "--playback", "--raw", "--rate=48000",
+                                                           "--channels=1", "--format=s16le", "--latency-msec=30",
+                                                           "--device="+input_sink, "--client-name=FruitBridge"],
+                                                          stdin=recorder.stdout)
+                            finally:
+                                recorder.stdout.close()
+                            # Both host streams must actually be connected to the chosen
+                            # endpoints before enabling the guest's microphone.
+                            deadline = time.monotonic() + 2
+                            while not verify_microphone_pipe(recorder, sender, device, input_sink):
+                                if time.monotonic() >= deadline:
+                                    raise RuntimeError("Selected microphone route did not become ready")
+                                time.sleep(.1)
+                            verify_input_route(emulator_pid, input_sink)
+                            selected_device = device
+                            enabled = True
+                            gate(True)
+                            level.start(input_sink)
+                            repair(True)
+                            if msg == b"toggle-keep":
+                                kept = True
+                                background(True)
+                            next_check = next_rate = time.monotonic() + 2
+                            limited = False
+                            print("Virtual microphone enabled on verified route", file=sys.stderr, flush=True)
+                            report("Microphone on")
+                        except (OSError, ValueError, RuntimeError, KeyError, grpc.RpcError, subprocess.SubprocessError) as exc:
+                            print("Virtual microphone unavailable: " + type(exc).__name__, file=sys.stderr, flush=True)
+                            mute()
+                            report("Microphone unavailable; check recording input and permissions")
+                    elif msg in (b"toggle", b"toggle-keep", b"mute"):
+                        mute()
+                        report("Microphone muted")
+                except Exception as exc:
+                    # Keep the microphone key working, and never stay open after a surprise.
+                    print("Virtual microphone error: " + type(exc).__name__, file=sys.stderr, flush=True)
+                    try:
+                        mute()
+                    except Exception as again:
+                        print("Virtual microphone cleanup error: " + type(again).__name__, file=sys.stderr, flush=True)
+                    stopping.wait(.2)
         finally:
             mute()
 

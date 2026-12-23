@@ -13,7 +13,7 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 P = ROOT / "poc/pengvin"
-HELPERS = "launch.py physical-server.py virtual-server.py camera.py capture-raw.py direct_touch.py touch.py private_adb.py endpoint.py media.py mic_sources.py audio_activity.py".split()
+HELPERS = "launch.py physical-server.py virtual-server.py camera.py capture-raw.py direct_touch.py touch.py private_adb.py endpoint.py media.py mic_sources.py graphics.py audio_activity.py".split()
 DOCS = "LICENSE README.md README.es.md INSTALL.es.md CREDITS.md THIRD_PARTY_NOTICES.md CHANGELOG.md PRIVACY.md CONTRIBUTING.md VIRTUAL_ANDROID.md INSTALL.md SECURITY.md PENGVIN-ACCEPTANCE.md".split()
 
 

@@ -165,3 +165,31 @@ Camera pictures now carry the lens and sequence they were requested with, and th
 The hooked function and the entity lookup match the owner's 1.0.2.1 executable byte for byte. Unit tests cover the rotation in both directions and the reference format. The USB filter was tested with generated portrait, landscape and portrait H.264: orientation, landscape mark and touch mapping were correct. No physical phone was used for that test.
 
 With candidate-016-1 on PengVIn `8c15f8748c80-1e878820` and VISE 0.9.5, screenshots from the owner show the turned phone in Virtual Android (YouTube, Minecraft) and with a USB phone (YouTube), upright and clear of the hand, and the large window in portrait and landscape. The log also shows a rear camera session of 643 pictures. The front camera, three game restarts in a row, game performance and VISE 0.9.7 were not checked for 0.1.6.
+
+## 0.1.7 emulator CPU use (2026-12-23)
+
+The owner reported stutter in the game while Virtual Android runs. In a lab guest with Emulator 37.3.10 on the RX 9070 XT, an animated page in Chrome froze within seconds on every boot with the 0.1.6 settings. A gfxstream render thread and a virtual CPU then stayed busy until Chrome was closed.
+
+| Lab guest, 60 captures/s | New pictures/s, first and second 6 s | Emulator CPU (% of one core) | After Home |
+|---|---:|---:|---:|
+| 0.1.6 settings | 30.8 / 0 | 212 / 224 | 209 |
+| `-feature -VulkanQueueSubmitWithCommands` | 58.8 / 59.1 | 156 / 69 | 16 |
+| `-feature -Vulkan` | 58.8 / 59.1 | 95 / 56 | 19 |
+
+0.1.7 uses the second row, which keeps Vulkan for apps. A synthetic eight-thread load, standing in for a game limited by the CPU, ran at 60 to 61 FPS alone, 54 to 56 FPS beside the 0.1.6 guest and 58 to 59 FPS beside the 0.1.7 guest. Lowering the emulator's priority to nice 5 or 10 did not help and is not used. The real game has not been measured with this change.
+
+The microphone loop was tested with simulated devices: after a failing cleanup the gate closed and the key worked again.
+
+### Video memory
+
+The owner still noticed stutter with candidate-017-1 and then played without both mods, with the same settings but a different route. PengVIn's log reported tight video memory in 106 of 113 samples with the mods (1,416 postponed placements) and 6 of 126 without them (11). The tight period began in the second in which Android was started. Of nine runs with Android, two were tight almost throughout after its start, three partly and four never, so Android is a likely trigger and not the only cause.
+
+In the lab the emulator held 166 to 239 MiB on the RX 9070 XT. On the Ryzen 7 7700's integrated GPU it held 12 MiB there. Both ran a 3D test page at 58 new pictures/s with about the same CPU use. candidate-017-2 selects the integrated GPU by itself.
+
+The owner then drove around Vice City with candidate-017-2 on 23 December, with the same settings, and said that it felt good. The emulator's log shows the integrated GPU in use. Video memory was tight in 23 of 96 samples, with 1 postponed placement. Both virtual cameras were opened in this eight-minute session. The owner confirmed that everything else in Android worked, including the front camera. The route was not the same as before, and no frame-time capture was made, so single stutters were not counted.
+
+PCs without a second GPU keep Android on the main card. Two alternatives were measured in the lab on 23 December and rejected. Software rendering used no video memory, but a 3D test page took 1105 % CPU instead of 75 % and fell from 58 to 41 pictures/s. Advertising a 64 MiB card to the emulator changed nothing (170 to 244 MiB). The kernel's video memory limit is not available to user services without administrator rights.
+
+On 23 December the owner played for about 15 minutes with candidate-017-3 and Android forced onto the RX 9070 XT, and felt no stutter. Video memory was tight in 31 of 191 samples, with 133 postponed placements. The owner believes that a browser with many open tabs caused the earlier stutter. The browser's memory use was not measured during those sessions, so this is a likely contributor and not a confirmed cause. The guides now advise closing the browser and other apps that use the card.
+
+The owner then played for about 17 minutes with candidate-017-4 and Android again forced onto the RX 9070 XT. Video memory was tight in 9 of 201 samples, with no postponed placements, and the front camera was opened. The owner had confirmed that the notice was readable in candidate-017-3, raised no problem with its new last two lines, and then authorized the 0.1.7 release. The released package has the same program files as candidate-017-4. Three restarts in a row and VISE 0.9.7 were not tested.

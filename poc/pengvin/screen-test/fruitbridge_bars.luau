@@ -12,7 +12,9 @@ local selected = nil
 local highlighted = 1
 local micLabels = {"System default"}
 local micIndex, micChoice = 1, 1
+local sharedCard = false -- Android draws on the same card as the game.
 vise.events.on("fruitbridge.microphone.sources", function(p)
+    if type(p) == "table" then sharedCard = p.shared_card == true end
     if type(p) == "table" and type(p.labels) == "table" and #p.labels > 0 then
         micLabels = p.labels
     end
@@ -360,6 +362,15 @@ local function draw(dt)
         elseif selected == 2 then
             text(if session.startRequested then "Starting Virtual Android" else "Virtual Android",left,340,37,ink,true)
             text("Waiting for first frame",left,419,25,muted,false)
+            if sharedCard then
+                -- Clear of the middle row, which the native watcher reads.
+                Draw.round_rect(left,640,card,188,14,surface)
+                Draw.rect(left+8,660,4,148,coral)
+                text("Shared graphics card",left+24,656,26,ink,true)
+                text("Android uses the same card as the game.",left+24,702,20,ink,false)
+                text("If the game stutters, close your browser",left+24,738,20,ink,false)
+                text("or other apps to free video memory.",left+24,768,20,ink,false)
+            end
         elseif session.reconnecting then
             text("Phone disconnected",left,340,37,ink,true)
             text("Trying to reconnect via USB",left,419,25,muted,false)
@@ -403,7 +414,10 @@ vise.on_tick(function(dt)
         return
     end
     local opened = phone.app_poll(tile)
-    if opened and opened > 0 and not session then session = {elapsed=0, frames=0} end
+    if opened and opened > 0 and not session then
+        session = {elapsed=0, frames=0}
+        vise.events.emit("fruitbridge.microphone.pick", {}) -- Asks for the startup details, picks nothing.
+    end
     local s = session
     if not s then return end
     if not phone.is_open() or closeAsked() then close(); return end

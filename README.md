@@ -4,7 +4,14 @@
 
 Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
 
-[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.6](#new-in-016) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.7](#new-in-017) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
+
+## New in 0.1.7
+
+- **Less stutter in the game with Virtual Android.** On PCs with an AMD card and AMD integrated graphics, such as most Ryzen 7000 and later desktop models, Android now runs on the integrated graphics and leaves the card's memory to the game.
+- **A notice when Android shares the game's card.** It appears while Virtual Android starts. If the game stutters, close your browser or other apps that use the graphics card. [More steps](INSTALL.md#the-game-stutters-or-slows-down).
+- **Fixed:** animated pages in Chrome could freeze and leave the emulator using about two CPU cores, even after going back to the Android home screen.
+- **Fixed:** the microphone key could stop working if a cleanup step failed.
 
 ## New in 0.1.6
 
@@ -68,7 +75,7 @@ Setup also works with whichever VISE version you have installed, and `install.py
 - **The selfie view** can still look odd in some poses.
 - **Cameras, the large window, the rotate key (9) and the PC microphone** do not work with Physical Android. Its landscape apps do turn the 3D phone.
 - **Games, calls and DRM apps** depend on the app. I have only tested a few.
-- **Not checked for 0.1.6:** the front camera after this update's camera fix, the effect on game performance, and three game restarts in a row.
+- **Not checked for 0.1.7:** frame times measured one by one, the integrated graphics on any PC other than mine, and three game restarts in a row.
 
 ## Installing for the first time?
 
@@ -102,7 +109,7 @@ If you don't have too much experience with Linux, I suggest you use an AI agent 
 
 **Requirements.** Linux x86_64 and a compatible PengVIn/VISE build. Physical mode uses an authorized USB Android, scrcpy and FFmpeg. Virtual mode uses KVM, host graphics, Android Emulator, ADB, Python and PipeWire with PulseAudio compatibility. The tested image is Android 16, API 36, Google Play x86_64, revision 7. ViceHook is optional. The image and game files are obtained separately.
 
-**Tested with 0.1.6:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 and ViceHook 0.28.1, reusing my prepared Android profile. VISE 0.9.7 has not been tested.
+**Tested with 0.1.7:** PengVIn `2aba0df3a036-bbd0d97f`, VISE 0.9.5 and ViceHook 0.29.2, reusing my prepared Android profile. VISE 0.9.7 has not been tested.
 
 The original reference configuration was Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 and RX 9070 XT. [Recorded tests](PENGVIN-ACCEPTANCE.md) · [Android image requirements and terms](VIRTUAL_ANDROID.md).
 
@@ -207,6 +214,8 @@ FruitBridge mode selector.
 
 ## Troubleshooting and limitations
 
+**Does the game stutter or slow down?** It is probably running out of video memory. Close your browser and other apps that use the graphics card. [More steps](INSTALL.md#the-game-stutters-or-slows-down).
+
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
 
 **Android games:** I played Minecraft in the large window (**F12**) with a controller, and Subway Surfers in 0.1.4. Game support is still in development and compatibility varies by title. In Physical Android mode, games run on your own phone.
@@ -215,7 +224,7 @@ FruitBridge mode selector.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
 - **Calls are still experimental.** Check desktop audio routing and the selected recording source. Further work is needed for reliable app compatibility. Calls in the native Fluxer app sound low-quality because its WebRTC library limits audio to 8 kHz on every Android emulator. Fluxer web in Chrome records at 48 kHz. For Fluxer web, the owner confirmed continuous microphone audio after selecting **Voice & video → Voice processing → Direct input**. The call continued with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless the experimental background calls option is on. [Fluxer voice processing help](https://fluxer.com/help/noise-suppression). Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
-- **Stutter or crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
+- **Still stuttering, or a crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
 
 Send a sanitized report with FruitBridge version, PengVIn/VISE versions, OS, hardware, selected mode, settings, reproduction steps and relevant log excerpts. I can fix things more easily when I can reproduce them. See [contributing](CONTRIBUTING.md), [privacy](PRIVACY.md), [credits](CREDITS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 

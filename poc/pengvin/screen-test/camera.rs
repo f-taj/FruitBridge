@@ -202,6 +202,12 @@ fn run(host: Host, path: PathBuf, shared: &Shared) {
     }
 }
 
+/// Other mods share the capture and usually count from 1, so start far from them.
+fn first_sequence() -> u32 {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.subsec_nanos());
+    0x4000_0000 | nanos
+}
+
 impl Link {
     pub fn start(host: Host, path: PathBuf) -> Self {
         let shared = Arc::new(Shared {
@@ -215,7 +221,7 @@ impl Link {
             state.lens.store(CLOSED, Ordering::Release);
             state.ended.store(true, Ordering::Release);
         });
-        Self { shared, worker: Some(worker), requested: Instant::now(), sequence: 0 }
+        Self { shared, worker: Some(worker), requested: Instant::now(), sequence: first_sequence() }
     }
     pub fn ended(&self) -> bool { self.shared.ended.load(Ordering::Acquire) }
     pub fn lens(&self) -> u8 { self.shared.lens.load(Ordering::Acquire) }

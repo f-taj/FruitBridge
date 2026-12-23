@@ -1,7 +1,7 @@
 {
   "id": "fruitbridge",
   "name": "FruitBridge",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Use a physical or persistent local Android on the native iFruit screen.",

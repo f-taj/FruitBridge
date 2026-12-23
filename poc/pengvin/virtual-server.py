@@ -3,6 +3,7 @@ from endpoint import tool_root, title_peer
 """Private PengVIn MMAP provider for the isolated Nobara AVD."""
 from endpoint import endpoint
 from camera import cameras, emulator_arguments, game_link
+from graphics import integrated_graphics
 from media import media_controls, mic_control, playback, private_audio_devices
 from concurrent.futures import ThreadPoolExecutor
 from private_adb import private_adb
@@ -398,6 +399,8 @@ def guest():
             probe.listen(1)
     env = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk),
                ANDROID_USER_HOME=str(LAB / "home"), ANDROID_AVD_HOME=str(LAB / "avds"))
+    graphics = integrated_graphics()
+    print("Android graphics: " + ("integrated" if graphics else "main card"), file=sys.stderr, flush=True)
     for old in sorted(LAB.glob("session-virtual-*.log"), key=lambda file: file.stat().st_mtime, reverse=True)[9:]:
         old.unlink(missing_ok=True)
     camera_changed = threading.Event()
@@ -406,16 +409,26 @@ def guest():
         input_sink, discard_sink = audio.enter_context(private_audio_devices())
         env.update(PULSE_SOURCE=input_sink+".monitor", PULSE_SINK=discard_sink,
                    PULSE_SERVER=os.environ.get("PULSE_SERVER") or "unix:"+str(RUNTIME/"pulse/native"))
-        proc = subprocess.Popen([SDK / "emulator/emulator", "-avd", name, "-port", "5584",
-                                 "-qt-hide-window", "-no-metrics", "-no-snapshot", "-audio", "pa",
-                                 "-no-boot-anim", "-gpu", "host", "-accel", "on",
-                                 "-netdelay", "none", "-netspeed", "full",
-                                 "-grpc", "8566", "-grpc-use-token",
-                                 *emulator_arguments(lenses)], env=env, stdout=log, stderr=log)
+        arguments = [SDK / "emulator/emulator", "-avd", name, "-port", "5584",
+                     "-qt-hide-window", "-no-metrics", "-no-snapshot", "-audio", "pa",
+                     "-no-boot-anim", "-gpu", "host", "-accel", "on",
+                     "-netdelay", "none", "-netspeed", "full",
+                     "-grpc", "8566", "-grpc-use-token",
+                     # Emulator 37.3.10 can lose the order of guest Vulkan commands. Chrome
+                     # then freezes and two host threads spin until it is closed.
+                     "-feature", "-VulkanQueueSubmitWithCommands",
+                     *emulator_arguments(lenses)]
+        proc = subprocess.Popen(arguments, env=env | graphics, stdout=log, stderr=log)
         verified = False
         try:
             end = time.monotonic() + 150
-            while proc.poll() is None and time.monotonic() < end:
+            while time.monotonic() < end:
+                if proc.poll() is not None:
+                    if not graphics:
+                        raise RuntimeError("Private AVD failed to boot")
+                    print("Android did not start on the integrated graphics. Trying the main card.", file=sys.stderr, flush=True)
+                    graphics = {}
+                    proc = subprocess.Popen(arguments, env=env, stdout=log, stderr=log)
                 try:
                     verified = (shell("getprop", "ro.boot.qemu.avd_name") == name and
                                 shell("getprop", "ro.kernel.qemu") == "1")
