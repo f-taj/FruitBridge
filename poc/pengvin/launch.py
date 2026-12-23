@@ -5,6 +5,7 @@ import contextlib
 import time
 import json
 import struct
+from graphics import integrated_graphics
 from mic_sources import sources
 import os
 from pathlib import Path
@@ -121,7 +122,8 @@ def launch():
         picker_socket.bind(env["FRUITBRIDGE_PICKER_SOCKET"])
         picker_socket.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
         devices = sources()
-        env["FRUITBRIDGE_SOURCE_LABELS"] = json.dumps({"labels": [label for _, label in devices]})
+        env["FRUITBRIDGE_SOURCE_LABELS"] = json.dumps({"labels": [label for _, label in devices],
+                                                         "shared_card": not integrated_graphics()})
         (Path(directory) / "labels").write_text(env["FRUITBRIDGE_SOURCE_LABELS"])
         env["FRUITBRIDGE_MEDIA_SOCKET"] = str(Path(directory) / "music")
         env["FRUITBRIDGE_CAMERA_SOCKET"] = str(Path(directory) / "camera")
