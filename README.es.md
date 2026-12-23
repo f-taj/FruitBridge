@@ -8,6 +8,13 @@ Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas
 
 FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
+## Novedades de la 0.1.7
+
+- **Menos tirones en el juego con Android virtual.** En los PC con tarjeta AMD y gráfica integrada AMD, como la mayoría de los Ryzen 7000 y posteriores de escritorio, Android usa ahora la integrada y deja la memoria de la tarjeta para el juego.
+- **Un aviso cuando Android comparte la tarjeta del juego.** Sale mientras arranca Android virtual. Si el juego da tirones, cierra el navegador u otras aplicaciones que usen la gráfica. [Más pasos](INSTALL.es.md#el-juego-da-tirones-o-baja-el-rendimiento).
+- **Corregido:** las páginas animadas de Chrome podían congelarse y dejar el emulador gastando unos dos núcleos del procesador, incluso al volver al inicio de Android.
+- **Corregido:** la tecla del micrófono podía dejar de funcionar si fallaba un paso de limpieza.
+
 ## Novedades de la 0.1.6
 
 - **El móvil 3D gira en horizontal** (experimental). Cuando una app de Android se pone en horizontal, el móvil gira en la mano del personaje y la imagen lo llena. Funciona con Android virtual y físico. El giro está adaptado de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6), de FaZeBuns. Para volver a la ventana flotante pequeña, apaga **Turn the 3D phone for landscape apps** en Settings → PengVIn → Mods → FruitBridge.
@@ -70,7 +77,7 @@ Además, la instalación funciona con la versión de VISE que tengas, y `install
 - **La vista selfie** todavía puede verse rara en algunas posturas.
 - **Las cámaras, la ventana grande, la tecla de giro (9) y el micrófono del PC** no funcionan con Android físico. Sus apps en horizontal sí giran el móvil 3D.
 - **Los juegos, las llamadas y las apps con DRM** dependen de cada app. Solo he probado unas pocas.
-- **Sin comprobar en la 0.1.6:** la cámara delantera tras el arreglo de cámaras de esta versión, el efecto en el rendimiento del juego y tres reinicios seguidos.
+- **Sin comprobar en la 0.1.7:** los tiempos de cada fotograma uno a uno, la gráfica integrada en otros PC aparte del mío y tres reinicios seguidos.
 
 ## ¿Es tu primera instalación?
 
@@ -104,7 +111,7 @@ Si no tienes mucha experiencia con Linux, te recomiendo utilizar un agente de IA
 
 **Requisitos.** Linux x86_64 y una versión compatible de PengVIn y VISE. El modo físico utiliza un Android autorizado por USB, scrcpy y FFmpeg. El modo virtual requiere KVM, aceleración gráfica, Android Emulator, ADB, Python y PipeWire con compatibilidad PulseAudio. La imagen probada es Android 16, API 36, Google Play x86_64, revisión 7. ViceHook es opcional. La imagen y los archivos del juego se obtienen por separado.
 
-**Probado con la 0.1.6:** PengVIn `8c15f8748c80-1e878820`, VISE 0.9.5 y ViceHook 0.28.1, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
+**Probado con la 0.1.7:** PengVIn `2aba0df3a036-bbd0d97f`, VISE 0.9.5 y ViceHook 0.29.2, con mi perfil Android ya preparado. VISE 0.9.7 no está probado.
 
 La configuración de referencia original era Nobara Linux, PengVIn bd66bedcb0c3-fe183255, VISE 0.9.1, Ryzen 7 7700 y RX 9070 XT. [Pruebas registradas](PENGVIN-ACCEPTANCE.md) · [Requisitos y condiciones de la imagen](VIRTUAL_ANDROID.md).
 

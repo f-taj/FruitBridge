@@ -1,4 +1,4 @@
-# GitHub presentation for 0.1.6
+# GitHub presentation for 0.1.7
 
 **Repository:** f-taj/FruitBridge
 
@@ -6,6 +6,6 @@
 
 **Topics:** pengvin, vise, android, linux, nobara, scrcpy, game-mod, rust, luau
 
-**Release title:** FruitBridge 0.1.6 for PengVIn
+**Release title:** FruitBridge 0.1.7 for PengVIn
 
-The 0.1.6 release includes the full installer with both native mods. Android profiles from earlier versions can be reused. See [installation](../INSTALL.md), [changelog](../CHANGELOG.md) and [acceptance results](../PENGVIN-ACCEPTANCE.md).
+The 0.1.7 release includes the full installer with both native mods. Android profiles from earlier versions can be reused. See [installation](../INSTALL.md), [changelog](../CHANGELOG.md) and [acceptance results](../PENGVIN-ACCEPTANCE.md).

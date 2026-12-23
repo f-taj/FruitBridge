@@ -7,7 +7,7 @@ FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. 
 
 ## Empieza aquí
 
-**Instalar FruitBridge 0.1.6.** Usa el paquete completo `FruitBridge-PengVIn-0.1.6-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
+**Instalar FruitBridge 0.1.7.** Usa el paquete completo `FruitBridge-PengVIn-0.1.7-review.tar.gz` con su `SHA256SUMS`, o instala ambos mods desde Browse cuando estén disponibles.
 
 El paquete independiente instala FruitBridge en un PC que nunca ha tenido el mod. Elige tu caso:
 
@@ -57,7 +57,7 @@ readlink -f "$game/current"
 grep '^version' "$game/mods/vise/mod.toml"
 ```
 
-La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. FruitBridge 0.1.6 se usó dentro del juego en `versions/8c15f8748c80-1e878820` con VISE 0.9.5. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
+La salida muestra la compilación activa de PengVIn seguida de la versión de VISE instalada. FruitBridge 0.1.7 se usó dentro del juego en `versions/2aba0df3a036-bbd0d97f` con VISE 0.9.5. Se ha confirmado el funcionamiento de los binarios publicados de FruitBridge 0.1.4 en `versions/2aba0df3a036-90b0d47d` con VISE 0.9.5, tras reinstalar ambos mods y reutilizar un perfil Android preparado. La referencia original es `versions/bd66bedcb0c3-fe183255` con VISE 0.9.1. ViceHook es opcional. Otras compilaciones requieren pruebas independientes. Si falta un archivo `mod.toml`, ese mod no está en la carpeta esperada.
 
 **Versión de VISE:** el instalador usa la versión de VISE que PengVIn tenga instalada. Mantén VISE actualizado desde la página **Mods** de PengVIn. El instalador de 0.1.4 solo admite VISE 0.8.0, 0.9.0 y 0.9.1 y se detiene con `Unreviewed VISE version` en las demás; si ves ese mensaje, usa un paquete posterior de FruitBridge. Cierra **el juego y el lanzador de PengVIn** antes de instalar.
 
@@ -110,7 +110,7 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge-supervisor/set
 
 ### Paquete independiente
 
-En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.6-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
+En el gestor de archivos, coloca **FruitBridge-PengVIn-0.1.7-review.tar.gz** y su **SHA256SUMS** correspondiente en una carpeta vacía. Este es el archivo del mod; este **sí** se extrae. Haz clic derecho en un espacio vacío de esa carpeta y elige la opción para abrir allí una terminal. En Dolphin de KDE también puedes pulsar **F4** para abrir el panel de terminal en la carpeta actual. Usa Bash como en el paso 1.
 
 Ejecuta esto en la carpeta que contiene **ambos archivos**. Comprueba que el archivo coincide con la suma de verificación del responsable.
 
