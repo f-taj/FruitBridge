@@ -113,20 +113,43 @@ def playback(stub, metadata, pb):
     import grpc
     fmt = pb.AudioFormat(samplingRate=48000, channels=pb.AudioFormat.Stereo,
                          format=pb.AudioFormat.AUD_FMT_S16)
-    call = stub.streamAudio(fmt, metadata=metadata)
-    player = subprocess.Popen(["pacat", "--playback", "--raw", "--format=s16le", "--channels=2",
-                               "--rate=48000", "--latency-msec=60", "--client-name=FruitBridge",
-                               "--stream-name=Virtual Android"], stdin=subprocess.PIPE)
+    ended = threading.Event()
+    lock = threading.Lock()
+    current = []
 
     def pump():
-        try:
-            for packet in call:
-                player.stdin.write(packet.audio)
-                sample(packet.audio)
-        except (grpc.RpcError, BrokenPipeError):
-            pass
-        finally:
-            call.cancel()
+        """Play until the provider ends. Either side may stop at any time: open both again."""
+        told = False
+        while not ended.is_set():
+            call = player = None
+            try:
+                with lock:
+                    if ended.is_set():
+                        return
+                    call = stub.streamAudio(fmt, metadata=metadata)
+                    current[:] = [call.cancel]
+                    player = subprocess.Popen(["pacat", "--playback", "--raw", "--format=s16le", "--channels=2",
+                                               "--rate=48000", "--latency-msec=60", "--client-name=FruitBridge",
+                                               "--stream-name=Virtual Android"], stdin=subprocess.PIPE)
+                    current.append(player.terminate)
+                for packet in call:
+                    player.stdin.write(packet.audio)
+                    sample(packet.audio)
+            except (grpc.RpcError, OSError) as error:
+                if not ended.is_set() and not told:
+                    told = True
+                    print("Android sound interrupted: " + type(error).__name__, file=sys.stderr, flush=True)
+            finally:
+                with lock:
+                    current.clear()
+                if call is not None:
+                    call.cancel()
+                if player is not None:
+                    player.terminate()
+                    player.wait(timeout=5)
+                    with contextlib.suppress(OSError):
+                        player.stdin.close()
+            ended.wait(1)
 
     with activity_meter() as sample:
         worker = threading.Thread(target=pump)
@@ -134,12 +157,11 @@ def playback(stub, metadata, pb):
         try:
             yield
         finally:
-            call.cancel()
-            player.terminate()
-            player.wait(timeout=5)
+            ended.set()
+            with lock:
+                for stop in current:
+                    stop()
             worker.join()
-            with contextlib.suppress(BrokenPipeError):
-                player.stdin.close()
 
 
 @contextlib.contextmanager
