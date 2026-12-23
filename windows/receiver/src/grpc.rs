@@ -1,9 +1,9 @@
 //! Just enough gRPC to talk to our own emulator on this PC: one plain HTTP/2
-//! connection, one small request at a time. Response headers are not decoded,
+//! connection, one request at a time. Response headers are not decoded,
 //! because a call that fails is one that ends without a message.
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const DATA: u8 = 0;
 const HEADERS: u8 = 1;
@@ -14,13 +14,21 @@ const GOAWAY: u8 = 7;
 const WINDOW_UPDATE: u8 = 8;
 const MAX_FRAME: usize = 1 << 20;
 const MAX_ANSWER: u32 = 16 << 20;
+/// The emulator closes a connection that is not used for over a minute.
+const IDLE: Duration = Duration::from_secs(10);
 
 pub struct Client {
     socket: TcpStream,
-    authority: String,
+    port: u16,
     token: String,
+    /// When the last call was made.
+    used: Instant,
     stream: u32,
     received: u32,
+    method: String,
+    answer: Vec<u8>,
+    reason: String,
+    ended: bool,
 }
 
 fn frame(kind: u8, flags: u8, stream: u32, payload: &[u8]) -> Vec<u8> {
@@ -69,92 +77,163 @@ impl Client {
         socket.write_all(&hello)?;
         Ok(Self {
             socket,
-            authority: address.to_string(),
-            token: format!("Bearer {token}"),
-            stream: 1,
+            port,
+            token: token.into(),
+            used: Instant::now(),
+            stream: u32::MAX, // The first one is 1.
             received: 0,
+            method: String::new(),
+            answer: Vec::new(),
+            reason: String::new(),
+            ended: true,
         })
     }
 
+    /// For a stream that may be silent for any time. Shutting down the
+    /// returned socket ends it.
+    pub fn wait_forever(&self) -> io::Result<TcpStream> {
+        self.socket.set_read_timeout(None)?;
+        self.socket.try_clone()
+    }
+
     /// Calls one method of the emulator's controller and returns its answer.
+    /// A connection that was lost is made again.
     pub fn call(&mut self, method: &str, message: &[u8]) -> io::Result<Vec<u8>> {
+        if self.used.elapsed() > IDLE {
+            self.reconnect()?;
+        }
+        let answer = match self.try_call(method, message) {
+            Err(error) if error.kind() != io::ErrorKind::Other => {
+                self.reconnect()?;
+                self.try_call(method, message)
+            }
+            answer => answer,
+        };
+        self.used = Instant::now();
+        answer
+    }
+
+    fn reconnect(&mut self) -> io::Result<()> {
+        *self = Self::connect(self.port, &self.token)?;
+        Ok(())
+    }
+
+    fn try_call(&mut self, method: &str, message: &[u8]) -> io::Result<Vec<u8>> {
+        self.open(method, message)?;
+        let answer = self.next()?;
+        while !self.ended {
+            self.read()?;
+        }
+        answer.ok_or_else(|| io::Error::other(format!("{method} failed: {}", self.reason)))
+    }
+
+    /// Starts a method. Its answers are then read with `next`.
+    pub fn open(&mut self, method: &str, message: &[u8]) -> io::Result<()> {
+        self.stream = self.stream.wrapping_add(2);
         let stream = self.stream;
-        self.stream += 2;
+        self.method = method.into();
+        self.answer.clear();
+        self.reason.clear();
+        self.ended = false;
         let mut headers = Vec::new();
         header(&mut headers, ":method", "POST");
         header(&mut headers, ":scheme", "http");
         header(&mut headers, ":path", &format!("/android.emulation.control.EmulatorController/{method}"));
-        header(&mut headers, ":authority", &self.authority);
+        header(&mut headers, ":authority", &format!("127.0.0.1:{}", self.port));
         header(&mut headers, "te", "trailers");
         header(&mut headers, "content-type", "application/grpc");
-        header(&mut headers, "authorization", &self.token);
+        header(&mut headers, "authorization", &format!("Bearer {}", self.token));
         let mut body = vec![0];
         body.extend((message.len() as u32).to_be_bytes());
         body.extend(message);
         let mut request = frame(HEADERS, 4, stream, &headers);
         request.extend(frame(DATA, 1, stream, &body));
-        self.socket.write_all(&request)?;
-
-        let mut answer = Vec::new();
-        let mut reason = String::new();
-        loop {
-            let mut head = [0u8; 9];
-            self.socket.read_exact(&mut head)?;
-            let length = u32::from_be_bytes([0, head[0], head[1], head[2]]) as usize;
-            let (kind, flags) = (head[3], head[4]);
-            let from = u32::from_be_bytes(head[5..9].try_into().unwrap()) & 0x7FFF_FFFF;
-            if length > MAX_FRAME {
-                return Err(io::Error::other("Oversized answer from the emulator"));
-            }
-            let mut payload = vec![0; length];
-            self.socket.read_exact(&mut payload)?;
-            match kind {
-                SETTINGS if flags & 1 == 0 => self.socket.write_all(&frame(SETTINGS, 1, 0, &[]))?,
-                PING if flags & 1 == 0 => self.socket.write_all(&frame(PING, 1, 0, &payload))?,
-                // Usually readable, and only used in the log.
-                HEADERS if from == stream => {
-                    let text = payload.iter().map(|&b| if b.is_ascii_graphic() { b as char } else { ' ' });
-                    reason = text.collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
-                }
-                GOAWAY => return Err(io::Error::other("The emulator closed the connection")),
-                RST_STREAM if from == stream => {
-                    return Err(io::Error::other(format!("{method} was refused")));
-                }
-                DATA => {
-                    self.received += length as u32;
-                    if self.received > MAX_ANSWER / 4 {
-                        let update = frame(WINDOW_UPDATE, 0, 0, &self.received.to_be_bytes());
-                        self.socket.write_all(&update)?;
-                        self.received = 0;
-                    }
-                    if from == stream {
-                        let (start, end) = if flags & 8 != 0 {
-                            let padding = usize::from(*payload.first().unwrap_or(&0));
-                            (1, length.saturating_sub(padding))
-                        } else {
-                            (0, length)
-                        };
-                        if answer.len() + length > MAX_ANSWER as usize {
-                            return Err(io::Error::other("Oversized answer from the emulator"));
-                        }
-                        answer.extend(payload.get(start..end).unwrap_or(&[]));
-                    }
-                }
-                _ => {}
-            }
-            if from == stream && matches!(kind, DATA | HEADERS) && flags & 1 != 0 {
-                break;
-            }
-        }
-        // One uncompressed message: a zero byte, its length and its content.
-        if answer.len() < 5
-            || answer[0] != 0
-            || u32::from_be_bytes(answer[1..5].try_into().unwrap()) as usize != answer.len() - 5
-        {
-            return Err(io::Error::other(format!("{method} failed: {reason}")));
-        }
-        Ok(answer.split_off(5))
+        self.socket.write_all(&request)
     }
+
+    /// The next message of the open method. None: it has ended.
+    pub fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
+        loop {
+            // An uncompressed message: a zero byte, its length and its content.
+            if self.answer.len() >= 5 {
+                let length = u32::from_be_bytes(self.answer[1..5].try_into().unwrap()) as usize;
+                if self.answer[0] != 0 || length > MAX_ANSWER as usize {
+                    return Err(io::Error::other("Unexpected answer from the emulator"));
+                }
+                if self.answer.len() - 5 >= length {
+                    let rest = self.answer.split_off(5 + length);
+                    let mut message = std::mem::replace(&mut self.answer, rest);
+                    message.drain(..5);
+                    return Ok(Some(message));
+                }
+            }
+            if self.ended {
+                return Ok(None);
+            }
+            self.read()?;
+        }
+    }
+
+    /// Reads one frame.
+    fn read(&mut self) -> io::Result<()> {
+        let stream = self.stream;
+        let mut head = [0u8; 9];
+        self.socket.read_exact(&mut head)?;
+        let length = u32::from_be_bytes([0, head[0], head[1], head[2]]) as usize;
+        let (kind, flags) = (head[3], head[4]);
+        let from = u32::from_be_bytes(head[5..9].try_into().unwrap()) & 0x7FFF_FFFF;
+        if length > MAX_FRAME {
+            return Err(io::Error::other("Oversized answer from the emulator"));
+        }
+        let mut payload = vec![0; length];
+        self.socket.read_exact(&mut payload)?;
+        match kind {
+            SETTINGS if flags & 1 == 0 => self.socket.write_all(&frame(SETTINGS, 1, 0, &[]))?,
+            PING if flags & 1 == 0 => self.socket.write_all(&frame(PING, 1, 0, &payload))?,
+            // Usually readable, and only used in the log.
+            HEADERS if from == stream => {
+                let text = payload.iter().map(|&b| if b.is_ascii_graphic() { b as char } else { ' ' });
+                self.reason = text.collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+            }
+            GOAWAY => return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "The emulator closed the connection")),
+            RST_STREAM if from == stream => {
+                return Err(io::Error::other(format!("{} was refused", self.method)));
+            }
+            DATA => {
+                self.received += length as u32;
+                if self.received > MAX_ANSWER / 4 {
+                    let mut update = frame(WINDOW_UPDATE, 0, 0, &self.received.to_be_bytes());
+                    if from == stream && flags & 1 == 0 {
+                        update.extend(frame(WINDOW_UPDATE, 0, stream, &self.received.to_be_bytes()));
+                    }
+                    self.socket.write_all(&update)?;
+                    self.received = 0;
+                }
+                if from == stream {
+                    let (start, end) = if flags & 8 != 0 {
+                        let padding = usize::from(*payload.first().unwrap_or(&0));
+                        (1, length.saturating_sub(padding))
+                    } else {
+                        (0, length)
+                    };
+                    if self.answer.len() + length > MAX_ANSWER as usize {
+                        return Err(io::Error::other("Oversized answer from the emulator"));
+                    }
+                    self.answer.extend(payload.get(start..end).unwrap_or(&[]));
+                }
+            }
+            _ => {}
+        }
+        if from == stream && matches!(kind, DATA | HEADERS) && flags & 1 != 0 {
+            self.ended = true;
+        }
+        Ok(())
+    }
+}
+
+/// Ends the stream that is the only call of its connection.
+pub fn cancel(socket: &mut TcpStream) -> io::Result<()> {
+    socket.write_all(&frame(RST_STREAM, 0, 1, &8u32.to_be_bytes()))
 }
 
 fn varint(out: &mut Vec<u8>, mut value: u64) {
@@ -253,6 +332,10 @@ fn calls_survive_other_frames_and_report_failures() {
         reply.extend(frame(DATA, 0, 1, &[0, 2, 24, 1]));
         reply.extend(frame(HEADERS, 5, 1, &[0x88]));
         reply.extend(frame(HEADERS, 5, 3, &[0x88])); // Ends without a message.
+        // A stream: two messages in one frame, the second one cut.
+        reply.extend(frame(DATA, 0, 5, &[0, 0, 0, 0, 1, 7, 0, 0, 0, 0, 2, 8]));
+        reply.extend(frame(DATA, 0, 5, &[9]));
+        reply.extend(frame(HEADERS, 5, 5, &[0x88]));
         socket.write_all(&reply).unwrap();
         let _ = socket.read(&mut seen);
         std::thread::sleep(Duration::from_millis(200));
@@ -260,5 +343,33 @@ fn calls_survive_other_frames_and_report_failures() {
     let mut client = Client::connect(port, &"t".repeat(200)).unwrap();
     assert_eq!(client.call("getStatus", &[]).unwrap(), [24, 1]);
     assert!(client.call("getStatus", &[]).is_err());
+    client.open("streamAudio", &[]).unwrap();
+    assert_eq!(client.next().unwrap().unwrap(), [7]);
+    assert_eq!(client.next().unwrap().unwrap(), [8, 9]);
+    assert_eq!(client.next().unwrap(), None);
+    server.join().unwrap();
+}
+
+#[test]
+fn a_lost_connection_is_made_again() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        let mut seen = vec![0; 4096];
+        for round in 0..3 {
+            let (mut socket, _) = listener.accept().unwrap();
+            let _ = socket.read(&mut seen).unwrap();
+            if round > 0 {
+                let mut reply = frame(DATA, 0, 1, &[0, 0, 0, 0, 1, round]);
+                reply.extend(frame(HEADERS, 5, 1, &[0x88]));
+                socket.write_all(&reply).unwrap();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    });
+    let mut client = Client::connect(port, "t").unwrap();
+    assert_eq!(client.call("sendTouch", &[]).unwrap(), [1]); // Closed by the other side.
+    client.used = Instant::now().checked_sub(IDLE * 2).unwrap();
+    assert_eq!(client.call("sendTouch", &[]).unwrap(), [2]); // Not used for long.
     server.join().unwrap();
 }

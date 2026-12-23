@@ -6,6 +6,7 @@ mod emulator;
 mod framebuffer;
 mod grpc;
 mod ipc;
+mod sound;
 mod transport;
 
 use std::io::{self, Read};

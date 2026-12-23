@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use crate::framebuffer::{FRAME_SIZE, Framebuffer, HEIGHT, WIDTH};
 use crate::grpc::{self, Client};
-use crate::{STOP, control, ipc, transport};
+use crate::{STOP, control, ipc, sound::Sound, transport};
 
 const NAME: &str = "FruitBridge";
 const PORT: u16 = 5584;
@@ -84,15 +84,25 @@ fn picture(client: &mut Client, request: &[u8], bgra: &mut [u8]) -> io::Result<(
     Ok(())
 }
 
-fn press(client: &mut Client, key: &str) -> io::Result<()> {
+fn key_event(key: &str) -> Vec<u8> {
     let mut event = Vec::new();
     grpc::number(&mut event, 2, 2); // Down and up.
     grpc::bytes(&mut event, 4, key.as_bytes());
-    client.call("sendKey", &event).map(drop)
+    event
 }
 
 /// Touches and keys, on a connection of their own.
 struct Input(Client);
+
+impl Input {
+    /// One lost touch is no reason to power Android off.
+    fn send(&mut self, method: &str, message: &[u8]) -> io::Result<()> {
+        if let Err(error) = self.0.call(method, message) {
+            println!("[Input] {error}");
+        }
+        Ok(())
+    }
+}
 
 impl ipc::Input for Input {
     fn touch(&mut self, action: u8, x: i32, y: i32, _: u16, _: u16) -> io::Result<()> {
@@ -102,7 +112,7 @@ impl ipc::Input for Input {
         grpc::number(&mut touch, 4, if action == control::ACTION_UP { 0 } else { 1024 });
         let mut event = Vec::new();
         grpc::bytes(&mut event, 1, &touch);
-        self.0.call("sendTouch", &event).map(drop)
+        self.send("sendTouch", &event)
     }
 
     fn press_key(&mut self, keycode: u32) -> io::Result<()> {
@@ -116,14 +126,14 @@ impl ipc::Input for Input {
             88 => "MediaTrackPrevious",
             _ => return Ok(()),
         };
-        press(&mut self.0, key)
+        self.send("sendKey", &key_event(key))
     }
 }
 
 /// Writes the settings of our Android. Its data stays in this folder.
 /// `hw.keyboard` lets Home, Back, volume and playback keys through. Android still
 /// shows its own keyboard for typing. Without `hw.audioInput` the emulator never
-/// opens the PC's microphone. Sound goes to the PC's usual output.
+/// opens the PC's microphone. It opens no output either: see `sound`.
 fn prepare(home: &Path) -> io::Result<()> {
     let devices = home.join("avd");
     let data = devices.join(format!("{NAME}.avd"));
@@ -161,9 +171,11 @@ impl Emulator {
         if unsafe { SetInformationJobObject(job.0, 9, limits.as_ptr().cast(), 144) } == 0 {
             return Err(io::Error::last_os_error());
         }
+        // The log of the last run is kept, in case it ended badly.
+        let _ = fs::rename(home.join("emulator.log"), home.join("emulator.previous.log"));
         let log = fs::File::create(home.join("emulator.log"))?;
         let mut child = Command::new(sdk.join("emulator/emulator.exe"))
-            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-metrics"])
+            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-audio", "-no-metrics"])
             .args(["-no-snapshot", "-no-boot-anim", "-gpu", "host", "-accel", "on"])
             .args(["-netdelay", "none", "-netspeed", "full"])
             .args(["-grpc", &GRPC_PORT.to_string(), "-grpc-use-token"])
@@ -318,6 +330,7 @@ fn stream(emulator: &mut Emulator, token: &str, visible: &Handle) -> io::Result<
     let running = Arc::new(AtomicBool::new(true));
     let input = ipc::start(Input(Client::connect(GRPC_PORT, token)?), Arc::clone(&running))?;
     let mut client = Client::connect(GRPC_PORT, token)?;
+    let sound = Sound::start(GRPC_PORT, token.to_string());
     let request = picture_request();
     let (mut pixels, mut shown) = (vec![0u8; FRAME_SIZE], vec![0u8; FRAME_SIZE]);
     let (mut sequence, mut taken, mut spent) = (0u32, 0u32, Duration::ZERO);
@@ -337,7 +350,7 @@ fn stream(emulator: &mut Emulator, token: &str, visible: &Handle) -> io::Result<
             }
             if asleep {
                 asleep = false;
-                press(&mut client, "WakeUp")?;
+                client.call("sendKey", &key_event("WakeUp"))?;
                 published = Instant::now() - Duration::from_secs(1);
                 due = Instant::now();
             }
@@ -362,6 +375,7 @@ fn stream(emulator: &mut Emulator, token: &str, visible: &Handle) -> io::Result<
         }
         Ok(())
     })();
+    drop(sound);
     framebuffer.invalidate();
     running.store(false, Ordering::Release);
     let finished = input.join().map_err(|_| io::Error::other("Input worker panicked"))?;
