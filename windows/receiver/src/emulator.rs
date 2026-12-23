@@ -120,27 +120,26 @@ impl ipc::Input for Input {
     }
 }
 
-/// Writes the settings of our Android once. Its data then stays in this folder.
+/// Writes the settings of our Android. Its data stays in this folder.
 /// `hw.keyboard` lets Home, Back, volume and playback keys through. Android still
-/// shows its own keyboard for typing.
+/// shows its own keyboard for typing. Without `hw.audioInput` the emulator never
+/// opens the PC's microphone. Sound goes to the PC's usual output.
 fn prepare(home: &Path) -> io::Result<()> {
     let devices = home.join("avd");
     let data = devices.join(format!("{NAME}.avd"));
     fs::create_dir_all(&data)?;
     let config = data.join("config.ini");
-    if !config.exists() {
-        let text = format!(
-            "AvdId={NAME}\navd.ini.displayname={NAME}\navd.ini.encoding=UTF-8\nPlayStore.enabled=true\n\
-             abi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore=4\nhw.ramSize=3072\nvm.heapSize=256\n\
-             image.sysdir.1={IMAGE}\ntag.id=google_apis_playstore\ntag.display=Google Play\ntarget=android-36\n\
-             hw.lcd.width={WIDTH}\nhw.lcd.height={HEIGHT}\nhw.lcd.density=240\ndisk.dataPartition.size=16G\n\
-             hw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\nhw.camera.back=none\nhw.camera.front=none\n\
-             showDeviceFrame=no\nskin.dynamic=yes\nskin.name={WIDTH}x{HEIGHT}\nskin.path=_no_skin\n\
-             fastboot.forceColdBoot=yes\n"
-        );
-        fs::write(&config, text)?;
-    }
-    // Rewritten every time, so the folder can be moved.
+    let text = format!(
+        "AvdId={NAME}\navd.ini.displayname={NAME}\navd.ini.encoding=UTF-8\nPlayStore.enabled=true\n\
+         abi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore=4\nhw.ramSize=3072\nvm.heapSize=256\n\
+         image.sysdir.1={IMAGE}\ntag.id=google_apis_playstore\ntag.display=Google Play\ntarget=android-36\n\
+         hw.lcd.width={WIDTH}\nhw.lcd.height={HEIGHT}\nhw.lcd.density=240\ndisk.dataPartition.size=16G\n\
+         hw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\nhw.audioInput=no\nhw.audioOutput=yes\nhw.camera.back=none\nhw.camera.front=none\n\
+         showDeviceFrame=no\nskin.dynamic=yes\nskin.name={WIDTH}x{HEIGHT}\nskin.path=_no_skin\n\
+         fastboot.forceColdBoot=yes\n"
+    );
+    fs::write(&config, text)?;
+    // Both are rewritten every time: updates apply, and the folder can be moved.
     fs::write(
         devices.join(format!("{NAME}.ini")),
         format!("avd.ini.encoding=UTF-8\npath={}\ntarget=android-36\n", data.display()),
@@ -164,7 +163,7 @@ impl Emulator {
         }
         let log = fs::File::create(home.join("emulator.log"))?;
         let mut child = Command::new(sdk.join("emulator/emulator.exe"))
-            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-audio", "-no-metrics"])
+            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-metrics"])
             .args(["-no-snapshot", "-no-boot-anim", "-gpu", "host", "-accel", "on"])
             .args(["-netdelay", "none", "-netspeed", "full"])
             .args(["-grpc", &GRPC_PORT.to_string(), "-grpc-use-token"])
