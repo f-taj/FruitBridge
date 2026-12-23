@@ -207,6 +207,8 @@ FruitBridge mode selector.
 
 ## Troubleshooting and limitations
 
+**Does the game stutter or slow down?** It is probably running out of video memory. Close your browser and other apps that use the graphics card. [More steps](INSTALL.md#the-game-stutters-or-slows-down).
+
 **Only seeing a toolbar when typing in Virtual Android?** Turn off Gboard’s physical keyboard toolbar. [Steps to show the touch keyboard](INSTALL.md#gboard-only-shows-a-toolbar-when-you-tap-a-text-field).
 
 **Android games:** I played Minecraft in the large window (**F12**) with a controller, and Subway Surfers in 0.1.4. Game support is still in development and compatibility varies by title. In Physical Android mode, games run on your own phone.
@@ -215,7 +217,7 @@ FruitBridge mode selector.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
 - **Calls are still experimental.** Check desktop audio routing and the selected recording source. Further work is needed for reliable app compatibility. Calls in the native Fluxer app sound low-quality because its WebRTC library limits audio to 8 kHz on every Android emulator. Fluxer web in Chrome records at 48 kHz. For Fluxer web, the owner confirmed continuous microphone audio after selecting **Voice & video → Voice processing → Direct input**. The call continued with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless the experimental background calls option is on. [Fluxer voice processing help](https://fluxer.com/help/noise-suppression). Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
-- **Stutter or crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
+- **Still stuttering, or a crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
 
 Send a sanitized report with FruitBridge version, PengVIn/VISE versions, OS, hardware, selected mode, settings, reproduction steps and relevant log excerpts. I can fix things more easily when I can reproduce them. See [contributing](CONTRIBUTING.md), [privacy](PRIVACY.md), [credits](CREDITS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 

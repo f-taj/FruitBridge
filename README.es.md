@@ -209,6 +209,8 @@ Selector de modos de FruitBridge.
 
 ## Compatibilidad y límites
 
+**¿El juego da tirones o baja el rendimiento?** Seguramente se está quedando sin memoria de vídeo. Cierra el navegador y otras aplicaciones que usen la gráfica. [Más pasos](INSTALL.es.md#el-juego-da-tirones-o-baja-el-rendimiento).
+
 **¿Solo ves una barra al escribir en Android virtual?** Desactiva la barra de herramientas del teclado físico en Gboard. [Pasos para mostrar el teclado táctil](INSTALL.es.md#gboard-solo-muestra-una-barra-al-tocar-un-campo-de-texto).
 
 **Juegos Android:** Jugué a Minecraft en la ventana grande (**F12**) con el mando, y a Subway Surfers en la 0.1.4. El soporte para juegos sigue en desarrollo y la compatibilidad con el emulador varía según el título. En el modo físico, los juegos se ejecutan en tu propio móvil.

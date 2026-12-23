@@ -368,8 +368,8 @@ local function draw(dt)
                 Draw.rect(left+8,660,4,148,coral)
                 text("Shared graphics card",left+24,656,26,ink,true)
                 text("Android uses the same card as the game.",left+24,702,20,ink,false)
-                text("If video memory runs low, the game",left+24,738,20,ink,false)
-                text("may slow down or stutter.",left+24,768,20,ink,false)
+                text("If the game stutters, close your browser",left+24,738,20,ink,false)
+                text("or other apps to free video memory.",left+24,768,20,ink,false)
             end
         elseif session.reconnecting then
             text("Phone disconnected",left,340,37,ink,true)

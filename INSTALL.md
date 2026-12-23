@@ -255,6 +255,16 @@ Use the serial of your own authorized phone for any further ADB command. If an i
 
 ## If something goes wrong
 
+### The game stutters or slows down
+
+The most common cause I found is the graphics card running out of video memory. The game can fill it almost completely, and other programs use it too. Try this in order:
+
+1. **Close your web browser**, above all with many tabs open, and any other app that uses the graphics card, such as chat apps, video players or launchers.
+2. Lower **Texture detail** one step in the game's graphics settings.
+3. Return to Physical Android, or close the game and start it again without opening Virtual Android, to see whether Android makes a difference.
+
+**Which card Android uses:** with an AMD card and an AMD processor with integrated graphics, such as most Ryzen 7000 and later desktop models, Virtual Android runs on the integrated graphics and leaves the card's memory to the game. Otherwise it shares the game's card, uses about 150 to 250 MB of its memory, and shows a notice while it starts. If your processor has integrated graphics but you see the notice, check that they are enabled in the BIOS.
+
 ### Supervisor reports "Network is unreachable"
 
 In PengVIn, open **Mods** and ensure FruitBridge, FruitBridge Supervisor and VISE are enabled. If the supervisor log still reports that network access is unavailable, use **Choose folder** (or **Change folder**) to explicitly select the mod directory shown in step 2, then launch again. The tested command-line equivalent, for a standard install, is:

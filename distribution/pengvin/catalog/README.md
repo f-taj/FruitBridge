@@ -29,6 +29,8 @@ In Virtual Android, press **9** to rotate the screen and **F12** for a large win
 
 FruitBridge is experimental. For Fluxer calls, use Fluxer in Chrome inside Android, because its app sounds bad on emulators. See [what does not work yet](https://github.com/f-taj/FruitBridge#what-does-not-work-yet).
 
+If the game stutters or slows down, it is probably running out of video memory. Close your web browser and other apps that use the graphics card, then try a lower Texture detail.
+
 If Android does not start, check the setup, device authorization and enabled mods.
 
 If you already have a managed standalone installation, uninstall it with its installer before switching to Browse. Keep your Android profile. To remove the catalog version, run the setup uninstaller first, then remove the mods in Browse. Your Android userdata remains on disk.

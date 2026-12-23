@@ -255,6 +255,16 @@ Para cualquier otro comando ADB, selecciona el identificador de tu propio teléf
 
 ## Si algo sale mal
 
+### El juego da tirones o baja el rendimiento
+
+La causa más común que encontré es que la tarjeta gráfica se queda sin memoria de vídeo. El juego puede llenarla casi por completo, y otros programas también la usan. Prueba esto, en este orden:
+
+1. **Cierra el navegador**, sobre todo si tienes muchas pestañas abiertas, y cualquier otra aplicación que use la gráfica, como chats, reproductores de vídeo o lanzadores.
+2. Baja un punto **Texture detail** en los ajustes gráficos del juego.
+3. Vuelve a Android físico, o cierra el juego y ábrelo sin entrar en Android virtual, para ver si Android influye.
+
+**Qué gráfica usa Android:** con una tarjeta AMD y un procesador AMD con gráfica integrada, como la mayoría de los Ryzen 7000 y posteriores de escritorio, Android virtual usa la integrada y deja la memoria de la tarjeta para el juego. En los demás casos comparte la tarjeta del juego, ocupa unos 150 a 250 MB de su memoria y muestra un aviso mientras arranca. Si tu procesador tiene gráfica integrada y aun así ves el aviso, comprueba que esté activada en la BIOS.
+
 ### El supervisor muestra "Network is unreachable"
 
 En PengVIn, abre **Mods** y comprueba que FruitBridge, FruitBridge Supervisor y VISE estén activos. Si el registro del supervisor sigue indicando que no tiene acceso a la red, usa **Choose folder** (o **Change folder**) para seleccionar explícitamente la carpeta de mods del paso 2 y vuelve a iniciar el juego. El comando equivalente, comprobado con una instalación estándar, es:
