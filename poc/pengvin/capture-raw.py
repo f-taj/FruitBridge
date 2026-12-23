@@ -9,15 +9,16 @@ import sys
 import time
 import threading
 import direct_touch
+from touch import WIDTH, HEIGHT
 from contextlib import ExitStack
 from pathlib import Path
 
 TOOLS = tool_root() / "scrcpy-linux-x86_64-v5.1"
 
 
-# The mod always takes a 512x1024 picture. A landscape one is stored on its side,
+# The mod always takes a picture of one upright size. A landscape one is stored on its side,
 # and the first pixel's alpha says so: 254 for landscape, 255 for upright.
-FILTER = ("scale='if(gt(iw,ih),1024,512)':'if(gt(iw,ih),512,1024)',format=rgba,"
+FILTER = (f"scale='if(gt(iw,ih),{HEIGHT},{WIDTH})':'if(gt(iw,ih),{WIDTH},{HEIGHT})',format=rgba,"
           "drawbox=x=0:y=ih-1:w=1:h=1:color=0x000000FE:t=fill:replace=1:enable='gt(w,h)',"
           "transpose=clock:passthrough=portrait")
 

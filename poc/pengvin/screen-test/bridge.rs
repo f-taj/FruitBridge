@@ -20,6 +20,8 @@ unsafe extern "C" {
     fn fruitbridge_ui_selfie(on: bool, shift: f32);
     fn vise_plugin_shutdown(host: *const c_void);
 }
+const PW: u16 = live::WIDTH as u16;
+const PH: u16 = live::HEIGHT as u16;
 const W: u32 = 690;
 const H: u32 = 1206;
 const BARS: [[u8; 3]; 7] = [
@@ -422,7 +424,7 @@ impl Probe {
             t.dirty = true;
             if on {
                 t.cursor_before = t.cursor.is_some();
-                t.cursor = t.cursor.or(Some((256, 512)));
+                t.cursor = t.cursor.or(Some((PW / 2, PH / 2)));
                 t.pointed = Some(Instant::now());
             } else if !t.cursor_before {
                 t.cursor = None;
@@ -481,7 +483,7 @@ impl Probe {
         if !m.active || m.ambiguous || m.generation != t.generation || t.cached.is_empty() {
             return;
         }
-        t.cursor = if t.cursor.is_some() { None } else { Some((256, 512)) };
+        t.cursor = if t.cursor.is_some() { None } else { Some((PW / 2, PH / 2)) };
         t.dirty = true;
         if t.press && let Some(live) = &t.live {
             live.gesture([3, 0, 0]);
@@ -663,8 +665,8 @@ impl NativeMod for Probe {
         if let Ok(t) = self.trial.try_lock() {
             // A controller game should not keep a pointer on top of it.
             cursor = t.cursor.filter(|_| !large || t.pointed.is_some_and(|at| at.elapsed().as_secs() < 3));
-            if t.upright.len() == 512 * 1024 * 4 && f.picture != t.picture {
-                let size = if t.turn & 1 == 1 { (1024, 512) } else { (512, 1024) };
+            if t.upright.len() == live::WIDTH * live::HEIGHT * 4 && f.picture != t.picture {
+                let size = if t.turn & 1 == 1 { (u32::from(PH), u32::from(PW)) } else { (u32::from(PW), u32::from(PH)) };
                 if f.size != size && let Some(id) = f.canvas.take() {
                     surface.canvas_destroy(id);
                 }
@@ -684,7 +686,7 @@ impl NativeMod for Probe {
         surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], edge * 2.0);
         surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
         if let Some((cx, cy)) = cursor {
-            let (px, py) = (f32::from(cx) / 512.0, f32::from(cy) / 1024.0);
+            let (px, py) = (f32::from(cx) / f32::from(PW), f32::from(cy) / f32::from(PH));
             let (u, v) = match f.turn { 1 => (py, 1.0 - px), 3 => (1.0 - py, px), _ => (px, py) };
             let (cx, cy) = (x + w * u, y + h * v);
             surface.circle(cx, cy, edge * 1.5, [1.0; 4], 0.0);
@@ -788,8 +790,8 @@ impl NativeMod for Probe {
             3 if upright => (dy, dx.saturating_neg()),
             _ => (dx, dy),
         };
-        let x = dx.saturating_add(x as i32).clamp(0, 511) as u16;
-        let y = dy.saturating_add(y as i32).clamp(0, 1023) as u16;
+        let x = dx.saturating_add(x as i32).clamp(0, i32::from(PW) - 1) as u16;
+        let y = dy.saturating_add(y as i32).clamp(0, i32::from(PH) - 1) as u16;
         t.cursor = Some((x, y));
         t.dirty |= dx != 0 || dy != 0;
         let action = if pressed && !previous {
@@ -941,8 +943,8 @@ impl NativeMod for Probe {
                         if r > 49 || (r < 20 && r > 2) {
                             continue;
                         }
-                        let x = cx as i32 * W as i32 / 512 + dx;
-                        let y = cy as i32 * H as i32 / 1024 + dy;
+                        let x = cx as i32 * W as i32 / i32::from(PW) + dx;
+                        let y = cy as i32 * H as i32 / i32::from(PH) + dy;
                         if (0..W as i32).contains(&x) && (0..H as i32).contains(&y) {
                             let at = 4 * (y * W as i32 + x) as usize;
                             cursor_pixels.push((at, <[u8; 4]>::try_from(&pixels[at..at + 4]).unwrap()));

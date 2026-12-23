@@ -162,7 +162,7 @@ def provision(home, path, external, python):
         avd = lab/"avds"/(name+".avd")
         avd.mkdir(parents=True)
         settings = {"AvdId":name,"avd.ini.displayname":name,"abi.type":"x86_64","hw.cpu.arch":"x86_64",
-                    "hw.cpu.ncore":"2","hw.ramSize":"3072","hw.lcd.width":"512","hw.lcd.height":"1024",
+                    "hw.cpu.ncore":"2","hw.ramSize":"3072","hw.lcd.width":"576","hw.lcd.height":"1024",
                     "hw.lcd.density":"240","hw.gpu.enabled":"yes","hw.gpu.mode":"host","hw.audioInput":"yes",
                     "hw.audioOutput":"yes","hw.keyboard":"yes","disk.dataPartition.size":"32G","image.sysdir.1":IMAGE+"/",
                     "tag.id":"google_apis_playstore","target":"android-36","PlayStore.enabled":"true"}

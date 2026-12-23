@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Output tight 512x1024 RGBA frames to stdout. The private FIFO carries H.264.
+# Output tight 576x1024 RGBA frames to stdout. The private FIFO carries H.264.
 set -euo pipefail
 if [[ $# != 1 || -t 1 ]]; then
     echo 'Usage: capture-physical.sh USB_SERIAL | FRAME_CONSUMER' >&2
@@ -51,5 +51,5 @@ done
 exec {video}<"$tmp/video.mkv"
 exec {guard}>&-
 ffmpeg -hide_banner -loglevel error -threads 2 -probesize 32768 -analyzeduration 0 \
-    -i pipe:0 -an -vf 'scale=512:1024:force_original_aspect_ratio=decrease,pad=512:1024:(ow-iw)/2:(oh-ih)/2' \
+    -i pipe:0 -an -vf 'scale=576:1024:force_original_aspect_ratio=decrease,pad=576:1024:(ow-iw)/2:(oh-ih)/2' \
     -fps_mode passthrough -pix_fmt rgba -f rawvideo pipe:1 <&"$video"
