@@ -143,6 +143,9 @@ fn process_event(
 
         7 => control.press_key(24)?,
         8 => control.press_key(25)?,
+        9 => control.press_key(88)?, // Previous track
+        10 => control.press_key(85)?, // Play or pause
+        11 => control.press_key(87)?, // Next track
 
         _ => {}
     }

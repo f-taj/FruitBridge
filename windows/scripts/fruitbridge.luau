@@ -10,6 +10,24 @@ local homeActions = {
     0x43DBF61F, 0x37933367, 0xC7B5340A,
 }
 local tile, icon, session, retry = nil, nil, nil, 0
+local VERSION = "Windows preview 1"
+local options = {
+    {name="Physical Android", note="USB device", provider="physical"},
+    {name="Virtual Android", note="Not in the Windows version yet"},
+}
+local selected = 1
+local provider = nil -- Kept while the phone is stowed. Android goes on running.
+local hints = {
+    "Tab / D-pad up   Mode menu",
+    "8   Toggle touch cursor",
+    "Mouse   Left: touch, right: back, wheel: home",
+    "3   Volume down     4   Volume up",
+    "5 Previous   6 Play/pause   7 Next",
+}
+local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
+local function pressed(key, pad)
+    return vise.input.just_pressed(key) or (pad ~= nil and vise.input.pad_just_pressed(pad))
+end
 
 local function invoke(name, signature, ...)
     local ok, value = pcall(vise.native.call, name, signature, ...)
@@ -40,17 +58,17 @@ vise.events.on("fruitbridge.status", function(p)
     end
 end)
 vise.events.on("fruitbridge.cursor", function(p)
-    if session and type(p) == "table" then session.cursor = if p.on == true then p else nil end
+    if session and session.showing and type(p) == "table" then session.cursor = if p.on == true then p else nil end
 end)
 -- What the mouse does in the game, off while it moves Android's cursor.
 local mouseActions = {}
-for _, name in {"INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_MELEE_ATTACK",
+for _, name in {"INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_SELECT_WEAPON", "INPUT_MELEE_ATTACK",
     "INPUT_VEH_ATTACK", "INPUT_VEH_AIM", "INPUT_VEH_PASSENGER_ATTACK", "INPUT_VEH_PASSENGER_AIM"} do
     table.insert(mouseActions, vise.joaat(name))
 end
 vise.events.on("fruitbridge.frame", function(p)
     local s = session
-    if not s or type(p) ~= "table" then return end
+    if not s or not s.showing or type(p) ~= "table" then return end
     s.picture = {key=p.key, name=p.name, width=p.w, height=p.h}
     s.stats.pictures += 1
 end)
@@ -78,8 +96,8 @@ end
 local function close(reason)
     local s = session
     session = nil
-    vise.events.emit("fruitbridge.screen.close", {})
     if not s then return end
+    if s.showing then vise.events.emit("fruitbridge.screen.close", {}) end
     if s.stats.time > 1 then report(s) end
     if s.target then
         if s.attached and vise.native.handle_valid(s.entity) then
@@ -95,6 +113,37 @@ local function close(reason)
     vise.log("FruitBridge: closed (" .. (reason or "exit") .. ")")
 end
 
+local function show(s)
+    s.showing, s.state, s.picture = true, "waiting", nil
+    vise.events.emit("fruitbridge.screen.open", {})
+end
+local function menu(s)
+    s.showing, s.picture, s.cursor = false, nil, nil
+    vise.events.emit("fruitbridge.screen.close", {})
+end
+
+local function drawMenu(w, brightness)
+    local paper, ink, muted = tone(paper, brightness), tone(ink, brightness), tone(muted, brightness)
+    local left, width = w * .08, w * .84
+    Draw.rect(0, 0, w, 1080, paper)
+    Draw.rect(left, 82, 44, 4, tone({196,96,76,1}, brightness))
+    Draw.text("FruitBridge", left, 112, {size=48, face="bold", color=ink, max_width=width})
+    for i, option in options do
+        local y = 222 + (i - 1) * 126
+        local on = i == selected
+        Draw.round_rect(left, y, width, 110, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
+        if on then Draw.rect(left + 12, y + 22, 5, 66, ink) end
+        Draw.text(option.name, left + 30, y + 18, {size=33, face=if on then "bold" else nil, color=if option.provider then ink else muted, max_width=width - 50})
+        Draw.text(option.note, left + 30, y + 65, {size=22, color=muted, max_width=width - 50})
+    end
+    Draw.text("Default controls", left, 520, {size=29, face="bold", color=ink, max_width=width})
+    for i, line in hints do
+        Draw.text(line, left, 532 + i * 48, {size=23, color=ink, max_width=width})
+    end
+    Draw.text("Vibe coded by ftaj", left, 962, {size=21, color=muted, max_width=width})
+    Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
+end
+
 local function draw(s, dt)
     Draw.begin_frame(dt)
     Draw.set_screen(WIDTH, HEIGHT)
@@ -105,7 +154,9 @@ local function draw(s, dt)
         vise.native.call(set, "i32->", s.target)
         local w = Draw.width()
         local p = s.picture
-        if s.state == "live" and p then
+        if not s.showing then
+            drawMenu(w, s.brightness)
+        elseif s.state == "live" and p then
             Draw.image(p, 0, 0, w, 1080)
             local c = s.cursor
             if c then
@@ -123,8 +174,7 @@ local function draw(s, dt)
             Draw.text(text[1], left, 340, {size=37, face="bold", color=ink, max_width=width})
             Draw.text(text[2], left, 419, {size=23, color=muted, max_width=width})
             Draw.text(text[3], left, 455, {size=23, color=muted, max_width=width})
-            Draw.text("8   Touch with the mouse, on and off", left, 850, {size=21, color=ink, max_width=width})
-            Draw.text("Left button: touch. Right: back. Wheel: home.", left, 888, {size=19, color=muted, max_width=width})
+            Draw.text("Tab / D-pad up   Mode menu", left, 960, {size=22, color=muted, max_width=width})
         end
     end)
     vise.native.call(set, "i32->", default)
@@ -148,10 +198,15 @@ vise.on_tick(function(dt)
         if tile then vise.log("FruitBridge: phone tile registered") end
         return
     end
+    if provider then
+        for key, name in mediaKeys do
+            if vise.input.just_pressed(key) then vise.events.emit("fruitbridge.media", {key=name}) end
+        end
+    end
     local opened = phone.app_poll(tile)
     if opened and opened > 0 and not session then
-        session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats()}
-        vise.events.emit("fruitbridge.screen.open", {})
+        session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats(), showing=false}
+        if provider then show(session) end
         vise.log("FruitBridge: opened")
     end
     local s = session
@@ -166,9 +221,21 @@ vise.on_tick(function(dt)
             Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
         end
     end
-    local toggle = vise.input.is_key_down(0x38)
-    if toggle and s.toggle == false and s.attached then vise.events.emit("fruitbridge.touch.toggle", {}) end
-    s.toggle = toggle
+    -- The press that opened the app must not choose anything too.
+    if s.attached and s.showing then
+        if pressed("TAB", "DPAD_UP") then
+            menu(s)
+        elseif vise.input.just_pressed("8") then
+            vise.events.emit("fruitbridge.touch.toggle", {})
+        end
+    elseif s.attached then
+        if pressed("UP", "DPAD_UP") then selected = math.max(selected - 1, 1)
+        elseif pressed("DOWN", "DPAD_DOWN") then selected = math.min(selected + 1, #options)
+        elseif pressed("ENTER", "A") and options[selected].provider then
+            provider = options[selected].provider
+            show(s)
+        end
+    end
     s.elapsed += dt
     if not s.target then
         s.entity = handset()

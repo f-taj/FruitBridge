@@ -27,7 +27,7 @@ constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
-vise_handle_t tick_handle, open_handle, close_handle, touch_handle;
+vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle;
 static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's size.
 vise_gameui_api_v1 ui;
 HANDLE quit;
@@ -301,6 +301,16 @@ void VISE_CALL touched(void*, vise_str_view_t, vise_str_view_t) {
     touch::set(!touch::on && visible && state == State::live && touch::focused());
 }
 
+// Volume and playback, also while the phone is stowed. The payload names the key.
+void VISE_CALL media(void*, vise_str_view_t, vise_str_view_t json) {
+    static constexpr std::pair<std::string_view, touch::Kind> keys[]{{"\"volume_up\"", touch::VolumeUp},
+        {"\"volume_down\"", touch::VolumeDown}, {"\"previous\"", touch::Previous},
+        {"\"play_pause\"", touch::PlayPause}, {"\"next\"", touch::Next}};
+    if (!wanted || !json.data) return;
+    for (const auto& [name, kind] : keys)
+        if (std::string_view(json.data, json.len).find(name) != std::string_view::npos) return touch::push(kind);
+}
+
 void stop() {
     touch::stop();
     if (quit) SetEvent(quit);
@@ -329,11 +339,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->version = {"0.2.0-windows", 13};
     info->author = {"ftaj", 4};
     constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24},
-        toggle{"fruitbridge.touch.toggle", 24};
+        toggle{"fruitbridge.touch.toggle", 24}, keys{"fruitbridge.media", 17};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, open, opened, nullptr, &open_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, close, closed, nullptr, &close_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, toggle, touched, nullptr, &touch_handle);
+    if (status == VISE_OK) status = host->subscribe_event(host->ctx, keys, media, nullptr, &media_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (status == VISE_OK && !quit) status = VISE_ERR_INTERNAL;
     if (status == VISE_OK) {
@@ -354,6 +365,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unsubscribe_event(host->ctx, open_handle);
     host->unsubscribe_event(host->ctx, close_handle);
     host->unsubscribe_event(host->ctx, touch_handle);
+    host->unsubscribe_event(host->ctx, media_handle);
     stop();
     if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
         HMODULE self{};

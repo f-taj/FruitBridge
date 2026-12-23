@@ -15,7 +15,7 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{};

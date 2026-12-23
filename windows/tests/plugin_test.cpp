@@ -16,7 +16,7 @@ static std::string states;
 static unsigned frames;
 static int failed;
 static void check(bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); failed += !ok; }
-static void send(const char* name) { events.at(name)(nullptr, {name, strlen(name)}, {"{}", 2}); }
+static void send(const char* name, const char* json = "{}") { events.at(name)(nullptr, {name, strlen(name)}, {json, strlen(json)}); }
 static void run(DWORD ms) { for (auto end = GetTickCount64() + ms; GetTickCount64() < end; Sleep(16)) tick(nullptr, 0.016); }
 int main() {
     vise_gameui_api_v1 probe; vise_core_get_gameui_api(&probe, sizeof probe); // Keeps the stand-in loaded.
@@ -42,6 +42,8 @@ int main() {
     check(init(&h, &info) == VISE_OK, "loads");
     run(600);
     check(uploads == 0 && GetFileAttributesW(L"FruitBridge\\receiver.log") == INVALID_FILE_ATTRIBUTES, "does nothing until the app opens");
+    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\FruitBridge_Input_v1", PIPE_ACCESS_INBOUND, PIPE_NOWAIT, 1, 0, 4096, 0, nullptr);
+    send("fruitbridge.media", R"({"key":"next"})"); // Nothing is chosen yet: ignored.
     send("fruitbridge.screen.open");
     run(1500);
     check(uploads > 20 && frames == uploads, "pictures arrive");
@@ -55,6 +57,14 @@ int main() {
     const auto before = uploads;
     run(1000);
     check(uploads == before, "stowing the phone stops uploads");
+    ConnectNamedPipe(pipe, nullptr);
+    send("fruitbridge.media", R"({"key":"play_pause"})");
+    run(200);
+    unsigned packet[4]{}; DWORD got{}, more{};
+    ReadFile(pipe, packet, sizeof packet, &got, nullptr);
+    PeekNamedPipe(pipe, nullptr, 0, nullptr, &more, nullptr);
+    check(got == 16 && packet[0] == 10 && more == 0, "playback keys work with the phone stowed");
+    CloseHandle(pipe);
     send("fruitbridge.screen.open");
     run(1000);
     check(uploads > before + 15, "reopening resumes");
