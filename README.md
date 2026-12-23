@@ -27,15 +27,13 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 > **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
 
-The menu and hotkey pictures below are from 0.1.5 and still show the old key.
-
 ## New in 0.1.5
 
 **FruitBridge is still experimental.** Read [what does not work yet](#what-does-not-work-yet) before you install it. Everything in this table is for **Virtual Android**.
 
 **The FruitBridge menu.** Pick Physical Android, Virtual Android or your microphone. The default keys are listed on the same screen.
 
-<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg" alt="FruitBridge 0.1.5 menu with modes and default keys" width="480"></a>
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg" alt="FruitBridge 0.1.7 menu with modes and default keys" width="480"></a>
 
 [![Minecraft in the large Android window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
@@ -43,7 +41,7 @@ The menu and hotkey pictures below are from 0.1.5 and still show the old key.
 
 | **Selfie camera** | **Rear camera, sideways by itself** |
 |---|---|
-| [![Android front camera showing Jason, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![Android rear camera showing the game in landscape](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
+| [![Android front camera showing Jason, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![The 3D phone turned sideways, with Android's rear camera showing the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
 
 **Portrait apps stay on the handset**
 
@@ -170,7 +168,7 @@ Media controls work even with iFruit stowed. Keyboard shortcuts only consume inp
 
 [![FruitBridge in the PengVIn Mods menu](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)
 
-| **All 10 hotkeys can be changed** | **Settings: brightness, cameras and background calls** |
+| **All 10 hotkeys can be changed** | **Settings: brightness, cameras, phone rotation and background calls** |
 |---|---|
 | [![FruitBridge hotkey list](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg) | [![FruitBridge settings](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg) |
 

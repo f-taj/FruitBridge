@@ -29,15 +29,13 @@ FruitBridge es independiente de Rockstar Games, PengVIn, VISE, Pocket-iOS y Goog
 
 > **Gracias, de corazón, a FaZeBuns y a todas las personas detrás de [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** Me había comido la cabeza con el modo horizontal, intentando ver por qué no funcionaba. Su código me mostró el camino, y lo compartieron abiertamente para que otros pudiéramos aprender. El móvil gira en FruitBridge gracias a su trabajo. Si te gusta esta función, visita su proyecto y déjale una estrella.
 
-Las imágenes del menú y de los atajos son de la 0.1.5 y aún muestran la tecla anterior.
-
 ## Novedades de la 0.1.5
 
 **FruitBridge sigue siendo experimental.** Lee [lo que todavía no funciona](#lo-que-todavía-no-funciona) antes de instalarlo. Todo lo de esta tabla es para **Android virtual**.
 
 **El menú de FruitBridge.** Elige Physical Android, Virtual Android o el micrófono. Las teclas predeterminadas salen en la misma pantalla.
 
-<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg" alt="Menú de FruitBridge 0.1.5 con los modos y las teclas" width="480"></a>
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg" alt="Menú de FruitBridge 0.1.7 con los modos y las teclas" width="480"></a>
 
 [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)
 
@@ -45,7 +43,7 @@ Las imágenes del menú y de los atajos son de la 0.1.5 y aún muestran la tecla
 
 | **Cámara selfie** | **Cámara trasera, en horizontal sola** |
 |---|---|
-| [![La cámara frontal de Android muestra a Jason, con Android en una ventana flotante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![La cámara trasera de Android muestra el juego en horizontal](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
+| [![La cámara frontal de Android muestra a Jason, con Android en una ventana flotante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![El móvil 3D girado, con la cámara trasera de Android mostrando el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
 
 **Las apps verticales se quedan en el teléfono**
 
@@ -172,7 +170,7 @@ Los controles multimedia funcionan incluso con iFruit guardado. El mod solo inte
 
 [![FruitBridge en el menú Mods de PengVIn](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mods-menu.jpg)
 
-| **Puedes cambiar los 10 atajos** | **Ajustes: brillo, cámaras y llamadas en segundo plano** |
+| **Puedes cambiar los 10 atajos** | **Ajustes: brillo, cámaras, giro del móvil y llamadas en segundo plano** |
 |---|---|
 | [![Lista de atajos de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg) | [![Ajustes de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/mod-settings.jpg) |
 
