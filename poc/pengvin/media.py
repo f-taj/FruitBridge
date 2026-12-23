@@ -3,6 +3,7 @@ from endpoint import tool_root, title_peer
 from private_adb import usb_devices
 from audio_activity import activity_meter, watch_scrcpy
 import array
+import collections
 import contextlib
 import json
 import math
@@ -108,6 +109,10 @@ def physical_audio(serial):
             worker.join()
 
 
+# Bytes of stereo 48 kHz sound that may wait for the PC: 150 ms.
+LATE = 48000 * 4 * 150 // 1000
+
+
 @contextlib.contextmanager
 def playback(stub, metadata, pb):
     import grpc
@@ -117,11 +122,29 @@ def playback(stub, metadata, pb):
     lock = threading.Lock()
     current = []
 
+    def feed(player, waiting, arrived):
+        """Hand sound to the PC. This may stall while the reader below may not."""
+        with contextlib.suppress(OSError):
+            while True:
+                arrived.wait()
+                try:
+                    sound = waiting.popleft()
+                except IndexError:
+                    arrived.clear()
+                    if not waiting:
+                        continue
+                    sound = waiting.popleft()
+                if sound is None:
+                    return
+                player.stdin.write(sound)
+                sample(sound)
+
     def pump():
         """Play until the provider ends. Either side may stop at any time: open both again."""
         told = False
         while not ended.is_set():
-            call = player = None
+            call = player = feeder = None
+            waiting, arrived = collections.deque(), threading.Event()
             try:
                 with lock:
                     if ended.is_set():
@@ -130,11 +153,21 @@ def playback(stub, metadata, pb):
                     current[:] = [call.cancel]
                     player = subprocess.Popen(["pacat", "--playback", "--raw", "--format=s16le", "--channels=2",
                                                "--rate=48000", "--latency-msec=60", "--client-name=FruitBridge",
-                                               "--stream-name=Virtual Android"], stdin=subprocess.PIPE)
+                                               "--stream-name=Virtual Android"],
+                                              # A normal pipe alone holds a third of a second.
+                                              stdin=subprocess.PIPE, bufsize=0, pipesize=8192)
                     current.append(player.terminate)
+                feeder = threading.Thread(target=feed, args=(player, waiting, arrived))
+                feeder.start()
                 for packet in call:
-                    player.stdin.write(packet.audio)
-                    sample(packet.audio)
+                    if not feeder.is_alive():
+                        raise BrokenPipeError
+                    # After a stall, skip to the present: sound that is late once
+                    # would stay late for the rest of the session.
+                    if sum(map(len, tuple(waiting))) > LATE:
+                        waiting.clear()
+                    waiting.append(packet.audio)
+                    arrived.set()
             except (grpc.RpcError, OSError) as error:
                 if not ended.is_set() and not told:
                     told = True
@@ -147,6 +180,10 @@ def playback(stub, metadata, pb):
                 if player is not None:
                     player.terminate()
                     player.wait(timeout=5)
+                    if feeder is not None:
+                        waiting.append(None)
+                        arrived.set()
+                        feeder.join()
                     with contextlib.suppress(OSError):
                         player.stdin.close()
             ended.wait(1)
