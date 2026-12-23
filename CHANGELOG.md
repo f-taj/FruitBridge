@@ -3,6 +3,7 @@
 ## 0.1.7
 
 - Fix Virtual Android freezing in Chrome while the emulator kept about two CPU cores busy, which took them from the game. It continued after returning to the Android home screen. FruitBridge now turns off the emulator's deferred Vulkan submission; Vulkan itself stays available to apps.
+- Run Virtual Android on an AMD integrated GPU when the game uses its own AMD card, so Android no longer takes video memory from the game. Set `FRUITBRIDGE_ANDROID_GPU=main` to keep it on the main card.
 - Keep the microphone key working, with the microphone off, if a cleanup step fails.
 - Start camera capture requests from a high number, away from those of other mods.
 

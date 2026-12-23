@@ -179,3 +179,9 @@ The owner reported stutter in the game while Virtual Android runs. In a lab gues
 0.1.7 uses the second row, which keeps Vulkan for apps. A synthetic eight-thread load, standing in for a game limited by the CPU, ran at 60 to 61 FPS alone, 54 to 56 FPS beside the 0.1.6 guest and 58 to 59 FPS beside the 0.1.7 guest. Lowering the emulator's priority to nice 5 or 10 did not help and is not used. The real game has not been measured with this change.
 
 The microphone loop was tested with simulated devices: after a failing cleanup the gate closed and the key worked again.
+
+### Video memory
+
+The owner still noticed stutter with candidate-017-1 and then played without both mods, with the same settings but a different route. PengVIn's log reported tight video memory in 106 of 113 samples with the mods (1,416 postponed placements) and 6 of 126 without them (11). The tight period began in the second in which Android was started. Of nine runs with Android, two were tight almost throughout after its start, three partly and four never, so Android is a likely trigger and not the only cause.
+
+In the lab the emulator held 166 to 239 MiB on the RX 9070 XT. On the Ryzen 7 7700's integrated GPU it held 12 MiB there. Both ran a 3D test page at 58 new pictures/s with about the same CPU use. candidate-017-2 selects the integrated GPU by itself. Its effect on stutter in game has not been measured.
