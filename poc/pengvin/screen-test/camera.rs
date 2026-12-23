@@ -31,7 +31,8 @@ unsafe extern "C" fn frame_ready(_: usize) {
 /// sits small on the right; `large` is the centred window that takes the controls.
 pub fn window(width: f32, height: f32, sideways: bool, large: bool) -> [f32; 4] {
     let margin = height * 0.012;
-    let aspect = if sideways { 2.0 } else { 0.5 };
+    let upright = super::live::WIDTH as f32 / super::live::HEIGHT as f32;
+    let aspect = if sideways { 1.0 / upright } else { upright };
     let w = match (large, sideways) {
         (true, _) => (width * 0.9).min(height * 0.92 * aspect),
         (false, true) => width * 0.36,

@@ -30,7 +30,7 @@ import grpc
 import emulator_controller_pb2 as pb
 from emulator_controller_pb2_grpc import EmulatorControllerStub
 
-WIDTH, HEIGHT = 512, 1024
+from touch import WIDTH, HEIGHT
 SIZE = WIDTH * HEIGHT * 4
 ADB = [SDK / "platform-tools/adb", "-s", "emulator-5584", "shell"]
 RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -388,6 +388,17 @@ class Controls:
             self._pad = None
 
 
+def fit_screen(config):
+    """Give a profile from an earlier version the screen size of this one."""
+    text = config.read_text()
+    wanted = re.sub(r"(?m)^(hw\.lcd\.width *= *)\d+", rf"\g<1>{WIDTH}", text)
+    wanted = re.sub(r"(?m)^(hw\.lcd\.height *= *)\d+", rf"\g<1>{HEIGHT}", wanted)
+    if wanted != text:
+        staged = config.with_suffix(".new")
+        staged.write_text(wanted)
+        staged.replace(config)
+
+
 @contextlib.contextmanager
 def guest():
     profile_file = LAB / "active-profile"
@@ -407,6 +418,7 @@ def guest():
                ANDROID_USER_HOME=str(LAB / "home"), ANDROID_AVD_HOME=str(LAB / "avds"))
     graphics = integrated_graphics()
     print("Android graphics: " + ("integrated" if graphics else "main card"), file=sys.stderr, flush=True)
+    fit_screen(LAB / "avds" / (name + ".avd") / "config.ini")
     for old in sorted(LAB.glob("session-virtual-*.log"), key=lambda file: file.stat().st_mtime, reverse=True)[9:]:
         old.unlink(missing_ok=True)
     camera_changed = threading.Event()

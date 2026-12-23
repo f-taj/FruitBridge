@@ -17,6 +17,9 @@ pub fn join_readers() {
 }
 // Android pixels can appear too bright on the game's lit handset material.
 // Keep the trim on the reader thread and apply changes to the next frame.
+/// The size of every picture from a provider; touch.py has the same.
+pub const WIDTH: usize = 576;
+pub const HEIGHT: usize = 1024;
 pub const DEFAULT_BRIGHTNESS: i64 = 75;
 // Set while the floating window is open and needs its own copy of the picture.
 pub static UPRIGHT: AtomicBool = AtomicBool::new(false);
@@ -40,17 +43,17 @@ fn soften_display(frame: &mut [u8]) {
     }
 }
 
-/// Android keeps drawing on an upright 512x1024 display and turns the content
+/// Android keeps drawing on an upright display and turns the content
 /// itself. Undo that quarter turn; `turn` is Android's rotation, 0 to 3.
 pub fn upright(frame: &[u8], turn: u8) -> Vec<u8> {
     if turn & 1 == 0 {
         return frame.to_vec();
     }
     let mut out = Vec::with_capacity(frame.len());
-    for v in 0..512 {
-        for u in 0..1024 {
-            let (x, y) = if turn == 1 { (511 - v, u) } else { (v, 1023 - u) };
-            let at = (y * 512 + x) * 4;
+    for v in 0..WIDTH {
+        for u in 0..HEIGHT {
+            let (x, y) = if turn == 1 { (WIDTH - 1 - v, u) } else { (v, HEIGHT - 1 - u) };
+            let at = (y * WIDTH + x) * 4;
             out.extend_from_slice(&frame[at..at + 4]);
         }
     }
@@ -99,9 +102,9 @@ impl Live {
                 return;
             }
             *remote.lock().unwrap() = socket.try_clone().ok();
-            let mut frame = vec![0; 512 * 1024 * 4];
+            let mut frame = vec![0; WIDTH * HEIGHT * 4];
             let columns: Vec<usize> = (0..super::W as usize)
-                .map(|x| 4 * (512 * x / super::W as usize)).collect();
+                .map(|x| 4 * (WIDTH * x / super::W as usize)).collect();
             let mut display = Vec::new();
             let mut used = 0;
             let mut sequence = 0;
@@ -136,7 +139,7 @@ impl Live {
                     soften_display(&mut frame);
                     display.resize((super::W * super::H * 4) as usize, 0);
                     for (y, row) in display.chunks_exact_mut(super::W as usize * 4).enumerate() {
-                        let offset = y * 1024 / super::H as usize * 512 * 4;
+                        let offset = y * HEIGHT / super::H as usize * WIDTH * 4;
                         for (pixel, &x) in row.chunks_exact_mut(4).zip(&columns) {
                             pixel.copy_from_slice(&frame[offset+x..offset+x+4]);
                         }
@@ -204,10 +207,10 @@ impl Drop for Live {
 mod tests {
     #[test]
     fn a_turned_picture_is_put_upright() {
-        // Measured on the guest: at 90 degrees, landscape (700, 411) is drawn at (100, 700).
-        for (turn, (u, v)) in [(1, (700, 411)), (3, (323, 100))] {
-            let mut frame = vec![0; 512 * 1024 * 4];
-            frame[(700 * 512 + 100) * 4] = 9;
+        // Measured on the guest at 90 degrees: landscape (u, v) is drawn at (width - 1 - v, u).
+        for (turn, (u, v)) in [(1, (700, super::WIDTH - 101)), (3, (323, 100))] {
+            let mut frame = vec![0; super::WIDTH * super::HEIGHT * 4];
+            frame[(700 * super::WIDTH + 100) * 4] = 9;
             let out = super::upright(&frame, turn);
             assert_eq!(out.iter().position(|&b| b == 9), Some((v * 1024 + u) * 4));
         }
