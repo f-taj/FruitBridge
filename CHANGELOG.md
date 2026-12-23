@@ -58,7 +58,7 @@
 
 ## 0.1.2
 
-- Use a physical USB phone or persistent Virtual Android with Google Play on the native iFruit handset.
+- Use a physical USB phone or persistent Virtual Android with Google Play on the game's own phone.
 - Includes touch controls, provider selection, background audio, microphone selection and persistent Android userdata.
 - Full installer with English and Spanish guides and separate Android setup.
 

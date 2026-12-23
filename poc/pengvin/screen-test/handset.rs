@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Turns the 3D phone sideways in the character's hand.
 //
-// Adapted from Pocket-iOS by FaZeBuns (https://github.com/FaZeBuns/Pocket-iOS-GTA6,
+// Adapted from Pocket-iOS by FaZeBuns (https://github.com/FaZeBuns,
 // revision 1da299c, src/victory-mods/phone_bridge.rs, GPL-3.0-or-later), itself a
 // change to LarpCity (larpcity/larp, GPL-3.0-or-later). The hooked function, the
 // rotation and its offsets come from there. Changed for FruitBridge in 2026-12:

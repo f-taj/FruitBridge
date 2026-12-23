@@ -1,6 +1,6 @@
 # FruitBridge
 
-Use your own Android phone or persistent Virtual Android inside the 3D iFruit handset.
+Use your own Android phone or persistent Virtual Android inside the 3D in-game phone.
 
 ## First-time setup required
 
@@ -23,7 +23,7 @@ If it returns without errors, open the matching full guide in that folder. Use [
 
 ### Play
 
-After setup, start PengVIn normally with all three mods enabled. Open iFruit, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. Physical Android forwards USB audio to the PC (Android 11+). With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away. 9 rotates Virtual Android and F12 opens or closes its large window. The 3D phone turns sideways with landscape apps, a rotation adapted from Pocket-iOS by FaZeBuns. Virtual Android's cameras need an FFmpeg with libx264 or libopenh264. Rebind the actions, and adjust Android screen brightness, in Settings → PengVIn → Mods → FruitBridge.
+After setup, start PengVIn normally with all three mods enabled. Open the in-game phone, choose FruitBridge and select Physical Android or Virtual Android. Press 8 for touch. Physical Android forwards USB audio to the PC (Android 11+). With the game focused and an Android provider active, keys 3 and 4 control volume, 5 goes to the previous track, 6 toggles playback and 7 goes to the next track, even with the handset put away. 9 rotates Virtual Android and F12 opens or closes its large window. The 3D phone turns sideways with landscape apps, a rotation adapted from Pocket-iOS by FaZeBuns. Virtual Android's cameras need an FFmpeg with libx264 or libopenh264. Rebind the actions, and adjust Android screen brightness, in Settings → PengVIn → Mods → FruitBridge.
 
 In Virtual Android, press **9** to rotate the screen and **F12** for a large window that sends your keyboard, mouse and controller to Android. Leave it with **F12**, or hold both sticks for 4 seconds. Apps that open the front camera see your character, and the rear camera shows the game. The cameras are meant mainly for video calls and are still very experimental. **F5** toggles the microphone.
 

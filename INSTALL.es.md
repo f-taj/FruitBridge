@@ -2,7 +2,7 @@
 
 [English](INSTALL.md) · [Descripción del proyecto](https://github.com/f-taj/FruitBridge/blob/main/README.es.md)
 
-FruitBridge muestra Android en el **teléfono 3D de iFruit dentro de PengVIn**. Esta guía configura **Android virtual con Google Play**. Para comprobar la imagen y el toque no necesitas un teléfono físico, acceso root a Android ni una cuenta de Google.
+FruitBridge muestra Android en el **teléfono 3D del juego dentro de PengVIn**. Esta guía configura **Android virtual con Google Play**. Para comprobar la imagen y el toque no necesitas un teléfono físico, acceso root a Android ni una cuenta de Google.
 
 
 ## Empieza aquí
@@ -200,12 +200,12 @@ Debe aparecer **Setup complete. Enable FruitBridge, FruitBridge Supervisor and V
 
 1. Abre el launcher de PengVIn y activa **FruitBridge**, **FruitBridge Supervisor** y **VISE** en Mods.
 2. Inicia el juego desde el launcher habitual. El supervisor usa la API de PengVIn con permiso de red para Android.
-3. Carga una escena jugable y abre el iFruit del personaje con tu control habitual del juego. Abre **FruitBridge**, marca **Virtual Android** con las flechas o la cruceta y confirma con **Enter** o el botón frontal inferior del mando. En el primer arranque pueden aparecer **Starting Virtual Android** y **Waiting for first frame**.
+3. Carga una escena jugable y abre el teléfono del personaje con tu control habitual del juego. Abre **FruitBridge**, marca **Virtual Android** con las flechas o la cruceta y confirma con **Enter** o el botón frontal inferior del mando. En el primer arranque pueden aparecer **Starting Virtual Android** y **Waiting for first frame**.
 4. Cuando aparezca Android en la pantalla 3D, pulsa **8 en la fila superior del teclado** para activar el cursor táctil. Mueve el ratón y haz clic izquierdo en un icono de Android. Si se abre la aplicación, funcionan tanto la imagen como el toque. Pulsa **8** otra vez para soltar el cursor; **Tab** o **arriba en la cruceta** vuelve al selector de FruitBridge. Puedes terminar la prueba sin iniciar sesión en Google.
 
 ## Physical Android: usar tu propio móvil
 
-Este modo muestra en iFruit la pantalla **en directo de tu Android conectado por USB**. Al tocar una aplicación en el teléfono del juego, esa aplicación se abre en tu móvil real. Las cuentas, aplicaciones, archivos y cambios siguen en ese dispositivo. Tenlo presente si compartes la pantalla. Para usar solo este modo no necesitas una ROM, Google Play en el PC, KVM ni un emulador.
+Este modo muestra en el teléfono del juego la pantalla **en directo de tu Android conectado por USB**. Al tocar una aplicación en el teléfono del juego, esa aplicación se abre en tu móvil real. Las cuentas, aplicaciones, archivos y cambios siguen en ese dispositivo. Tenlo presente si compartes la pantalla. Para usar solo este modo no necesitas una ROM, Google Play en el PC, KVM ni un emulador.
 
 1. **Instala el transporte USB.** En una instalación nueva, cierra PengVIn y abre la terminal en la carpeta de `install.py` del paso 5. Para instalar **solo el modo físico**, ejecuta `python3 install.py install`. Para instalar **ambos modos**, prepara primero el perfil virtual y usa el comando del paso 8 quitando `--skip-physical`. Cuando el instalador te ofrezca scrcpy 5.1, revisa la fuente y escribe `DOWNLOAD` si aceptas. El instalador verifica el archivo e instala las herramientas para tu usuario. Si ya instalaste solo el modo virtual, sigue las instrucciones de desinstalación de esta guía antes de reinstalar ambos modos; conserva tu perfil Android.
 2. **Autoriza tu móvil.** Activa las opciones de desarrollador en los ajustes de Android (en muchos modelos, pulsa siete veces **Número de compilación**). Dentro de esas opciones activa **Depuración USB**. Conecta el móvil desbloqueado con un cable que admita datos y acepta **Permitir depuración USB** si reconoces tu PC.
@@ -220,13 +220,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 **Audio USB:** a partir de Android 11, FruitBridge transmite el audio mediante la captura de salida de scrcpy. El PC reproduce el sonido y durante la captura se redirige la reproducción local del móvil. La música puede continuar con el teléfono guardado. Android puede restringir determinadas aplicaciones o llamadas. El móvil utiliza su propio micrófono.
 
-4. **Abre tu móvil en iFruit.** Activa FruitBridge, FruitBridge Supervisor y VISE, inicia PengVIn normalmente y elige **iFruit → FruitBridge → Physical Android**. Pulsa **8** en la fila superior, haz clic en Ajustes y comprueba que también se abre en el móvil. Pulsa **8** otra vez para soltar el cursor.
+4. **Abre tu móvil en el teléfono del juego.** Activa FruitBridge, FruitBridge Supervisor y VISE, inicia PengVIn normalmente y elige **teléfono del juego → FruitBridge → Physical Android**. Pulsa **8** en la fila superior, haz clic en Ajustes y comprueba que también se abre en el móvil. Pulsa **8** otra vez para soltar el cursor.
 
 ## Opcional: acceder a Android mediante ADB
 
 Android virtual inicia un servidor ADB propio en un puerto privado de la interfaz local. Android físico comprueba si ya existe un servidor ADB local compatible y lo reutiliza, incluso si el móvil estaba conectado de antes. Si no existe, inicia uno propio para USB. El comando de detección USB sigue las mismas reglas. FruitBridge solo cierra los servidores que crea.
 
-Para realizar comprobaciones avanzadas mientras FruitBridge está abierto, entra en Android desde iFruit, abre una terminal de Linux y ejecuta:
+Para realizar comprobaciones avanzadas mientras FruitBridge está abierto, entra en Android desde el teléfono del juego, abre una terminal de Linux y ejecuta:
 
 ```bash
 ps -u "$(id -un)" -o pid,args | grep '[a]db -L tcp:.*nodaemon server'
@@ -291,7 +291,7 @@ Android virtual puede detectar un teclado físico. Si al tocar un campo aparece 
 | Android se queda esperando o la pantalla está vacía | Activa los tres mods, comprueba KVM y las herramientas del SDK, espera al primer arranque y comprueba que otro emulador no use los puertos 5584/5585 u 8566. Cierra únicamente una instancia que reconozcas. |
 | Se ve Android pero los clics afectan al juego | Pon el juego en primer plano, espera a que llegue la imagen de Android y alterna el cursor con el **8** de la fila superior. |
 | Se rechaza la imagen | Obtén el ZIP original de revisión 7. Cambiar el nombre, descomprimir o volver a comprimir otra imagen no la hace compatible. |
-| El micrófono se corta en Fluxer | En Fluxer web abre **Voice & video → Voice processing → Direct input**. Confirmamos que mantiene la voz continua. Deja Chrome en primer plano dentro de Android; puedes guardar iFruit y seguir en la llamada. Cambiar a otra aplicación Android puede cortar la captura de Chrome. [Ayuda de Fluxer](https://fluxer.com/help/noise-suppression). |
+| El micrófono se corta en Fluxer | En Fluxer web abre **Voice & video → Voice processing → Direct input**. Confirmamos que mantiene la voz continua. Deja Chrome en primer plano dentro de Android; puedes guardar el teléfono del juego y seguir en la llamada. Cambiar a otra aplicación Android puede cortar la captura de Chrome. [Ayuda de Fluxer](https://fluxer.com/help/noise-suppression). |
 | Las llamadas suenan mal en la aplicación nativa de Fluxer | Su ruta de audio de 8 kHz para emuladores puede reducir la calidad. Usa la configuración web comprobada. |
 | Spotify rechaza el inicio de sesión en Android virtual | La app nativa no funcionó en los perfiles de emulador probados. Abre Chrome **dentro de Android** y usa el [reproductor web de Spotify](https://open.spotify.com/). Así funcionó en las pruebas de ftaj. |
 

@@ -2,7 +2,7 @@
 
 ![FruitBridge mode selector on the phone outside the Ocean View Hotel at night](https://raw.githubusercontent.com/f-taj/FruitBridge/8f2e100873cc3ad940cbb5ecbd9713416918e94e/assets/banner/fruitbridge.png)
 
-Use a USB Android phone or a persistent local Android directly on the 3D iFruit handset. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) for the idea.
+Use a USB Android phone or a persistent local Android directly on the 3D in-game phone. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) for the idea.
 
 [Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.7](#new-in-017) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
 
@@ -15,7 +15,7 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 ## New in 0.1.6
 
-- **The 3D phone turns sideways** (experimental). When an Android app goes landscape, the phone turns in your character's hand and the picture fills it. It works for Virtual and Physical Android. The rotation is adapted from [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6) by FaZeBuns. To get the small floating window back, turn off **Turn the 3D phone for landscape apps** in Settings → PengVIn → Mods → FruitBridge.
+- **The 3D phone turns sideways** (experimental). When an Android app goes landscape, the phone turns in your character's hand and the picture fills it. It works for Virtual and Physical Android. The rotation is adapted from [Pocket-iOS](https://github.com/FaZeBuns) by FaZeBuns. To get the small floating window back, turn off **Turn the 3D phone for landscape apps** in Settings → PengVIn → Mods → FruitBridge.
 - **The large window now opens with F12** instead of 0, so you can type zeros in Android. A key you assigned yourself is kept.
 - **Fixed:** Virtual Android closed right after starting when FFmpeg had no H.264 encoder. It now starts without the cameras.
 
@@ -25,7 +25,7 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 |---|---|
 | [![A full-screen video on the 3D phone, Virtual Android](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-video.jpg) | [![A USB phone in landscape on the 3D phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-usb.jpg) |
 
-> **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns/Pocket-iOS-GTA6).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
+> **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
 
 ## New in 0.1.5
 
@@ -41,11 +41,11 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 | **Selfie camera** | **Rear camera, sideways by itself** |
 |---|---|
-| [![Android front camera showing Jason, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![The 3D phone turned sideways, with Android's rear camera showing the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
+| [![Android front camera showing the character, with Android in a floating window](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/selfie-camera.jpg) | [![The 3D phone turned sideways, with Android's rear camera showing the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/rear-camera.jpg) |
 
 **Portrait apps stay on the handset**
 
-<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg" alt="YouTube in portrait on the iFruit handset" width="420"></a>
+<a href="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg"><img src="https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/portrait-video.jpg" alt="YouTube in portrait on the in-game phone" width="420"></a>
 
 | New | Key | How it works |
 |---|---|---|
@@ -88,12 +88,12 @@ If you don't have too much experience with Linux, I suggest you use an AI agent 
 
 | Feature | How it works |
 |---|---|
-| Physical Android | Mirror your connected USB phone and control its real apps from iFruit. |
+| Physical Android | Mirror your connected USB phone and control its real apps from the in-game phone. |
 | Virtual Android | Use a persistent Android 16 system with Google Play from a locally supplied compatible image. Apps, accounts, settings and files stay in its Android profile. |
 | Touch controls | Move the mouse over the virtual cursor, click, hold and drag to interact with Android. |
-| Audio and media | Play Android audio on the PC, change volume, and control music with iFruit open or stowed. Physical audio requires Android 11+. |
+| Audio and media | Play Android audio on the PC, change volume, and control music with the in-game phone open or stowed. Physical audio requires Android 11+. |
 | PC microphone | Select a recording input and explicitly enable it in Virtual Android. |
-| Background operation | Stowing iFruit or opening the pause menu suspends video while the active Android provider and audio continue running. |
+| Background operation | Stowing the in-game phone or opening the pause menu suspends video while the active Android provider and audio continue running. |
 | Vehicle radio | Turn off the vehicle radio on entry when recent Android audio playback is detected. |
 | Customization | Rebind the mod hotkeys and adjust Android screen brightness. |
 
@@ -117,7 +117,7 @@ The original reference configuration was Nobara Linux, PengVIn bd66bedcb0c3-fe18
 
 1. Prepare scrcpy and save your authorized USB device using the [USB setup instructions](INSTALL.md#physical-android-use-your-own-phone).
 2. Connect and unlock your phone. Accept USB debugging if Android asks. You can leave the device connected before starting the game.
-3. Open the character's iFruit phone, select **FruitBridge**, then **Physical Android**.
+3. Open the character's phone, select **FruitBridge**, then **Physical Android**.
 4. When the live screen appears, press **8** to enable the touch cursor. Move the mouse, left-click to tap, or hold and drag to swipe. Press **8** again to return mouse control to the game.
 
 On Android 11 or newer, the phone's audio is redirected to the PC during capture. The physical phone supplies its own microphone. If you use Android Studio or another ADB client, FruitBridge can reuse its compatible local server. See the [ADB access guide](INSTALL.md#optional-access-android-through-adb) for advanced troubleshooting.
@@ -125,7 +125,7 @@ On Android 11 or newer, the phone's audio is redirected to the PC during capture
 ### Use Virtual Android
 
 1. Prepare the compatible Android image and tools using the [installation guide](INSTALL.md).
-2. Open iFruit, choose **FruitBridge → Virtual Android** and wait for the Android screen. First boot may take a little longer.
+2. Open the in-game phone, choose **FruitBridge → Virtual Android** and wait for the Android screen. First boot may take a little longer.
 3. Press **8** to enable touch. Open apps, use the Android Home/Back gestures and install apps from your chosen image's app store when supported.
 4. Press **Tab** or **D-pad up** to return to FruitBridge's mode selector. Changing to Physical Android may shut down the virtual guest. Its data is retained.
 
@@ -133,9 +133,9 @@ Virtual Android uses full network speed and zero simulated latency. The actual i
 
 ### Music, calls and background use
 
-- Start music inside Android. You can stow iFruit and continue playing GTA VI. Use the volume and playback hotkeys while the Android provider is active and the game is focused.
+- Start music inside Android. You can stow the in-game phone and continue playing. Use the volume and playback hotkeys while the Android provider is active and the game is focused.
 - For a PC microphone, return to the FruitBridge selector and open **Microphone**. Choose your recording input, return to **Virtual Android**, and press **F5** to enable it. Allow the Android app's microphone permission when requested. Press **F5** again to mute. Selecting a microphone alone does not enable capture.
-- For Fluxer calls, use Fluxer in Chrome instead of its app. Set **Voice & video → Voice processing → Direct input**. The owner confirmed continuous audio in both directions with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless **Keep calls in the Android background** is on in the mod's settings. Calls are still experimental.
+- For Fluxer calls, use Fluxer in Chrome instead of its app. Set **Voice & video → Voice processing → Direct input**. The owner confirmed continuous audio in both directions with the in-game phone stowed. Leaving the calling app inside Android can end microphone capture unless **Keep calls in the Android background** is on in the mod's settings. Calls are still experimental.
 - If you open the game's pause menu, FruitBridge releases handset controls and suspends video. When you return, the Android screen resumes if the phone is still open.
 
 ## Controls and hotkeys
@@ -157,10 +157,10 @@ These are the default bindings. Use the number keys in the top keyboard row.
 | **7** | Next track. |
 | **9** | Rotate the Virtual Android screen. Press again to return to the app's own orientation. |
 | **F12** | Open Virtual Android in a large window that takes your keyboard, mouse and controller. Press again, or hold both sticks for 4 seconds, to leave. |
-| **F5** | Toggle the Virtual Android microphone when visible. Mute it while iFruit is stowed. |
-| Normal iFruit back/stow control | Close the phone while keeping the selected Android provider running. |
+| **F5** | Toggle the Virtual Android microphone when visible. Mute it while the in-game phone is stowed. |
+| Normal phone back/stow control | Close the phone while keeping the selected Android provider running. |
 
-Media controls work even with iFruit stowed. Keyboard shortcuts only consume input when the corresponding FruitBridge action is available. The pause menu retains its usual controls.
+Media controls work even with the in-game phone stowed. Keyboard shortcuts only consume input when the corresponding FruitBridge action is available. The pause menu retains its usual controls.
 
 ### Change hotkeys
 
@@ -189,9 +189,9 @@ Open **Settings → PengVIn → Mods → FruitBridge → Android screen brightne
 
 FruitBridge mode selector.
 
-| FruitBridge in the iFruit menu | Connected USB phone |
+| FruitBridge in the phone menu | Connected USB phone |
 |---|---|
-| [![FruitBridge in the iFruit menu](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/ifruit-menu.jpg) | [![Connected USB phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) |
+| [![FruitBridge in the phone menu](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-menu.jpg) | [![Connected USB phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) |
 
 <details>
 <summary>View the other six screenshots</summary>
@@ -220,13 +220,13 @@ FruitBridge mode selector.
 
 - **No phone image.** Start PengVIn normally with the three required mods enabled, and check USB authorization. Verify that the serial still matches the connected USB device. On reconnect the waiting page can appear until a fresh frame arrives.
 - **Virtual Android never starts.** Check that the selected lab exists, KVM and host graphics work, and its emulator and control ports are free. Import your local Play image first or reuse the prepared profile.
-- **Calls are still experimental.** Check desktop audio routing and the selected recording source. Further work is needed for reliable app compatibility. Calls in the native Fluxer app sound low-quality because its WebRTC library limits audio to 8 kHz on every Android emulator. Fluxer web in Chrome records at 48 kHz. For Fluxer web, the owner confirmed continuous microphone audio after selecting **Voice & video → Voice processing → Direct input**. The call continued with iFruit stowed. Leaving the calling app inside Android can end microphone capture unless the experimental background calls option is on. [Fluxer voice processing help](https://fluxer.com/help/noise-suppression). Google account login, DRM, app compatibility and gaming performance vary.
+- **Calls are still experimental.** Check desktop audio routing and the selected recording source. Further work is needed for reliable app compatibility. Calls in the native Fluxer app sound low-quality because its WebRTC library limits audio to 8 kHz on every Android emulator. Fluxer web in Chrome records at 48 kHz. For Fluxer web, the owner confirmed continuous microphone audio after selecting **Voice & video → Voice processing → Direct input**. The call continued with the in-game phone stowed. Leaving the calling app inside Android can end microphone capture unless the experimental background calls option is on. [Fluxer voice processing help](https://fluxer.com/help/noise-suppression). Google account login, DRM, app compatibility and gaming performance vary.
 - **Spotify on Virtual Android.** Sign-in failed in the native Spotify app on the emulator profiles tested. There is no confirmed fix for the app. The owner was able to use the [Spotify web player](https://open.spotify.com/) in Chrome inside Android.
 - **Still stuttering, or a crash.** Include the PengVIn build, GPU driver and the last action taken. A prior AMD session reported device loss. Attribution and release-build frame-time impact remain unverified.
 
 Send a sanitized report with FruitBridge version, PengVIn/VISE versions, OS, hardware, selected mode, settings, reproduction steps and relevant log excerpts. I can fix things more easily when I can reproduce them. See [contributing](CONTRIBUTING.md), [privacy](PRIVACY.md), [credits](CREDITS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-FruitBridge is independent of Rockstar Games, PengVIn, VISE, Google and Pocket-iOS. Visible credit to ftaj is appreciated. FruitBridge's original code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+FruitBridge is independent of the game's developer and publisher, PengVIn, VISE, Google and Pocket-iOS. Visible credit to ftaj is appreciated. FruitBridge's original code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Contact
 
