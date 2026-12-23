@@ -2,7 +2,9 @@
 //! connection, one request at a time. Response headers are not decoded,
 //! because a call that fails is one that ends without a message.
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 const DATA: u8 = 0;
@@ -89,13 +91,6 @@ impl Client {
         })
     }
 
-    /// For a stream that may be silent for any time. Shutting down the
-    /// returned socket ends it.
-    pub fn wait_forever(&self) -> io::Result<TcpStream> {
-        self.socket.set_read_timeout(None)?;
-        self.socket.try_clone()
-    }
-
     /// Calls one method of the emulator's controller and returns its answer.
     /// A connection that was lost is made again.
     pub fn call(&mut self, method: &str, message: &[u8]) -> io::Result<Vec<u8>> {
@@ -128,7 +123,7 @@ impl Client {
     }
 
     /// Starts a method. Its answers are then read with `next`.
-    pub fn open(&mut self, method: &str, message: &[u8]) -> io::Result<()> {
+    fn open(&mut self, method: &str, message: &[u8]) -> io::Result<()> {
         self.stream = self.stream.wrapping_add(2);
         let stream = self.stream;
         self.method = method.into();
@@ -152,7 +147,7 @@ impl Client {
     }
 
     /// The next message of the open method. None: it has ended.
-    pub fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
+    fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
         loop {
             // An uncompressed message: a zero byte, its length and its content.
             if self.answer.len() >= 5 {
@@ -231,9 +226,70 @@ impl Client {
     }
 }
 
-/// Ends the stream that is the only call of its connection.
-pub fn cancel(socket: &mut TcpStream) -> io::Result<()> {
-    socket.write_all(&frame(RST_STREAM, 0, 1, &8u32.to_be_bytes()))
+/// The open connection, and whether to go on.
+type Open = Mutex<(Option<TcpStream>, bool)>;
+
+/// Hands over every message of a streaming method while this exists. It has a
+/// connection of its own and makes it again when it is lost.
+pub struct Subscription {
+    state: Arc<Open>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl Subscription {
+    pub fn start(port: u16, token: String, method: &'static str, request: Vec<u8>, mut each: impl FnMut(Vec<u8>) + Send + 'static) -> Self {
+        let state = Arc::new(Mutex::new((None, true)));
+        let shared = Arc::clone(&state);
+        let worker = thread::spawn(move || {
+            while shared.lock().unwrap().1 {
+                let result = listen(port, &token, method, &request, &shared, &mut each);
+                if !shared.lock().unwrap().1 {
+                    break;
+                }
+                if let Err(error) = result {
+                    println!("[{method}] {error}");
+                }
+                thread::park_timeout(Duration::from_millis(500));
+            }
+        });
+        Self { state, worker: Some(worker) }
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        let mut state = self.state.lock().unwrap();
+        state.1 = false;
+        if let Some(mut socket) = state.0.take() {
+            // Cancelled first: an open stream keeps the emulator from ending.
+            let _ = socket.write_all(&frame(RST_STREAM, 0, 1, &8u32.to_be_bytes()));
+            thread::sleep(Duration::from_millis(100));
+            let _ = socket.shutdown(Shutdown::Both);
+        }
+        drop(state);
+        if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
+            let _ = worker.join();
+        }
+    }
+}
+
+fn listen(port: u16, token: &str, method: &str, request: &[u8], state: &Open, each: &mut impl FnMut(Vec<u8>)) -> io::Result<()> {
+    let mut client = Client::connect(port, token)?;
+    {
+        let mut state = state.lock().unwrap();
+        if !state.1 {
+            return Ok(());
+        }
+        // Nothing may arrive for any time: closing the socket ends the wait.
+        client.socket.set_read_timeout(None)?;
+        state.0 = Some(client.socket.try_clone()?);
+    }
+    client.open(method, request)?;
+    while let Some(message) = client.next()? {
+        each(message);
+    }
+    Ok(())
 }
 
 fn varint(out: &mut Vec<u8>, mut value: u64) {

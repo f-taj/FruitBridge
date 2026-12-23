@@ -2,12 +2,9 @@
 //! sound over its local port and opens no audio device itself.
 use std::ffi::c_void;
 use std::io;
-use std::net::{Shutdown, TcpStream};
-use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use crate::grpc::{self, Client};
+use crate::grpc::{self, Subscription};
 
 const RATE: u32 = 48_000;
 const BYTES_PER_MS: usize = RATE as usize * 4 / 1000;
@@ -114,6 +111,9 @@ struct Output {
     empty: u32,
 }
 
+// Only one thread has it at a time, and its buffers belong to it.
+unsafe impl Send for Output {}
+
 impl Output {
     fn open() -> io::Result<Self> {
         let format = Format { tag: 1, channels: 2, rate: RATE, bytes_per_second: RATE * 4, block: 4, bits: 16, extra: 0 };
@@ -187,93 +187,47 @@ impl Drop for Output {
     }
 }
 
-/// Android's sound while this exists. An open stream would keep the emulator
-/// from powering off, so it is closed first.
-pub struct Sound {
-    /// The open connection, and whether to go on.
-    state: Arc<Mutex<(Option<TcpStream>, bool)>>,
-    worker: Option<JoinHandle<()>>,
-}
-
-impl Sound {
-    /// Without sound, pictures and touch still go on.
-    pub fn start(port: u16, token: String) -> Self {
-        let state = Arc::new(Mutex::new((None, true)));
-        let shared = Arc::clone(&state);
-        let worker = thread::spawn(move || {
-            while shared.lock().unwrap().1 {
-                let result = listen(port, &token, &shared);
-                if !shared.lock().unwrap().1 {
-                    break;
-                }
-                if let Err(error) = result {
-                    println!("[Sound] {error}");
-                }
-                thread::park_timeout(Duration::from_secs(2));
-            }
-        });
-        Self { state, worker: Some(worker) }
-    }
-}
-
-impl Drop for Sound {
-    fn drop(&mut self) {
-        let mut state = self.state.lock().unwrap();
-        state.1 = false;
-        if let Some(mut socket) = state.0.take() {
-            // Cancelled first: the emulator then ends its side at once.
-            let _ = grpc::cancel(&mut socket);
-            thread::sleep(Duration::from_millis(300));
-            let _ = socket.shutdown(Shutdown::Both);
-        }
-        drop(state);
-        if let Some(worker) = self.worker.take() {
-            worker.thread().unpark();
-            let _ = worker.join();
-        }
-    }
-}
-
-fn listen(port: u16, token: &str, state: &Mutex<(Option<TcpStream>, bool)>) -> io::Result<()> {
+/// Android's sound while the result exists. Without it, pictures and touch go on.
+pub fn start(port: u16, token: String) -> Subscription {
     let mut format = Vec::new();
     grpc::number(&mut format, 1, RATE.into());
     grpc::number(&mut format, 2, 1); // Stereo.
     grpc::number(&mut format, 3, 1); // Signed 16 bit.
-    let mut client = Client::connect(port, token)?;
-    {
-        let mut state = state.lock().unwrap();
-        if !state.1 {
-            return Ok(());
-        }
-        state.0 = Some(client.wait_forever()?); // Nothing arrives while Android is silent.
-    }
-    client.open("streamAudio", &format)?;
-    let mut output = None;
+    let mut output: Option<Output> = None;
     let (mut packets, mut dropped, mut cut) = (0u32, 0u32, 0u32);
-    while let Some(packet) = client.next()? {
-        let Some(sound) = grpc::find_bytes(&packet, 3).filter(|s| !s.is_empty() && s.len() % 4 == 0) else { continue };
+    let mut retry = Instant::now();
+    Subscription::start(port, token, "streamAudio", format, move |packet| {
+        let Some(sound) = grpc::find_bytes(&packet, 3).filter(|s| !s.is_empty() && s.len() % 4 == 0) else { return };
         if packets == 0 {
             println!("[Sound] Playing");
         }
         packets += 1;
         cut += cuts(sound);
-        if output.is_none() {
-            output = Some(Output::open()?);
+        if output.is_none() && Instant::now() >= retry {
+            retry = Instant::now() + Duration::from_secs(2);
+            match Output::open() {
+                Ok(opened) => output = Some(opened),
+                Err(error) => println!("[Sound] {error}"),
+            }
         }
-        match output.as_mut().unwrap().play(sound) {
+        let Some(device) = output.as_mut() else { return };
+        match device.play(sound) {
             Ok(played) => dropped += u32::from(!played),
-            // The device went away: the next packet opens the one that is there.
+            // The device went away: a later packet opens the one that is there.
             Err(error) => {
                 println!("[Sound] {error}");
                 output = None;
+                return;
             }
         }
         if packets % 2000 == 0 {
-            let (empty, waiting) = output.as_ref().map_or((0, 0.0), |o| (o.empty, o.pace.waiting / BYTES_PER_MS as f64));
-            println!("[Sound] {packets} packets, {dropped} dropped, ran empty {empty} times, {waiting:.0} ms waiting, {cut} cuts by Android");
+            println!(
+                "[Sound] {packets} packets, {dropped} dropped, ran empty {} times, {:.0} ms waiting, {cut} cuts by Android",
+                device.empty,
+                device.pace.waiting / BYTES_PER_MS as f64
+            );
         }
-    }
-    Ok(())
+    })
 }
 
 #[test]

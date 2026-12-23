@@ -10,20 +10,19 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::ptr;
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::framebuffer::{FRAME_SIZE, Framebuffer, HEIGHT, WIDTH};
-use crate::grpc::{self, Client};
-use crate::{STOP, control, ipc, sound::Sound, transport};
+use crate::grpc::{self, Client, Subscription};
+use crate::{STOP, control, ipc, sound, transport};
 
 const NAME: &str = "FruitBridge";
 const PORT: u16 = 5584;
 const GRPC_PORT: u16 = 8566;
 const IMAGE: &str = "system-images/android-36/google_apis_playstore/x86_64/";
-const PICTURE_INTERVAL: Duration = Duration::from_micros(33_333);
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -72,16 +71,27 @@ fn picture_request() -> Vec<u8> {
     format
 }
 
-/// Takes one picture as BGRA. The emulator can also write to a shared file,
-/// but 37.3.10 for Windows then keeps handing over the first picture.
-fn picture(client: &mut Client, request: &[u8], bgra: &mut [u8]) -> io::Result<()> {
-    let answer = client.call("getScreenshot", request)?;
-    let rgba = grpc::find_bytes(&answer, 4).filter(|rgba| rgba.len() == bgra.len());
-    let rgba = rgba.ok_or_else(|| io::Error::other("Unexpected picture size"))?;
+/// The newest picture that the emulator sent.
+type Newest = Arc<(Mutex<Option<Vec<u8>>>, Condvar)>;
+
+/// The emulator sends a picture whenever Android draws one, and none while
+/// nothing changes. It can also write to a shared file, but 37.3.10 for Windows
+/// then keeps handing over the first picture.
+fn pictures(token: &str, newest: &Newest) -> Subscription {
+    let newest = Arc::clone(newest);
+    Subscription::start(GRPC_PORT, token.into(), "streamScreenshot", picture_request(), move |picture| {
+        *newest.0.lock().unwrap() = Some(picture);
+        newest.1.notify_one();
+    })
+}
+
+/// Turns a picture into BGRA. False: Android's screen was off.
+fn unpack(picture: &[u8], bgra: &mut [u8]) -> bool {
+    let Some(rgba) = grpc::find_bytes(picture, 4).filter(|rgba| rgba.len() == bgra.len()) else { return false };
     for (to, from) in bgra.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
         to.copy_from_slice(&[from[2], from[1], from[0], 255]);
     }
-    Ok(())
+    true
 }
 
 fn key_event(key: &str) -> Vec<u8> {
@@ -334,13 +344,13 @@ fn stream(emulator: &mut Emulator, token: &str, visible: &Handle) -> io::Result<
     let running = Arc::new(AtomicBool::new(true));
     let input = ipc::start(Input(Client::connect(GRPC_PORT, token)?), Arc::clone(&running))?;
     let mut client = Client::connect(GRPC_PORT, token)?;
-    let sound = Sound::start(GRPC_PORT, token.to_string());
-    let request = picture_request();
+    let sound = sound::start(GRPC_PORT, token.to_string());
+    let newest = Newest::default();
+    let mut source = None;
     let (mut pixels, mut shown) = (vec![0u8; FRAME_SIZE], vec![0u8; FRAME_SIZE]);
-    let (mut sequence, mut taken, mut spent) = (0u32, 0u32, Duration::ZERO);
+    let mut sequence = 0u32;
     let mut published = Instant::now();
-    let mut due = Instant::now();
-    let mut asleep = true;
+    let mut waiting = false; // A new picture that the game has not got yet.
 
     let result = (|| -> io::Result<()> {
         while !STOP.load(Ordering::Acquire) && !input.is_finished() {
@@ -348,37 +358,42 @@ fn stream(emulator: &mut Emulator, token: &str, visible: &Handle) -> io::Result<
                 return Err(io::Error::other("The emulator stopped. See emulator.log"));
             }
             // Android goes on running with the phone put away, but costs no pictures.
-            if unsafe { WaitForSingleObject(visible.0, 100) } != 0 {
-                asleep = true;
+            if unsafe { WaitForSingleObject(visible.0, if source.is_some() { 0 } else { 100 }) } != 0 {
+                source = None;
                 continue;
             }
-            if asleep {
-                asleep = false;
-                client.call("sendKey", &key_event("WakeUp"))?;
-                published = Instant::now() - Duration::from_secs(1);
-                due = Instant::now();
+            if source.is_none() {
+                if let Err(error) = client.call("sendKey", &key_event("WakeUp")) {
+                    println!("[Virtual] Wake up: {error}");
+                }
+                *newest.0.lock().unwrap() = None;
+                source = Some(pictures(token, &newest));
             }
-            let start = Instant::now();
-            picture(&mut client, &request, &mut pixels)?;
-            spent += start.elapsed();
-            taken += 1;
-            if taken == 300 {
-                println!("[Virtual] {sequence} pictures shown, {:.1} ms each", spent.as_secs_f32() * 1000.0 / 300.0);
-                (taken, spent) = (0, Duration::ZERO);
+            let picture = {
+                let slot = newest.0.lock().unwrap();
+                newest.1.wait_timeout_while(slot, Duration::from_millis(if waiting { 2 } else { 100 }), |slot| slot.is_none()).unwrap().0.take()
+            };
+            let changed = picture.is_some_and(|picture| unpack(&picture, &mut pixels)) && pixels != shown;
+            if changed {
+                std::mem::swap(&mut pixels, &mut shown);
+                waiting = true;
             }
-            if pixels != shown || published.elapsed() >= Duration::from_millis(500) {
+            // A still picture is repeated, so the game knows that Android is there.
+            if waiting || (sequence > 0 && published.elapsed() >= Duration::from_millis(500)) {
                 let next = sequence.wrapping_add(1).max(1);
-                if framebuffer.publish(&pixels, next) {
+                if framebuffer.publish(&shown, next) {
                     sequence = next;
+                    waiting = false;
                     published = Instant::now();
-                    std::mem::swap(&mut pixels, &mut shown);
+                    if sequence % 1000 == 0 {
+                        println!("[Virtual] {sequence} pictures shown");
+                    }
                 }
             }
-            due = (due + PICTURE_INTERVAL).max(Instant::now());
-            thread::sleep(due.saturating_duration_since(Instant::now()));
         }
         Ok(())
     })();
+    drop(source);
     drop(sound);
     framebuffer.invalidate();
     running.store(false, Ordering::Release);
