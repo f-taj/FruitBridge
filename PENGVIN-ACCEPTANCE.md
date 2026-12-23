@@ -184,4 +184,6 @@ The microphone loop was tested with simulated devices: after a failing cleanup t
 
 The owner still noticed stutter with candidate-017-1 and then played without both mods, with the same settings but a different route. PengVIn's log reported tight video memory in 106 of 113 samples with the mods (1,416 postponed placements) and 6 of 126 without them (11). The tight period began in the second in which Android was started. Of nine runs with Android, two were tight almost throughout after its start, three partly and four never, so Android is a likely trigger and not the only cause.
 
-In the lab the emulator held 166 to 239 MiB on the RX 9070 XT. On the Ryzen 7 7700's integrated GPU it held 12 MiB there. Both ran a 3D test page at 58 new pictures/s with about the same CPU use. candidate-017-2 selects the integrated GPU by itself. Its effect on stutter in game has not been measured.
+In the lab the emulator held 166 to 239 MiB on the RX 9070 XT. On the Ryzen 7 7700's integrated GPU it held 12 MiB there. Both ran a 3D test page at 58 new pictures/s with about the same CPU use. candidate-017-2 selects the integrated GPU by itself. 
+
+The owner then drove around Vice City with candidate-017-2 on 23 December, with the same settings, and said that it felt good. The emulator's log shows the integrated GPU in use. Video memory was tight in 23 of 96 samples, with 1 postponed placement. Both virtual cameras were opened in this eight-minute session. The route was not the same as before, and no frame-time capture was made, so single stutters were not counted.
