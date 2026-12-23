@@ -41,13 +41,19 @@ def shell(*args):
                                    stderr=subprocess.DEVNULL).strip()
 
 
-def adjust_volume(action):
+# The emulator presses these on Android's own keyboard, so Android shows its
+# volume bar and picks the right volume, also during calls.
+KEYS = {"KEYCODE_VOLUME_DOWN": "AudioVolumeDown", "KEYCODE_VOLUME_UP": "AudioVolumeUp",
+        "KEYCODE_MEDIA_PREVIOUS": "MediaTrackPrevious", "KEYCODE_MEDIA_PLAY_PAUSE": "MediaPlayPause",
+        "KEYCODE_MEDIA_NEXT": "MediaTrackNext"}
+
+
+def press(stub, metadata, key):
     try:
-        mode = next((line for line in shell("dumpsys", "audio").splitlines() if "Actual mode =" in line), "")
-        call = "MODE_IN_COMMUNICATION" in mode or "MODE_IN_CALL" in mode
-        shell("cmd", "audio", "adj-volume", "0" if call else "3", "RAISE" if action == 5 else "LOWER")
-    except (OSError, subprocess.SubprocessError):
-        print("Android volume adjustment unavailable", file=sys.stderr)
+        stub.sendKey(pb.KeyboardEvent(eventType=pb.KeyboardEvent.keypress, key=KEYS[key]),
+                     metadata=metadata, timeout=1)
+    except grpc.RpcError as error:
+        print("Android key unavailable: " + type(error).__name__, file=sys.stderr, flush=True)
 
 
 def recording_rate():
@@ -451,18 +457,15 @@ def guest():
                 background = BackgroundCalls()
                 background.reset()
                 def send_media(key):
-                    if proc.poll() is None and shell("getprop", "ro.boot.qemu.avd_name") == name:
-                        if key in ("KEYCODE_VOLUME_DOWN", "KEYCODE_VOLUME_UP"):
-                            adjust_volume(4 if key == "KEYCODE_VOLUME_DOWN" else 5)
-                        else:
-                            shell("input", "keyevent", key)
+                    if proc.poll() is None:
+                        press(stub, metadata, key)
 
                 with game_link(lenses, camera_changed), media_controls(send_media), mic_control(stub, metadata, pb, input_sink, proc.pid, background, recording_rate, InputRepair()), playback(stub, metadata, pb):
                     rotation = Rotation()
                     if not lenses:
                         print("Cameras unavailable: FFmpeg offers no libx264 or libopenh264 encoder", file=sys.stderr, flush=True)
                     with rotation.landscape_camera(lenses["back"]) if lenses else contextlib.nullcontext():
-                        yield stub, metadata, rotation
+                        yield proc, stub, metadata, rotation
         finally:
             # Release audio routes before waiting for the emulator to power off.
             audio.close()
@@ -491,7 +494,7 @@ def stream(client, stub, metadata, rotation):
         request = pb.ImageFormat(format=pb.ImageFormat.RGBA8888, width=WIDTH, height=HEIGHT,
                                  transport=pb.ImageTransport(channel=pb.ImageTransport.MMAP,
                                                              handle=Path(image.name).as_uri()))
-        with mmap.mmap(image.fileno(), SIZE) as pixels, rotation.following(), ThreadPoolExecutor(max_workers=1) as volume:
+        with mmap.mmap(image.fileno(), SIZE) as pixels, rotation.following(), ThreadPoolExecutor(max_workers=1) as rotations:
             deadline = time.monotonic()
             try:
                 while True:
@@ -504,10 +507,10 @@ def stream(client, stub, metadata, rotation):
                             action, x, y = struct.unpack_from("!3H", pending)
                             del pending[:6]
                             if action in (4, 5) and x == y == 0:
-                                volume.submit(adjust_volume, action)
+                                press(stub, metadata, "KEYCODE_VOLUME_DOWN" if action == 4 else "KEYCODE_VOLUME_UP")
                                 continue
                             if action == 6 and x == y == 0:
-                                volume.submit(rotation.flip)
+                                rotations.submit(rotation.flip)
                                 continue
                             if action == 7:
                                 controls.key(x, y)
@@ -551,10 +554,14 @@ def main():
                 pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                 if not title_peer(pid, uid):
                     continue
+                if controller is not None and controller[0].poll() is not None:
+                    print("Android ended unexpectedly. Starting it again.", file=sys.stderr, flush=True)
+                    controller = None
+                    lifetime.close()
                 if controller is None:
                     controller = lifetime.enter_context(guest())
                 try:
-                    stream(client, *controller)
+                    stream(client, *controller[1:])
                 except (OSError, grpc.RpcError, ValueError, RuntimeError) as error:
                     print(f"Virtual session ended: {type(error).__name__}", file=sys.stderr)
 
