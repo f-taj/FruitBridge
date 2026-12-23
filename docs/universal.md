@@ -30,7 +30,8 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 
 - Windows: see the tests in `receiver`, `windows/tests` and `windows/install.ps1`.
 - Linux: `receiver/src/os/linux.rs` speaks the protocol of the current PengVIn
-  plugin, but **has never run**. It has pictures, touch, keyboard, volume and
+  plugin. Its unit tests pass on Linux, but it **has never run with Android or
+  the game**. It has pictures, touch, keyboard, volume and
   sound, and none of the features in the last row above.
 - Only one game folder has been tested in game. Others with VISE should work with
   the same files; that is not a claim of support.
