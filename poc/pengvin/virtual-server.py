@@ -411,6 +411,9 @@ def guest():
                                  "-no-boot-anim", "-gpu", "host", "-accel", "on",
                                  "-netdelay", "none", "-netspeed", "full",
                                  "-grpc", "8566", "-grpc-use-token",
+                                 # Emulator 37.3.10 can lose the order of guest Vulkan commands. Chrome
+                                 # then freezes and two host threads spin until it is closed.
+                                 "-feature", "-VulkanQueueSubmitWithCommands",
                                  *emulator_arguments(lenses)], env=env, stdout=log, stderr=log)
         verified = False
         try:

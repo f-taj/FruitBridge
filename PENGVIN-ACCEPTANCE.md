@@ -165,3 +165,17 @@ Camera pictures now carry the lens and sequence they were requested with, and th
 The hooked function and the entity lookup match the owner's 1.0.2.1 executable byte for byte. Unit tests cover the rotation in both directions and the reference format. The USB filter was tested with generated portrait, landscape and portrait H.264: orientation, landscape mark and touch mapping were correct. No physical phone was used for that test.
 
 With candidate-016-1 on PengVIn `8c15f8748c80-1e878820` and VISE 0.9.5, screenshots from the owner show the turned phone in Virtual Android (YouTube, Minecraft) and with a USB phone (YouTube), upright and clear of the hand, and the large window in portrait and landscape. The log also shows a rear camera session of 643 pictures. The front camera, three game restarts in a row, game performance and VISE 0.9.7 were not checked for 0.1.6.
+
+## 0.1.7 emulator CPU use (2026-12-23)
+
+The owner reported stutter in the game while Virtual Android runs. In a lab guest with Emulator 37.3.10 on the RX 9070 XT, an animated page in Chrome froze within seconds on every boot with the 0.1.6 settings. A gfxstream render thread and a virtual CPU then stayed busy until Chrome was closed.
+
+| Lab guest, 60 captures/s | New pictures/s, first and second 6 s | Emulator CPU (% of one core) | After Home |
+|---|---:|---:|---:|
+| 0.1.6 settings | 30.8 / 0 | 212 / 224 | 209 |
+| `-feature -VulkanQueueSubmitWithCommands` | 58.8 / 59.1 | 156 / 69 | 16 |
+| `-feature -Vulkan` | 58.8 / 59.1 | 95 / 56 | 19 |
+
+0.1.7 uses the second row, which keeps Vulkan for apps. A synthetic eight-thread load, standing in for a game limited by the CPU, ran at 60 to 61 FPS alone, 54 to 56 FPS beside the 0.1.6 guest and 58 to 59 FPS beside the 0.1.7 guest. Lowering the emulator's priority to nice 5 or 10 did not help and is not used. The real game has not been measured with this change.
+
+The microphone loop was tested with simulated devices: after a failing cleanup the gate closed and the key worked again.

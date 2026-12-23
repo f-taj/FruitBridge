@@ -1,5 +1,11 @@
 # FruitBridge for PengVIn
 
+## 0.1.7
+
+- Fix Virtual Android freezing in Chrome while the emulator kept about two CPU cores busy, which took them from the game. It continued after returning to the Android home screen. FruitBridge now turns off the emulator's deferred Vulkan submission; Vulkan itself stays available to apps.
+- Keep the microphone key working, with the microphone off, if a cleanup step fails.
+- Start camera capture requests from a high number, away from those of other mods.
+
 ## 0.1.6
 
 - Experimental: the 3D phone turns sideways in the character's hand when Android is in landscape, on Virtual and Physical Android. Adapted from Pocket-iOS by FaZeBuns (GPL-3.0-or-later). A setting returns to the floating window, which is also used on unknown game builds.
