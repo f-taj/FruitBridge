@@ -36,6 +36,7 @@ std::filesystem::path folder;
 
 std::atomic<bool> visible{}, wanted{};
 std::atomic<bool> emulated{}; // Virtual Android was chosen, not the USB phone.
+std::atomic<bool> switching{}; // The other receiver may still be sending its pictures.
 std::atomic<bool> let_go{}; // The receiver that wrote the shared memory has ended.
 HANDLE shown_event; // Set while the phone shows Android. Virtual Android rests without it.
 std::atomic<unsigned> brightness{75}; // Percent, from FruitBridge.ini.
@@ -133,12 +134,14 @@ void supervise() {
         const bool emulator = emulated;
         if (child.process) {
             const bool alive = WaitForSingleObject(child.process, 0) == WAIT_TIMEOUT;
-            if (alive && child.emulator == emulator) continue;
+            if (alive && child.emulator == emulator) { switching = false; continue; }
             child.close();
             let_go = true;
             WaitForSingleObject(quit, 100); // Until the reader has noticed.
+            switching = false;
             retry = alive ? 0 : GetTickCount64() + (emulator ? 10000 : 3000);
         }
+        switching = false;
         if (!wanted || GetTickCount64() < retry) continue;
         bool installed = true;
         std::vector<std::filesystem::path> files{L"fruitbridge.exe"};
@@ -238,7 +241,7 @@ void read() {
         const HANDLE wake[]{quit, shared.ready};
         if (WaitForMultipleObjects(shared.ready ? 2 : 1, wake, FALSE, visible && !shared.ready ? 8 : 50) == WAIT_OBJECT_0) break;
         if (let_go.exchange(false)) { shared.close(); last = 0; }
-        if (!visible) { shared.close(); last = 0; continue; }
+        if (!visible || switching) { shared.close(); last = 0; continue; }
         if (GetTickCount64() - checked > 1000) { // Edits to the file show within a second.
             checked = GetTickCount64();
             const auto ini = (folder / L"FruitBridge.ini").wstring();
@@ -335,7 +338,11 @@ void VISE_CALL tick(void*, double) {
 
 void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
     const bool emulator = json.data && std::string_view(json.data, json.len).find("\"virtual\"") != std::string_view::npos;
-    if (emulated.exchange(emulator) != emulator) state = State::waiting;
+    if (emulated != emulator) {
+        switching = true;
+        emulated = emulator;
+        state = State::waiting;
+    }
     { std::lock_guard lock(frame_lock); fresh = false; }
     if (state == State::live) state = State::waiting;
     tell = true;

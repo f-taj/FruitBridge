@@ -121,8 +121,9 @@ pub fn forward(mut socket: impl Read, mut decoder: impl Write) -> io::Result<u64
         if packet[4] & 31 == 7 {
             let end = packet[4..].windows(3).position(|w| w == [0, 0, 1]).map_or(size, |n| n + 4);
             if let Some((width, height)) = sps_size(&packet[4..end]) {
-                VIDEO_SIZE.store(width << 16 | height, Ordering::Release);
-                println!("[Video] {width}x{height}");
+                if VIDEO_SIZE.swap(width << 16 | height, Ordering::AcqRel) != width << 16 | height {
+                    println!("[Video] {width}x{height}");
+                }
             }
         }
         // Settings (SPS, type 7) belong to the picture that follows them.
