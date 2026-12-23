@@ -186,8 +186,12 @@ impl Emulator {
             .env("ANDROID_USER_HOME", home)
             .env("ANDROID_EMULATOR_HOME", home)
             .env("ANDROID_AVD_HOME", home.join("avd"))
-            // Nobody listens there: the user's own ADB must not see this Android.
+            // The emulator starts an ADB server of its own. On this port the user's
+            // ADB does not meet it, and without USB it cannot take the user's phone.
             .env("ANDROID_ADB_SERVER_PORT", "5039")
+            .env("ADB_USB", "0")
+            .env("ADB_LIBUSB", "0")
+            .env("ADB_MDNS", "0")
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
