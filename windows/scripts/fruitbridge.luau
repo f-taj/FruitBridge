@@ -25,14 +25,38 @@ local hints = {
     "5 Previous   6 Play/pause   7 Next",
 }
 local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
-local function pressed(key, pad)
-    return vise.input.just_pressed(key) or (pad ~= nil and vise.input.pad_just_pressed(pad))
-end
-
 local function invoke(name, signature, ...)
     local ok, value = pcall(vise.native.call, name, signature, ...)
     if ok then return value end
     return nil
+end
+
+-- Buttons come from the game's own actions too: VISE does not see every pad the game reads.
+-- "menu" lists only the D-pad action. The others may follow the stick, used to walk.
+local buttons = {
+    menu = {key="TAB", pad="DPAD_UP", actions={0x0DC15ADD}},
+    up = {key="UP", pad="DPAD_UP", actions={0x911CB09E, 0x0DC15ADD, 0x6319DB71}},
+    down = {key="DOWN", pad="DPAD_DOWN", actions={0x4403F97F, 0xB1DA5574, 0x05CA7C52}},
+    accept = {key="ENTER", pad="A", actions={0x43DBF61F, 0x37933367, 0xC7B5340A}},
+}
+local reported = {}
+local function readButtons(s)
+    local pressed = {}
+    for name, button in buttons do
+        local source = if vise.input.is_down(button.key) then "keyboard" elseif vise.input.pad_is_down(button.pad) then "pad" else nil
+        for i, action in button.actions do
+            if source then break end
+            if invoke("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, action) == true then source = "game " .. i end
+        end
+        -- A button already held when the app opens must not choose anything.
+        pressed[name] = source ~= nil and s.held[name] == false
+        s.held[name] = source ~= nil
+        if pressed[name] and not reported[name .. source] then
+            reported[name .. source] = true
+            vise.log("FruitBridge: " .. name .. " from " .. source)
+        end
+    end
+    return pressed
 end
 
 local paper, ink, muted = {247,244,231,1}, {47,51,45,1}, {84,91,78,1}
@@ -205,7 +229,7 @@ vise.on_tick(function(dt)
     end
     local opened = phone.app_poll(tile)
     if opened and opened > 0 and not session then
-        session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats(), showing=false}
+        session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats(), showing=false, held={}}
         if provider then show(session) end
         vise.log("FruitBridge: opened")
     end
@@ -213,6 +237,7 @@ vise.on_tick(function(dt)
     if not s then return end
     if not phone.is_open() then close("phone closed"); return end
     if vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    local pressed = readButtons(s) -- Before the phone's actions are turned off for this frame.
     for _, action in homeActions do
         Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
     end
@@ -221,17 +246,16 @@ vise.on_tick(function(dt)
             Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
         end
     end
-    -- The press that opened the app must not choose anything too.
     if s.attached and s.showing then
-        if pressed("TAB", "DPAD_UP") then
+        if pressed.menu then
             menu(s)
         elseif vise.input.just_pressed("8") then
             vise.events.emit("fruitbridge.touch.toggle", {})
         end
     elseif s.attached then
-        if pressed("UP", "DPAD_UP") then selected = math.max(selected - 1, 1)
-        elseif pressed("DOWN", "DPAD_DOWN") then selected = math.min(selected + 1, #options)
-        elseif pressed("ENTER", "A") and options[selected].provider then
+        if pressed.up then selected = math.max(selected - 1, 1)
+        elseif pressed.down then selected = math.min(selected + 1, #options)
+        elseif pressed.accept and options[selected].provider then
             provider = options[selected].provider
             show(s)
         end
