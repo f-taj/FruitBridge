@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Feeds gestures straight in. The real mouse is not read or moved.
+#define FRUITBRIDGE_PIPE L"\\\\.\\pipe\\FruitBridge_Input_test" // Never the one of an open game.
 #include "../plugin/touch.hpp"
 #include <cstdio>
 #include <vector>
 static int failed;
 static void check(bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); failed += !ok; }
+static int fake_key;
 static UINT WINAPI fake_data(HRAWINPUT, UINT, void* data, UINT*, UINT) {
     auto& r = *static_cast<RAWINPUT*>(data);
     r = {};
     r.header.dwType = RIM_TYPEMOUSE; r.header.dwSize = sizeof r;
+    if (fake_key) {
+        r.header.dwType = RIM_TYPEKEYBOARD;
+        r.data.keyboard.MakeCode = 17; r.data.keyboard.VKey = 'W'; r.data.keyboard.Flags = fake_key == 2 ? RI_KEY_BREAK : 0;
+        return sizeof r;
+    }
     r.data.mouse.lLastX = 40; r.data.mouse.usButtonFlags = RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_UP;
     return sizeof r;
 }
 int main() {
     if (GetTickCount64() == 0) { UINT n{}; GetRawInputData(nullptr, 0, nullptr, &n, 0); } // Gives this program the import.
-    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\FruitBridge_Input_v1", PIPE_ACCESS_INBOUND, PIPE_WAIT, 1, 0, 65536, 0, nullptr);
+    HANDLE pipe = CreateNamedPipeW(FRUITBRIDGE_PIPE, PIPE_ACCESS_INBOUND, PIPE_WAIT, 1, 0, 65536, 0, nullptr);
     std::vector<touch::Packet> got;
     std::thread reader([&] {
         ConnectNamedPipe(pipe, nullptr);
@@ -41,8 +48,36 @@ int main() {
     game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header);
     check(r.data.mouse.lLastX == 0 && r.data.mouse.usButtonFlags == RI_MOUSE_RIGHT_BUTTON_UP, "the game sees no movement or click");
     set(false);
+    Sleep(50);
+    const auto first = got;
     game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header);
     check(r.data.mouse.lLastX == 40, "the game gets its mouse back");
+    // The large window, straight into the filter: the real keyboard is not read.
+    Sleep(50);
+    got.clear();
+    check(!press('T', 20, false, true, false), "keys stay with the game outside the large window");
+    set_large(true);
+    check(on && large, "the large window brings the cursor");
+    check(!press('T', 20, false, false, false), "a key pressed before is released in the game");
+    check(press('W', 17, false, true, false) && press('W', 17, false, true, false) && press(VK_UP, 0x48, true, true, false), "Android takes the keys");
+    check(!press(VK_TAB, 15, false, true, true) && !press(VK_LWIN, 0x5B, true, true, false) && !press(VK_VOLUME_UP, 0x30, true, true, false), "Alt+Tab, Windows and the PC's volume still work");
+    const auto raw_key = [&](int kind) { fake_key = kind; game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header); fake_key = 0; return r.data.keyboard.VKey; };
+    check(raw_key(1) == 0xFF && raw_key(2) == 'W', "the game sees releases, not presses");
+    check(press('W', 17, false, false, false), "a release goes to Android");
+    check(press(VK_F12, 88, false, true, false) && !large && !on, "F12 closes it and the cursor goes too");
+    check(press(VK_F12, 88, false, true, false) && press(VK_UP, 0x48, true, true, false) && press(VK_UP, 0x48, true, false, false) && press(VK_F12, 88, false, false, false),
+        "held keys stay hidden until they are up");
+    check(keeping == 0 && !press('W', 17, false, true, false) && raw_key(1) == 'W', "then the game has its keyboard back");
+    on = true; set_large(true); set_large(false);
+    check(on, "a cursor that was on before stays");
+    set_large(true); set(false);
+    check(!large && !on, "leaving the game closes everything");
+    Sleep(50);
+    const Packet expected[]{{KeyDown, 17}, {KeyDown, 103}, {KeyUp, 17}, {KeyUp, 103}};
+    bool typed = got.size() == 4;
+    for (size_t i = 0; typed && i < 4; ++i) typed = got[i].kind == expected[i].kind && got[i].x == expected[i].x;
+    check(typed, "Android gets each key once and none stays down");
+    got = first;
     void** slot = import_slot("GetRawInputData");
     void* before = slot ? *slot : nullptr;
     check(filter() == 1 && *slot == reinterpret_cast<void*>(&game_data) && unfilter() && *slot == before, "the filter goes in and out cleanly");

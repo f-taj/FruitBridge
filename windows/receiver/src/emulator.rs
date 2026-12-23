@@ -138,6 +138,14 @@ impl ipc::Input for Input {
         };
         self.send("sendKey", &key_event(key))
     }
+
+    fn key(&mut self, code: u32, down: bool) -> io::Result<()> {
+        let mut event = Vec::new();
+        grpc::number(&mut event, 1, 1); // Linux input codes.
+        grpc::number(&mut event, 2, u64::from(!down));
+        grpc::number(&mut event, 3, code.into());
+        self.send("sendKey", &event)
+    }
 }
 
 /// Writes the settings of our Android. Its data stays in this folder.

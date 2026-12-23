@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // FruitBridge for Windows. Copyright (c) 2026 ftaj.
-// While the Android cursor is on, the mouse belongs to Android. Nothing here
+// While the Android cursor is on, the mouse belongs to Android, and in the large
+// window the keyboard too. Nothing here
 // depends on a build of the game or of its runner.
 #pragma once
 #include <windows.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -12,13 +14,21 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
+
+#ifndef FRUITBRIDGE_PIPE
+#define FRUITBRIDGE_PIPE L"\\\\.\\pipe\\FruitBridge_Input_v1"
+#endif
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
-inline std::atomic<bool> on{}, held{};
+inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
+inline std::array<std::atomic<bool>, 128> keys{}; // Down in Android, by Linux input code.
+inline std::array<bool, 256> kept{}; // Presses the game never saw. Only the hook's thread uses it.
+inline std::atomic<int> keeping{};
 inline std::atomic<int> x{kWidth / 2}, y{kHeight / 2};
 inline HANDLE quit{}, changed{};
 inline std::mutex lock;
@@ -27,10 +37,10 @@ inline std::deque<Packet> queue;
 inline bool stopping{};
 inline std::thread sender, listener;
 
-inline void push(Kind kind) {
+inline void push(Kind kind, int code = -1) {
     {
         std::lock_guard guard(lock);
-        const Packet packet{kind, x, y, 0};
+        const Packet packet{kind, code < 0 ? x.load() : code, code < 0 ? y.load() : 0, 0};
         if (kind == Move && !queue.empty() && queue.back().kind == Move) queue.back() = packet;
         else if (queue.size() < 128) queue.push_back(packet);
         else { queue.clear(); queue.push_back({Cancel}); }
@@ -38,10 +48,64 @@ inline void push(Kind kind) {
     wake.notify_one();
 }
 
+inline void end_large() {
+    if (!large.exchange(false)) return;
+    for (int code = 1; code < int(keys.size()); ++code)
+        if (keys[code].exchange(false)) push(KeyUp, code);
+}
+
 inline void set(bool value) {
+    if (!value) end_large();
     if (on.exchange(value) == value) return;
     if (held.exchange(false)) push(Cancel);
     if (changed) SetEvent(changed);
+}
+
+// The large window has the cursor always on, and gives back what was before.
+inline void set_large(bool value) {
+    if (value == large) return;
+    if (value) {
+        had_cursor = on.load();
+        set(true);
+        large = true;
+    } else if (had_cursor) end_large();
+    else set(false);
+    if (changed) SetEvent(changed);
+}
+
+// From a PC scan code to a Linux input code. Both follow the same old keyboard.
+inline int input_code(DWORD scan, bool extended) {
+    if (!extended) return scan >= 1 && scan <= 88 && scan != 84 && scan != 85 ? int(scan) : 0;
+    switch (scan) {
+    case 0x1C: return 96;  case 0x1D: return 97;  case 0x35: return 98;  case 0x38: return 100;
+    case 0x47: return 102; case 0x48: return 103; case 0x49: return 104; case 0x4B: return 105;
+    case 0x4D: return 106; case 0x4F: return 107; case 0x50: return 108; case 0x51: return 109;
+    case 0x52: return 110; case 0x53: return 111;
+    case 0x36: return 54; // Right Shift, as Windows reports it.
+    }
+    return 0;
+}
+
+// Returns true when Android takes the key and nobody else may see it.
+inline bool press(DWORD vk, DWORD scan, bool extended, bool down, bool alt) {
+    if (vk >= kept.size()) return false;
+    const int code = input_code(scan, extended);
+    if (!down) {
+        if (!std::exchange(kept[vk], false)) return false; // Pressed before the window was open.
+        if (keys[code].exchange(false)) push(KeyUp, code);
+        if (--keeping == 0 && !large && changed) SetEvent(changed);
+        return true;
+    }
+    if (kept[vk]) return true; // Repeats itself. Android does that on its own.
+    // Alt+Tab, the Windows key and the PC's own volume keys go on working.
+    if (!large || alt || vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU ||
+        (vk >= VK_BROWSER_BACK && vk <= VK_LAUNCH_APP2)) return false;
+    if (vk != VK_F12 && !code) return false;
+    kept[vk] = true;
+    ++keeping;
+    if (vk == VK_F12) set_large(false);
+    else if (!keys[code].exchange(true)) push(KeyDown, code);
+    return true;
 }
 
 // Returns true when Android takes the event and the game must not see it.
@@ -81,9 +145,19 @@ inline LRESULT CALLBACK hook(int code, WPARAM message, LPARAM data) {
     return CallNextHookEx(nullptr, code, message, data);
 }
 
-// The hook exists only while the cursor is on.
+inline LRESULT CALLBACK key_hook(int code, WPARAM message, LPARAM data) {
+    if (code == HC_ACTION) {
+        const auto& key = *reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
+        if (large && !focused()) set(false);
+        if (press(key.vkCode, key.scanCode, key.flags & LLKHF_EXTENDED, !(key.flags & LLKHF_UP), key.flags & LLKHF_ALTDOWN)) return 1;
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+
+// The mouse hook exists only while the cursor is on, the other one only while
+// the large window is open or a key of it is still down.
 inline void listen() {
-    HHOOK installed{};
+    HHOOK installed{}, keyboard{};
     const HANDLE events[]{quit, changed};
     for (;;) {
         const DWORD result = MsgWaitForMultipleObjects(2, events, FALSE, INFINITE, QS_ALLINPUT);
@@ -97,7 +171,15 @@ inline void listen() {
             UnhookWindowsHookEx(installed);
             installed = nullptr;
         }
+        if (large && !keyboard) {
+            keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, key_hook, GetModuleHandleW(nullptr), 0);
+            if (!keyboard) set_large(false);
+        } else if (!large && keyboard && keeping == 0) {
+            UnhookWindowsHookEx(keyboard);
+            keyboard = nullptr;
+        }
     }
+    if (keyboard) UnhookWindowsHookEx(keyboard);
     if (installed) UnhookWindowsHookEx(installed);
 }
 
@@ -115,7 +197,7 @@ inline void send() {
         DWORD written{};
         for (int attempt = 0; attempt < 2; ++attempt) {
             if (pipe == INVALID_HANDLE_VALUE)
-                pipe = CreateFileW(L"\\\\.\\pipe\\FruitBridge_Input_v1", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+                pipe = CreateFileW(FRUITBRIDGE_PIPE, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
             if (pipe == INVALID_HANDLE_VALUE) break;
             if (WriteFile(pipe, &packet, sizeof packet, &written, nullptr) && written == sizeof packet) break;
             CloseHandle(pipe); // The receiver restarted: try the new one once.
@@ -133,8 +215,14 @@ inline RawData raw_data{};
 inline RawBuffer raw_buffer{};
 inline void **data_slot{}, **buffer_slot{};
 
+inline bool busy() { return on || large || keeping > 0; }
 inline void clear(RAWINPUT& input) {
-    if (input.header.dwType != RIM_TYPEMOUSE) return;
+    if (input.header.dwType == RIM_TYPEKEYBOARD && (large || keeping > 0) && !(input.data.keyboard.Flags & RI_KEY_BREAK)) {
+        input.data.keyboard.MakeCode = 0;
+        input.data.keyboard.VKey = 0xFF; // Windows' own "no key".
+        input.data.keyboard.Message = WM_NULL;
+    }
+    if (input.header.dwType != RIM_TYPEMOUSE || !on) return;
     const USHORT released = input.data.mouse.usButtonFlags & (RI_MOUSE_LEFT_BUTTON_UP | RI_MOUSE_RIGHT_BUTTON_UP | RI_MOUSE_MIDDLE_BUTTON_UP);
     const USHORT flags = input.data.mouse.usFlags;
     std::memset(&input.data.mouse, 0, sizeof input.data.mouse);
@@ -143,13 +231,13 @@ inline void clear(RAWINPUT& input) {
 }
 inline UINT WINAPI game_data(HRAWINPUT input, UINT command, void* data, UINT* size, UINT header) {
     const UINT result = raw_data(input, command, data, size, header);
-    if (on && command == RID_INPUT && data && result != UINT(-1) && result >= sizeof(RAWINPUTHEADER) + sizeof(RAWMOUSE))
+    if (busy() && command == RID_INPUT && data && result != UINT(-1) && result >= sizeof(RAWINPUTHEADER) + sizeof(RAWKEYBOARD))
         clear(*static_cast<RAWINPUT*>(data));
     return result;
 }
 inline UINT WINAPI game_buffer(RAWINPUT* data, UINT* size, UINT header) {
     const UINT count = raw_buffer(data, size, header);
-    if (on && data && count != UINT(-1)) {
+    if (busy() && data && count != UINT(-1)) {
         auto* item = data;
         for (UINT i = 0; i < count; ++i) {
             const auto next = reinterpret_cast<uintptr_t>(item) + item->header.dwSize;

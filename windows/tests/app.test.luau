@@ -73,6 +73,23 @@ T.test("waits, shows Android, exits cleanly", function()
     local dot = all[#all]
     T.near(dot[3], 0.5, 0.03)
     T.near(dot[4], 0.5, 0.03)
+    T.press("F12")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.large.toggle"), 1)
+    vise.events.emit("fruitbridge.cursor", {on=false})
+    vise.events.emit("fruitbridge.large", {on=true})
+    for n = 1, 4 do
+        T.fake("MISC::GET_FRAME_COUNT", "i32", 5000 + n)
+        T.wait(50)
+    end
+    local big = T.calls("GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", "u64,u32,f32,f32,f32,f32")
+    local seen = false
+    for _, b in big do -- In the middle, 1000 of 1080 units high and 562.5 of 1920 wide.
+        if math.abs(b[6] - 1000/1080) < .001 and math.abs(b[5] - 562.5/1920) < .001 and math.abs(b[3] - .5) < .001 then seen = true end
+    end
+    T.equal(seen, true)
+    vise.events.emit("fruitbridge.large", {on=false})
+    T.wait(100)
     vise.events.emit("test.phone_closed")
     T.wait(200)
     T.logged("FruitBridge: closed (phone closed)")

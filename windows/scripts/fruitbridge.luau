@@ -20,6 +20,7 @@ local provider = nil -- Kept while the phone is stowed. Android goes on running.
 local hints = {
     "Tab / D-pad up   Mode menu",
     "8   Toggle touch cursor",
+    "F12   Large window, plays with your keys",
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
     "5 Previous   6 Play/pause   7 Next",
@@ -90,6 +91,9 @@ end)
 vise.events.on("fruitbridge.cursor", function(p)
     if session and session.showing and type(p) == "table" then session.cursor = if p.on == true then p else nil end
 end)
+vise.events.on("fruitbridge.large", function(p)
+    if session then session.large = type(p) == "table" and p.on == true end
+end)
 -- What the mouse does in the game, off while it moves Android's cursor.
 local mouseActions = {}
 for _, name in {"INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_SELECT_WEAPON", "INPUT_MELEE_ATTACK",
@@ -148,7 +152,7 @@ local function show(s)
     vise.events.emit("fruitbridge.screen.open", {provider=provider})
 end
 local function menu(s)
-    s.showing, s.picture, s.cursor = false, nil, nil
+    s.showing, s.picture, s.cursor, s.large = false, nil, nil, false
     vise.events.emit("fruitbridge.screen.close", {})
 end
 
@@ -174,6 +178,30 @@ local function drawMenu(w, brightness)
     Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
 end
 
+local function drawCursor(s, x, y, width, height, scale)
+    local c, p = s.cursor, s.picture
+    if not c then return end
+    local cx, cy = x + c.x / p.width * width, y + c.y / p.height * height
+    local r = (if c.down then 15 else 11) * scale
+    local down = {255,205,60,1}
+    Draw.round_rect(cx - r - 3, cy - r - 3, r * 2 + 6, r * 2 + 6, r + 3, {0,0,0,.8})
+    Draw.round_rect(cx - r, cy - r, r * 2, r * 2, r, if c.down then (if s.large then down else tone(down, 100)) else {200,200,200,.85})
+end
+-- The large window: on the game's screen, above everything else.
+local function drawLarge(s)
+    local bw, bh = buffer.create(8), buffer.create(8)
+    local ok = pcall(vise.native.call, "GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION", "buf,buf->", bw, bh)
+    local w, h = buffer.readi32(bw, 0), buffer.readi32(bh, 0)
+    if ok and w > 0 and h > 0 then Draw.set_screen(w, h) else Draw.set_screen(1920, 1080) end
+    local height = 1000
+    local width = height * s.picture.width / s.picture.height
+    local x, y = (Draw.width() - width) / 2, 30
+    Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
+    Draw.image(s.picture, x, y, width, height)
+    drawCursor(s, x, y, width, height, .8)
+    Draw.text("F12   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
+end
+
 local function draw(s, dt)
     Draw.begin_frame(dt)
     Draw.set_screen(WIDTH, HEIGHT)
@@ -187,14 +215,9 @@ local function draw(s, dt)
         if not s.showing then
             drawMenu(w, s.brightness)
         elseif s.state == "live" and p then
-            Draw.image(p, 0, 0, w, 1080)
-            local c = s.cursor
-            if c then
-                local x, y = c.x / p.width * w, c.y / p.height * 1080
-                local r = if c.down then 15 else 11
-                Draw.round_rect(x - r - 3, y - r - 3, r * 2 + 6, r * 2 + 6, r + 3, {0,0,0,.8})
-                Draw.round_rect(x - r, y - r, r * 2, r * 2, r, if c.down then tone({255,205,60,1}, 100) else {200,200,200,.85})
-            end
+            -- The large window's picture is not prepared for the phone: far too bright there.
+            Draw.image(p, 0, 0, w, 1080, if s.large then {70,70,70,1} else nil)
+            if not s.large then drawCursor(s, 0, 0, w, 1080, 1) end
         else
             local text = messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
@@ -208,6 +231,7 @@ local function draw(s, dt)
         end
     end)
     vise.native.call(set, "i32->", default)
+    if ok and s.large and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
     Draw.end_frame()
     return ok
 end
@@ -257,6 +281,8 @@ vise.on_tick(function(dt)
             menu(s)
         elseif vise.input.just_pressed("8") then
             vise.events.emit("fruitbridge.touch.toggle", {})
+        elseif provider == "virtual" and vise.input.just_pressed("F12") then
+            vise.events.emit("fruitbridge.large.toggle", {})
         end
     elseif s.attached then
         if pressed.up then selected = math.max(selected - 1, 1)

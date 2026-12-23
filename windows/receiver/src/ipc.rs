@@ -53,6 +53,10 @@ pub trait Input: Send + 'static {
     fn touch(&mut self, action: u8, x: i32, y: i32, width: u16, height: u16) -> io::Result<()>;
     /// `keycode` is an Android key code.
     fn press_key(&mut self, keycode: u32) -> io::Result<()>;
+    /// A key of the PC's keyboard, as a Linux input code.
+    fn key(&mut self, _code: u32, _down: bool) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 impl Input for ControlChannel {
@@ -109,10 +113,15 @@ fn release_touch(
     Ok(())
 }
 
+fn release_keys(control: &mut impl Input, keys: &mut Vec<u32>) -> io::Result<()> {
+    keys.drain(..).try_for_each(|code| control.key(code, false))
+}
+
 fn process_event(
     control: &mut impl Input,
     packet: &[u8; 16],
     active: &mut Option<(i32, i32)>,
+    keys: &mut Vec<u32>,
 ) -> io::Result<()> {
     let kind = u32::from_le_bytes(packet[0..4].try_into().unwrap());
 
@@ -163,6 +172,15 @@ fn process_event(
         9 => control.press_key(88)?, // Previous track
         10 => control.press_key(85)?, // Play or pause
         11 => control.press_key(87)?, // Next track
+        12 if (1..128).contains(&x) && !keys.contains(&(x as u32)) => {
+            keys.push(x as u32);
+            control.key(x as u32, true)?;
+        }
+        13 => {
+            if let Some(at) = keys.iter().position(|&code| code as i32 == x) {
+                control.key(keys.swap_remove(at), false)?;
+            }
+        }
 
         _ => {}
     }
@@ -209,6 +227,7 @@ fn start_listener(
         let handle = pipe.0;
         let mut connected = false;
         let mut active = None;
+        let mut keys = Vec::new();
         let mut packet = [0u8; 16];
         let mut filled = 0usize;
 
@@ -264,7 +283,7 @@ fn start_listener(
                     filled += count as usize;
 
                     if filled == 16 {
-                        process_event(&mut control, &packet, &mut active)?;
+                        process_event(&mut control, &packet, &mut active, &mut keys)?;
 
                         filled = 0;
                     }
@@ -284,6 +303,7 @@ fn start_listener(
                 }
 
                 release_touch(&mut control, &mut active)?;
+                release_keys(&mut control, &mut keys)?;
 
                 unsafe {
                     DisconnectNamedPipe(handle);
@@ -299,6 +319,7 @@ fn start_listener(
         })();
 
         let _ = release_touch(&mut control, &mut active);
+        let _ = release_keys(&mut control, &mut keys);
 
         drop(pipe);
 
@@ -318,4 +339,30 @@ fn touches_follow_the_picture() {
     assert_eq!(point((1024, 464), 288, 381, true), Some((512, 0)));
     assert_eq!(point((1024, 464), 0, 900, true), Some((0, 462)));
     assert_eq!(point((0, 0), 5, 5, false), None);
+}
+
+#[test]
+fn keys_are_released_when_the_game_goes_away() {
+    struct Log(Vec<(u32, bool)>);
+    impl Input for Log {
+        fn touch(&mut self, _: u8, _: i32, _: i32, _: u16, _: u16) -> io::Result<()> {
+            Ok(())
+        }
+        fn press_key(&mut self, _: u32) -> io::Result<()> {
+            Ok(())
+        }
+        fn key(&mut self, code: u32, down: bool) -> io::Result<()> {
+            self.0.push((code, down));
+            Ok(())
+        }
+    }
+    let (mut log, mut keys) = (Log(Vec::new()), Vec::new());
+    for (kind, code) in [(12u32, 17i32), (12, 17), (12, 30), (13, 17), (13, 99), (12, 500)] {
+        let mut packet = [0; 16];
+        packet[..4].copy_from_slice(&kind.to_le_bytes());
+        packet[4..8].copy_from_slice(&code.to_le_bytes());
+        process_event(&mut log, &packet, &mut None, &mut keys).unwrap();
+    }
+    release_keys(&mut log, &mut keys).unwrap();
+    assert_eq!(log.0, [(17, true), (30, true), (17, false), (30, false)]);
 }

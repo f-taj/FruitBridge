@@ -27,7 +27,7 @@ constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
-vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle;
+vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle, large_handle;
 static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's size.
 vise_gameui_api_v1 ui;
 HANDLE quit;
@@ -166,14 +166,18 @@ void supervise() {
 struct Tone {
     std::array<uint16_t, 256> curve{};
     unsigned percent{};
-    void set(unsigned value) {
-        if (percent == value) return;
+    bool plain{};
+    // The large window is drawn on the game's own screen, which takes sRGB as it is.
+    bool set(unsigned value, bool as_is) {
+        if (percent == value && plain == as_is) return false;
         percent = value;
+        plain = as_is;
         for (unsigned i = 0; i < 256; ++i) {
             const double v = i / 255.0 * value / 100.0;
             const double linear = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-            curve[i] = uint16_t(linear * 255 * 256);
+            curve[i] = uint16_t((as_is ? i / 255.0 : linear) * 254.99 * 256);
         }
+        return true;
     }
     void convert(const uint8_t* bgra, uint8_t* rgba) const {
         static constexpr uint8_t noise[4][4]{{8, 136, 40, 168}, {200, 72, 232, 104}, {56, 184, 24, 152}, {248, 120, 216, 88}};
@@ -242,10 +246,8 @@ void read() {
         if (changed) std::memcpy(raw.data(), shared.view + kHeader, kBytes);
         ReleaseMutex(shared.mutex);
         const auto now = GetTickCount64();
-        if (changed) {
-            last = head[3];
-            seen = now;
-            tone.set(brightness);
+        if (const bool other = tone.set(brightness, touch::large); changed || (other && last)) {
+            if (changed) { last = head[3]; seen = now; }
             tone.convert(raw.data(), work.data());
             {
                 std::lock_guard lock(frame_lock);
@@ -286,6 +288,12 @@ void VISE_CALL tick(void*, double) {
         shown = cursor;
         emit("fruitbridge.cursor", std::format("{{\"on\":{},\"x\":{},\"y\":{},\"down\":{}}}",
             cursor != 0, int(touch::x), int(touch::y), bool(touch::held)));
+    }
+    static bool told_large;
+    if (const bool large = touch::large; large != told_large) {
+        told_large = large;
+        emit("fruitbridge.large", large ? "{\"on\":true}" : "{\"on\":false}");
+        log(VISE_LOG_INFO, large ? "FruitBridge: large window open" : "FruitBridge: large window closed");
     }
     if (!visible || !bridge()) return;
     if (const State now = state; tell || now != told || brightness != told_brightness) {
@@ -331,6 +339,10 @@ void VISE_CALL touched(void*, vise_str_view_t, vise_str_view_t) {
     touch::set(!touch::on && visible && state == State::live && touch::focused());
 }
 
+void VISE_CALL enlarged(void*, vise_str_view_t, vise_str_view_t) {
+    touch::set_large(!touch::large && visible && emulated && state == State::live && touch::focused());
+}
+
 // Volume and playback, also while the phone is stowed. The payload names the key.
 void VISE_CALL media(void*, vise_str_view_t, vise_str_view_t json) {
     static constexpr std::pair<std::string_view, touch::Kind> keys[]{{"\"volume_up\"", touch::VolumeUp},
@@ -370,12 +382,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->version = {"0.2.0-windows", 13};
     info->author = {"ftaj", 4};
     constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24},
-        toggle{"fruitbridge.touch.toggle", 24}, keys{"fruitbridge.media", 17};
+        toggle{"fruitbridge.touch.toggle", 24}, keys{"fruitbridge.media", 17},
+        window{"fruitbridge.large.toggle", 24};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, open, opened, nullptr, &open_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, close, closed, nullptr, &close_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, toggle, touched, nullptr, &touch_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, keys, media, nullptr, &media_handle);
+    if (status == VISE_OK) status = host->subscribe_event(host->ctx, window, enlarged, nullptr, &large_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     shown_event = CreateEventW(nullptr, TRUE, FALSE, std::format(L"Local\\FruitBridge_Visible_{}", GetCurrentProcessId()).c_str());
     if (status == VISE_OK && (!quit || !shown_event)) status = VISE_ERR_INTERNAL;
@@ -398,6 +412,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unsubscribe_event(host->ctx, close_handle);
     host->unsubscribe_event(host->ctx, touch_handle);
     host->unsubscribe_event(host->ctx, media_handle);
+    host->unsubscribe_event(host->ctx, large_handle);
     stop();
     if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
         HMODULE self{};
