@@ -1,0 +1,175 @@
+-- FruitBridge application code: Copyright (c) 2026 ftaj, GPL-3.0-or-later.
+-- Phone-folder lifecycle adapted from VISE, Copyright (c) 2026 letilav0 (MIT).
+-- FruitBridge for Windows: draws the pictures of FruitBridge.asi on the in-game phone.
+local Draw = require("ui_kit_draw")
+local phone = vise.gameui.phone
+local WIDTH, HEIGHT = 690, 1206
+local homeActions = {
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71, 0x4403F97F, 0xB1DA5574, 0x05CA7C52,
+    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, 0x65F9EC5B, 0x82A9B758, 0xDEB34313,
+    0x43DBF61F, 0x37933367, 0xC7B5340A,
+}
+local tile, icon, session, retry = nil, nil, nil, 0
+
+local function invoke(name, signature, ...)
+    local ok, value = pcall(vise.native.call, name, signature, ...)
+    if ok then return value end
+    return nil
+end
+
+local paper, ink, muted = {247,244,231,1}, {47,51,45,1}, {84,91,78,1}
+local messages = {
+    waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
+    missing = {"Setup required", "A file is missing next to FruitBridge.asi.", "Install the whole package again."},
+}
+
+vise.events.on("fruitbridge.status", function(p)
+    if session and type(p) == "table" then
+        session.state = p.state
+        vise.log("FruitBridge: " .. tostring(p.state))
+    end
+end)
+vise.events.on("fruitbridge.frame", function(p)
+    local s = session
+    if not s or type(p) ~= "table" then return end
+    s.picture = {key=p.key, name=p.name, width=p.w, height=p.h}
+    s.stats.pictures += 1
+end)
+
+local function newStats() return {time=0, pictures=0, ticks=0, long=0, tick=0} end
+local function report(s)
+    local n = s.stats
+    vise.log(string.format("FruitBridge: %.1f pictures/s, game %.1f fps, worst frame %.0f ms, frames over 50 ms %d",
+        n.pictures / n.time, n.ticks / n.time, n.tick, n.long))
+    s.stats = newStats()
+end
+
+local function current(entity) return invoke("0x05DB53CE80F94EE6", "h,i32->i32", entity, 0) end
+local function handset()
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    if not ped or not vise.native.handle_valid(ped) then return end
+    local model = invoke("MOBILE::_GET_MOBILE_PHONE_MODEL_FOR_PED", "h->u32", ped)
+    if not model or model == 0 then return end
+    for _, getter in {"ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND", "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND"} do
+        local entity = invoke(getter, "h->h", ped)
+        if entity and vise.native.handle_valid(entity) and invoke("ENTITY::GET_ENTITY_MODEL", "h->u32", entity) == model then return entity end
+    end
+end
+
+local function close(reason)
+    local s = session
+    session = nil
+    vise.events.emit("fruitbridge.screen.close", {})
+    if not s then return end
+    if s.stats.time > 1 then report(s) end
+    if s.target then
+        if s.attached and vise.native.handle_valid(s.entity) then
+            local observed = current(s.entity)
+            if observed == nil or ((observed == s.previous or observed == s.target)
+                and invoke("0x8322B5196D98C143", "h,i32,i32->i32", s.entity, 0, s.previous) == nil) then
+                vise.log("FruitBridge: restore unavailable; keeping the target")
+                return
+            end
+        end
+        invoke("0xB349B42239365CDF", "i32->", s.target)
+    end
+    vise.log("FruitBridge: closed (" .. (reason or "exit") .. ")")
+end
+
+local function draw(s, dt)
+    Draw.begin_frame(dt)
+    Draw.set_screen(WIDTH, HEIGHT)
+    local default = invoke("0x92C93F43E72CA7D7", "->i32")
+    if Draw.backend() ~= "game" or not default or default < 0 then Draw.end_frame(); return false end
+    local set = "0xD72A98A81AAF321E"
+    local ok = pcall(function()
+        vise.native.call(set, "i32->", s.target)
+        local w = Draw.width()
+        local p = s.picture
+        if s.state == "live" and p then
+            -- Android keeps its shape. The rest of the screen stays black.
+            local fit = math.min(w / p.width, 1080 / p.height)
+            Draw.rect(0, 0, w, 1080, {0,0,0,1})
+            Draw.image(p, (w - p.width * fit) / 2, (1080 - p.height * fit) / 2, p.width * fit, p.height * fit)
+        else
+            local text = messages[s.state] or messages.waiting
+            local left, width = w * .08, w * .84
+            Draw.rect(0, 0, w, 1080, paper)
+            Draw.text("FruitBridge", left, 105, {size=32, face="bold", color=ink, max_width=width})
+            Draw.text(text[1], left, 340, {size=37, face="bold", color=ink, max_width=width})
+            Draw.text(text[2], left, 419, {size=23, color=muted, max_width=width})
+            Draw.text(text[3], left, 455, {size=23, color=muted, max_width=width})
+        end
+    end)
+    vise.native.call(set, "i32->", default)
+    Draw.end_frame()
+    return ok
+end
+
+vise.on_tick(function(dt)
+    if not vise.native.available() or not vise.gameui.available() then return end
+    local flags = invoke("0x720E1FEEB8C2F549", "->i32")
+    if flags == nil or flags > 0 then
+        if session then close("pause menu") end
+        return
+    end
+    if not tile then
+        retry -= dt
+        if retry > 0 then return end
+        retry = 2
+        icon = icon or vise.gameui.picture_load("lib/fruitbridge-icon.png", "fruitbridge_windows_icon")
+        if icon then tile = phone.app_add("fruitbridge", "FruitBridge", icon) end
+        if tile then vise.log("FruitBridge: phone tile registered") end
+        return
+    end
+    local opened = phone.app_poll(tile)
+    if opened and opened > 0 and not session then
+        session = {elapsed=0, frames=0, state="waiting", stats=newStats()}
+        vise.events.emit("fruitbridge.screen.open", {})
+        vise.log("FruitBridge: opened")
+    end
+    local s = session
+    if not s then return end
+    if not phone.is_open() then close("phone closed"); return end
+    if vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    for _, action in homeActions do
+        Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
+    end
+    s.elapsed += dt
+    if not s.target then
+        s.entity = handset()
+        if not s.entity then
+            if s.elapsed > 2 then close("no handset") end
+            return
+        end
+        s.previous = current(s.entity)
+        local default = invoke("0x92C93F43E72CA7D7", "->i32")
+        if not s.previous or s.previous < 0 or not default or s.previous == default then close("no handset target"); return end
+        local allocated = invoke("0x1C97BB4B57671734", "i32,i32,i32,b->i32", WIDTH, HEIGHT, 28, false)
+        if not allocated or allocated < 0 or allocated == s.previous or allocated == default then close("no private target"); return end
+        s.target = allocated
+    end
+    local observed = current(s.entity)
+    if not vise.native.handle_valid(s.entity) or handset() ~= s.entity or (observed ~= s.previous and observed ~= s.target) then
+        close("handset changed")
+        return
+    end
+    if not draw(s, dt) then close("draw failed"); return end
+    s.frames += 1
+    if s.frames == 3 then
+        if invoke("0x8322B5196D98C143", "h,i32,i32->i32", s.entity, 0, s.target) == nil then close("attach unavailable"); return end
+        s.attached = true
+        vise.log("FruitBridge: on the handset")
+    end
+    local n = s.stats
+    n.time += dt; n.ticks += 1
+    n.tick = math.max(n.tick, dt * 1000)
+    if dt > 0.05 then n.long += 1 end
+    if n.time >= 5 then report(s) end
+end)
+vise.on_unload(function(reason)
+    if reason ~= "shutdown" then
+        close("unload")
+        if tile then phone.app_remove(tile) end
+    end
+end)

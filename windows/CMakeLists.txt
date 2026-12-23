@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.24)
+project(FruitBridgeWindows LANGUAGES CXX)
+# VISE_DIR: a VISE source checkout. Only its headers are used.
+set(VISE_DIR "" CACHE PATH "VISE source checkout")
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+include_directories("${VISE_DIR}/sdk/include" "${VISE_DIR}/core/include")
+add_compile_options(/W4 /utf-8 /permissive-)
+add_library(FruitBridge MODULE plugin/plugin.cpp)
+set_target_properties(FruitBridge PROPERTIES SUFFIX ".asi")
+# Offline test: a stand-in VISE, receiver and host. No game or phone.
+add_library(vise_core SHARED tests/fake_core.cpp)
+set_target_properties(vise_core PROPERTIES EXCLUDE_FROM_ALL ON)
+add_executable(fake_receiver tests/fake_receiver.cpp)
+add_executable(plugin_test tests/plugin_test.cpp)
+target_link_libraries(plugin_test PRIVATE vise_core)

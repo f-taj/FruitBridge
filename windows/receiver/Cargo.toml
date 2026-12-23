@@ -1,0 +1,8 @@
+[package]
+name = "fruitbridge"
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Receives a USB Android phone for FruitBridge on Windows."
+
+[dependencies]
