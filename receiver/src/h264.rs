@@ -1,20 +1,6 @@
+//! The H.264 stream of scrcpy's server, on its way to the decoder.
 use std::io::{self, Read, Write};
-use std::net::TcpStream;
-use std::process::ChildStdin;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::thread::{self, JoinHandle};
-
-use crate::config::PORT;
-
-pub fn connect_video() -> io::Result<TcpStream> {
-    let socket = TcpStream::connect(("127.0.0.1", PORT))?;
-
-    socket.set_nodelay(true)?;
-
-    println!("[Transport] Video socket connected");
-
-    Ok(socket)
-}
 
 /// Width in the high half, height in the low one.
 pub static VIDEO_SIZE: AtomicU32 = AtomicU32::new(0);
@@ -103,7 +89,7 @@ const MAX_PACKET: usize = 8 << 20;
 
 /// Reads scrcpy packets (flags and time, size, H.264 bytes) and marks where each
 /// picture ends. Returns the number of H.264 bytes at the end of the stream.
-fn forward(mut socket: impl Read, mut decoder: impl Write) -> io::Result<u64> {
+pub fn forward(mut socket: impl Read, mut decoder: impl Write) -> io::Result<u64> {
     let mut packet = Vec::new();
     let mut transferred = 0u64;
     let mut header = [0u8; 12];
@@ -146,16 +132,6 @@ fn forward(mut socket: impl Read, mut decoder: impl Write) -> io::Result<u64> {
         decoder.write_all(&packet)?;
         transferred += size as u64;
     }
-}
-
-pub fn forward_video(socket: TcpStream, decoder: ChildStdin) -> JoinHandle<io::Result<u64>> {
-    thread::spawn(move || {
-        let result = forward(socket, decoder);
-        if let Err(error) = &result {
-            eprintln!("[Transport] {error}");
-        }
-        result
-    })
 }
 
 #[test]

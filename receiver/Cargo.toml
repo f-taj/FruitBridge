@@ -1,0 +1,13 @@
+[package]
+name = "fruitbridge"
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Brings Android to the game for FruitBridge."
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[dependencies]

@@ -1,18 +1,17 @@
 //! Plays Android's sound on the PC's usual output. The emulator sends the
 //! sound over its local port and opens no audio device itself.
-use std::ffi::c_void;
 use std::io;
 use std::time::{Duration, Instant};
 
 use crate::grpc::{self, Subscription};
+use crate::os::Speaker;
 
-const RATE: u32 = 48_000;
-const BYTES_PER_MS: usize = RATE as usize * 4 / 1000;
+pub const RATE: u32 = 48_000;
+pub const BYTES_PER_MS: usize = RATE as usize * 4 / 1000;
 /// Collected before playing, and kept, so a late packet is not heard.
 const START: usize = 80 * BYTES_PER_MS;
 /// More than this waiting means that the sound is late: the newest is dropped.
 const LATE: usize = 240 * BYTES_PER_MS;
-const DONE: u32 = 1;
 
 /// Android's clock and the sound card's are never the same. This changes the
 /// speed by up to 1 % to keep the same amount of sound waiting. In use it is a
@@ -60,130 +59,47 @@ fn cuts(sound: &[u8]) -> u32 {
     left.windows(20).filter(|w| w[0].abs() > 100 && w[4..].iter().all(|v| v.abs() < 5)).count().min(1) as u32
 }
 
-#[repr(C, packed)]
-struct Format {
-    tag: u16,
-    channels: u16,
-    rate: u32,
-    bytes_per_second: u32,
-    block: u16,
-    bits: u16,
-    extra: u16,
-}
-
-#[repr(C)]
-struct Header {
-    data: *mut u8,
-    length: u32,
-    recorded: u32,
-    user: usize,
-    flags: u32,
-    loops: u32,
-    next: *mut c_void,
-    reserved: usize,
-}
-
-#[link(name = "winmm")]
-unsafe extern "system" {
-    fn waveOutOpen(out: *mut isize, device: u32, format: *const Format, callback: usize, user: usize, flags: u32) -> u32;
-    fn waveOutPrepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
-    fn waveOutUnprepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
-    fn waveOutWrite(out: isize, header: *mut Header, size: u32) -> u32;
-    fn waveOutPause(out: isize) -> u32;
-    fn waveOutRestart(out: isize) -> u32;
-    fn waveOutReset(out: isize) -> u32;
-    fn waveOutClose(out: isize) -> u32;
-}
-
-const HEADER: u32 = size_of::<Header>() as u32;
-
-fn check(code: u32) -> io::Result<()> {
-    if code == 0 { Ok(()) } else { Err(io::Error::other(format!("audio output error {code}"))) }
-}
-
-/// The buffers stay at their address until Windows has finished with them.
 struct Output {
-    device: isize,
-    queue: Vec<(Box<Header>, Vec<u8>)>,
-    playing: bool,
+    speaker: Speaker,
+    /// Collected here until there is enough to begin.
+    first: Option<Vec<u8>>,
     pace: Pace,
     /// How often everything was played before more came.
     empty: u32,
 }
 
-// Only one thread has it at a time, and its buffers belong to it.
-unsafe impl Send for Output {}
-
 impl Output {
     fn open() -> io::Result<Self> {
-        let format = Format { tag: 1, channels: 2, rate: RATE, bytes_per_second: RATE * 4, block: 4, bits: 16, extra: 0 };
-        let mut device = 0;
-        // The default device, also after the user chooses another one.
-        check(unsafe { waveOutOpen(&mut device, u32::MAX, &format, 0, 0, 0) })?;
-        let output = Self { device, queue: Vec::new(), playing: false, pace: Pace::new(), empty: 0 };
-        check(unsafe { waveOutPause(device) })?;
-        Ok(output)
+        Ok(Self { speaker: Speaker::open()?, first: Some(Vec::new()), pace: Pace::new(), empty: 0 })
     }
 
     /// Returns false for sound that was dropped because too much was waiting.
     fn play(&mut self, sound: &[u8]) -> io::Result<bool> {
-        let device = self.device;
-        self.queue.retain_mut(|(header, _)| {
-            let done = unsafe { (&raw const header.flags).read_volatile() } & DONE != 0;
-            if done {
-                unsafe { waveOutUnprepareHeader(device, &mut **header, HEADER) };
-            }
-            !done
-        });
-        if self.playing && self.queue.is_empty() {
-            self.playing = false;
+        let waiting = self.speaker.waiting();
+        if self.first.is_none() && waiting == 0 {
             self.empty += 1;
-            check(unsafe { waveOutPause(device) })?;
+            self.first = Some(Vec::new());
         }
-        let waiting: usize = self.queue.iter().map(|(_, sound)| sound.len()).sum();
         if waiting > LATE {
             return Ok(false);
         }
         // While it collects, there is nothing to adjust to.
-        let mut sound = self.pace.fit(sound, if self.playing { waiting } else { START });
-        if sound.is_empty() {
-            return Ok(true);
-        }
-        let mut header = Box::new(Header {
-            data: sound.as_mut_ptr(),
-            length: sound.len() as u32,
-            recorded: 0,
-            user: 0,
-            flags: 0,
-            loops: 0,
-            next: std::ptr::null_mut(),
-            reserved: 0,
-        });
-        check(unsafe { waveOutPrepareHeader(device, &mut *header, HEADER) })?;
-        let written = check(unsafe { waveOutWrite(device, &mut *header, HEADER) });
-        if written.is_err() {
-            unsafe { waveOutUnprepareHeader(device, &mut *header, HEADER) };
-            return written.map(|()| false);
-        }
-        let ready = waiting + sound.len() >= START;
-        self.queue.push((header, sound));
-        if !self.playing && ready {
-            self.playing = true;
-            check(unsafe { waveOutRestart(device) })?;
+        let sound = self.pace.fit(sound, if self.first.is_some() { START } else { waiting });
+        let ready = match self.first.take() {
+            Some(mut first) => {
+                first.extend(sound);
+                if first.len() < START {
+                    self.first = Some(first);
+                    return Ok(true);
+                }
+                first
+            }
+            None => sound,
+        };
+        if !ready.is_empty() {
+            self.speaker.write(ready)?;
         }
         Ok(true)
-    }
-}
-
-impl Drop for Output {
-    fn drop(&mut self) {
-        unsafe {
-            waveOutReset(self.device);
-            for (header, _) in &mut self.queue {
-                waveOutUnprepareHeader(self.device, &mut **header, HEADER);
-            }
-            waveOutClose(self.device);
-        }
     }
 }
 

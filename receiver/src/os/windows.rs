@@ -1,0 +1,521 @@
+//! Windows: shared memory, a named pipe, job objects and `waveOut`.
+use std::ffi::c_void;
+use std::io;
+use std::mem::size_of;
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::ptr;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::thread;
+use std::time::Duration;
+
+use crate::input::{Packet, Wait};
+use crate::pictures::{HEIGHT, SIZE, WIDTH};
+use crate::{STOP, sound};
+
+pub const EMULATOR: &str = "emulator/emulator.exe";
+pub const ADB: &str = "tools/scrcpy/adb.exe";
+/// Beside this program.
+pub const FFMPEG: &str = "ffmpeg.exe";
+/// What the package itself must bring.
+pub const TOOLS: &[&str] = &[ADB, FFMPEG];
+
+const SYNCHRONIZE: u32 = 0x0010_0000;
+const FOREVER: u32 = u32::MAX;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn CreateFileMappingW(file: isize, security: *const c_void, protect: u32, high: u32, low: u32, name: *const u16) -> isize;
+    fn MapViewOfFile(mapping: isize, access: u32, high: u32, low: u32, bytes: usize) -> *mut c_void;
+    fn UnmapViewOfFile(address: *const c_void) -> i32;
+    fn CreateEventW(security: *const c_void, manual: i32, set: i32, name: *const u16) -> isize;
+    fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> isize;
+    fn SetEvent(event: isize) -> i32;
+    fn CreateMutexW(security: *const c_void, owned: i32, name: *const u16) -> isize;
+    fn ReleaseMutex(mutex: isize) -> i32;
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
+    fn WaitForSingleObject(handle: isize, ms: u32) -> u32;
+    fn WaitForMultipleObjects(count: u32, handles: *const isize, all: i32, ms: u32) -> u32;
+    fn CloseHandle(handle: isize) -> i32;
+    fn GetLastError() -> u32;
+    fn CreateJobObjectW(security: *const c_void, name: *const u16) -> isize;
+    fn SetInformationJobObject(job: isize, class: i32, info: *const c_void, length: u32) -> i32;
+    fn AssignProcessToJobObject(job: isize, process: isize) -> i32;
+    fn IsProcessInJob(process: isize, job: isize, result: *mut i32) -> i32;
+    fn CreateNamedPipeW(name: *const u16, open: u32, mode: u32, instances: u32, out: u32, input: u32, timeout: u32, security: *const c_void) -> isize;
+    fn ConnectNamedPipe(pipe: isize, overlapped: *mut Overlapped) -> i32;
+    fn DisconnectNamedPipe(pipe: isize) -> i32;
+    fn ReadFile(file: isize, buffer: *mut u8, bytes: u32, read: *mut u32, overlapped: *mut Overlapped) -> i32;
+    fn GetOverlappedResult(file: isize, overlapped: *mut Overlapped, bytes: *mut u32, wait: i32) -> i32;
+    fn CancelIoEx(file: isize, overlapped: *mut Overlapped) -> i32;
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(Some(0)).collect()
+}
+
+/// Tests have names of their own, so they never meet a running game.
+fn name(text: &str) -> Vec<u16> {
+    wide(&if cfg!(test) { format!("{text}_test_{}", std::process::id()) } else { text.into() })
+}
+
+struct Handle(isize);
+
+impl Handle {
+    fn new(raw: isize) -> io::Result<Self> {
+        if raw == 0 || raw == -1 { Err(io::Error::last_os_error()) } else { Ok(Self(raw)) }
+    }
+
+    fn event() -> io::Result<Self> {
+        Self::new(unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) })
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Keeps the handles for as long as it waits for them.
+fn when_any(handles: [Handle; 2], then: impl FnOnce() + Send + 'static) {
+    thread::spawn(move || {
+        let raw = handles.each_ref().map(|handle| handle.0);
+        unsafe { WaitForMultipleObjects(2, raw.as_ptr(), 0, FOREVER) };
+        then();
+        drop(handles);
+    });
+}
+
+/// The game that started this program.
+pub struct Game {
+    visible: Handle,
+}
+
+impl Game {
+    /// Android on this PC has its own stop event: it outlives the game a little,
+    /// to power off.
+    pub fn open(pid: u32, android: bool) -> io::Result<Self> {
+        let open = |text: String| Handle::new(unsafe { OpenEventW(SYNCHRONIZE, 0, wide(&text).as_ptr()) });
+        let stop = open(format!("Local\\FruitBridge_Stop{}_{pid}", if android { "Virtual" } else { "" }))?;
+        let game = Handle::new(unsafe { OpenProcess(SYNCHRONIZE, 0, pid) })?;
+        let visible = open(format!("Local\\FruitBridge_Visible_{pid}"))?;
+        when_any([stop, game], || STOP.store(true, Ordering::Release));
+        Ok(Self { visible })
+    }
+
+    /// Whether the phone is out and shows Android. Waits this long for it.
+    pub fn shown(&self, wait: Duration) -> bool {
+        unsafe { WaitForSingleObject(self.visible.0, wait.as_millis() as u32) == 0 }
+    }
+}
+
+const HEADER: usize = 64;
+const MAGIC: u32 = 0x5650_4846;
+
+/// The picture in shared memory. The mod reads it from there.
+pub struct Screen {
+    _mapping: Handle,
+    mutex: Handle,
+    ready: Handle,
+    view: *mut u8,
+    sequence: u32,
+}
+
+impl Screen {
+    pub fn new(_: &Game) -> io::Result<Self> {
+        Self::create()
+    }
+
+    fn create() -> io::Result<Self> {
+        unsafe {
+            let mapping = CreateFileMappingW(-1, ptr::null(), 4, 0, (HEADER + SIZE) as u32, name("Local\\FruitBridge_FB_v3").as_ptr());
+            let taken = GetLastError() == 183;
+            let mapping = Handle::new(mapping)?;
+            if taken {
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Another receiver has the screen"));
+            }
+            let mutex = Handle::new(CreateMutexW(ptr::null(), 0, name("Local\\FruitBridge_FB_Mutex").as_ptr()))?;
+            let ready = Handle::new(CreateEventW(ptr::null(), 0, 0, name("Local\\FruitBridge_FB_Ready").as_ptr()))?;
+            let view = MapViewOfFile(mapping.0, 2, 0, 0, HEADER + SIZE).cast::<u8>();
+            if view.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Self { _mapping: mapping, mutex, ready, view, sequence: 0 })
+        }
+    }
+
+    /// False: the mod is reading the previous one. Try again soon.
+    pub fn publish(&mut self, rgba: &[u8]) -> io::Result<bool> {
+        assert_eq!(rgba.len(), SIZE);
+        if !matches!(unsafe { WaitForSingleObject(self.mutex.0, 5) }, 0 | 0x80) {
+            return Ok(false);
+        }
+        self.sequence = self.sequence.wrapping_add(1).max(1);
+        unsafe {
+            ptr::copy_nonoverlapping(rgba.as_ptr(), self.view.add(HEADER), SIZE);
+            self.view.cast::<[u32; 4]>().write([MAGIC, WIDTH as u32, HEIGHT as u32, self.sequence]);
+            ReleaseMutex(self.mutex.0);
+            SetEvent(self.ready.0);
+        }
+        Ok(true)
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        unsafe {
+            // The mod may hold the memory a little longer: leave no old picture.
+            if matches!(WaitForSingleObject(self.mutex.0, 20), 0 | 0x80) {
+                ptr::write_bytes(self.view, 0, HEADER);
+                ReleaseMutex(self.mutex.0);
+            }
+            UnmapViewOfFile(self.view.cast());
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Overlapped {
+    internal: [usize; 2],
+    offset: [u32; 2],
+    event: isize,
+}
+
+/// Touches and keys from the mod.
+pub struct Inbox {
+    pipe: Handle,
+    arrived: Handle,
+    closing: Arc<Handle>,
+    connected: bool,
+    bytes: [u8; 1024],
+    start: usize,
+    end: usize,
+}
+
+/// Ends the wait of its inbox.
+pub struct Closer(Arc<Handle>);
+
+impl Drop for Closer {
+    fn drop(&mut self) {
+        unsafe { SetEvent(self.0.0) };
+    }
+}
+
+impl Inbox {
+    pub fn new(_: &Game) -> io::Result<(Self, Closer)> {
+        Self::create()
+    }
+
+    fn create() -> io::Result<(Self, Closer)> {
+        // Inbound, overlapped, the only one with this name, and only for this PC.
+        let pipe = unsafe {
+            CreateNamedPipeW(name(r"\\.\pipe\FruitBridge_Input_v1").as_ptr(), 1 | 0x4000_0000 | 0x0008_0000, 8, 1, 0, 4096, 0, ptr::null())
+        };
+        let closing = Arc::new(Handle::event()?);
+        let inbox = Self {
+            pipe: Handle::new(pipe)?,
+            arrived: Handle::event()?,
+            closing: Arc::clone(&closing),
+            connected: false,
+            bytes: [0; 1024],
+            start: 0,
+            end: 0,
+        };
+        Ok((inbox, Closer(closing)))
+    }
+
+    /// Sleeps until something happens: no polling.
+    pub fn next(&mut self) -> io::Result<Wait> {
+        loop {
+            if self.end - self.start >= 16 {
+                let word = |at: usize| i32::from_le_bytes(self.bytes[self.start + at..][..4].try_into().unwrap());
+                let packet = Packet { kind: word(0) as u32, x: word(4), y: word(8) };
+                self.start += 16;
+                return Ok(Wait::Packet(packet));
+            }
+            self.bytes.copy_within(self.start..self.end, 0);
+            (self.start, self.end) = (0, self.end - self.start);
+            let result = if self.connected { self.read() } else { self.connect() };
+            match result {
+                Ok(Some(count)) => {
+                    self.end += count;
+                    self.connected = true;
+                }
+                Ok(None) => return Ok(Wait::Closed),
+                // The game let go of it, or ended.
+                Err(error) if matches!(error.raw_os_error(), Some(109 | 232 | 233)) => {
+                    unsafe { DisconnectNamedPipe(self.pipe.0) };
+                    (self.start, self.end) = (0, 0);
+                    if std::mem::replace(&mut self.connected, false) {
+                        return Ok(Wait::Left);
+                    }
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    fn connect(&mut self) -> io::Result<Option<usize>> {
+        let mut over = Overlapped { event: self.arrived.0, ..Default::default() };
+        let done = unsafe { ConnectNamedPipe(self.pipe.0, &mut over) };
+        self.finish(done, &mut over)
+    }
+
+    fn read(&mut self) -> io::Result<Option<usize>> {
+        let mut over = Overlapped { event: self.arrived.0, ..Default::default() };
+        let room = &mut self.bytes[self.end..];
+        let done = unsafe { ReadFile(self.pipe.0, room.as_mut_ptr(), room.len() as u32, ptr::null_mut(), &mut over) };
+        self.finish(done, &mut over)
+    }
+
+    /// The bytes that arrived, or None when it is being closed. Windows is always
+    /// done with `over` and the buffer when this returns.
+    fn finish(&self, done: i32, over: &mut Overlapped) -> io::Result<Option<usize>> {
+        let mut closed = false;
+        if done == 0 {
+            match unsafe { GetLastError() } {
+                535 => return Ok(Some(0)), // The mod was faster and is already there.
+                997 => {
+                    closed = unsafe { WaitForMultipleObjects(2, [self.closing.0, self.arrived.0].as_ptr(), 0, FOREVER) } == 0;
+                    if closed {
+                        unsafe { CancelIoEx(self.pipe.0, over) };
+                    }
+                }
+                error => return Err(io::Error::from_raw_os_error(error as i32)),
+            }
+        }
+        let mut count = 0;
+        let done = unsafe { GetOverlappedResult(self.pipe.0, over, &mut count, 1) };
+        if closed {
+            return Ok(None);
+        }
+        if done == 0 { Err(io::Error::last_os_error()) } else { Ok(Some(count as usize)) }
+    }
+}
+
+/// A helper program without a window.
+pub fn quiet(command: &mut Command) -> &mut Command {
+    command.creation_flags(0x0800_0000)
+}
+
+/// A program and everything it starts. None of it outlives this program.
+pub struct Family {
+    pub child: Child,
+    job: Handle,
+}
+
+impl Family {
+    pub fn start(command: &mut Command) -> io::Result<Self> {
+        let job = Handle::new(unsafe { CreateJobObjectW(ptr::null(), ptr::null()) })?;
+        let mut limits = [0u64; 18]; // JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        limits[2] = 0x2000; // Kill on close.
+        if unsafe { SetInformationJobObject(job.0, 9, limits.as_ptr().cast(), 144) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // Below normal priority: the game goes first.
+        let mut child = command.creation_flags(0x0800_0000 | 0x0000_4000).spawn()?;
+        if unsafe { AssignProcessToJobObject(job.0, child.as_raw_handle() as isize) } == 0 {
+            let error = io::Error::last_os_error();
+            let _ = child.kill();
+            return Err(error);
+        }
+        Ok(Self { child, job })
+    }
+
+    pub fn has(&self, pid: u32) -> bool {
+        let Ok(process) = Handle::new(unsafe { OpenProcess(0x1000, 0, pid) }) else { return false };
+        let mut ours = 0;
+        unsafe { IsProcessInJob(process.0, self.job.0, &mut ours) != 0 && ours != 0 }
+    }
+}
+
+/// Where running emulators describe themselves.
+pub fn running_emulators() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Temp/avd/running"))
+}
+
+/// One Android at a time. The previous one may still be powering off.
+pub struct Only(#[allow(dead_code)] Handle);
+
+impl Only {
+    pub fn wait() -> io::Result<Self> {
+        let single = Handle::new(unsafe { CreateMutexW(ptr::null(), 0, wide("Local\\FruitBridge_Virtual").as_ptr()) })?;
+        while !matches!(unsafe { WaitForSingleObject(single.0, 100) }, 0 | 0x80) {
+            if crate::stopping() {
+                return Err(io::Error::other("The game ended first"));
+            }
+        }
+        Ok(Self(single))
+    }
+}
+
+#[repr(C, packed)]
+struct Format {
+    tag: u16,
+    channels: u16,
+    rate: u32,
+    bytes_per_second: u32,
+    block: u16,
+    bits: u16,
+    extra: u16,
+}
+
+#[repr(C)]
+struct Header {
+    data: *mut u8,
+    length: u32,
+    recorded: u32,
+    user: usize,
+    flags: u32,
+    loops: u32,
+    next: *mut c_void,
+    reserved: usize,
+}
+
+const HEADER_SIZE: u32 = size_of::<Header>() as u32;
+
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn waveOutOpen(out: *mut isize, device: u32, format: *const Format, callback: usize, user: usize, flags: u32) -> u32;
+    fn waveOutPrepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
+    fn waveOutUnprepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
+    fn waveOutWrite(out: isize, header: *mut Header, size: u32) -> u32;
+    fn waveOutReset(out: isize) -> u32;
+    fn waveOutClose(out: isize) -> u32;
+}
+
+fn check(code: u32) -> io::Result<()> {
+    if code == 0 { Ok(()) } else { Err(io::Error::other(format!("audio output error {code}"))) }
+}
+
+/// The PC's usual output. The buffers stay at their address until Windows has
+/// finished with them.
+pub struct Speaker {
+    device: isize,
+    queue: Vec<(Box<Header>, Vec<u8>)>,
+}
+
+// Only one thread has it at a time, and its buffers belong to it.
+unsafe impl Send for Speaker {}
+
+impl Speaker {
+    pub fn open() -> io::Result<Self> {
+        let rate = sound::RATE;
+        let format = Format { tag: 1, channels: 2, rate, bytes_per_second: rate * 4, block: 4, bits: 16, extra: 0 };
+        let mut device = 0;
+        // The default device, also after the user chooses another one.
+        check(unsafe { waveOutOpen(&mut device, u32::MAX, &format, 0, 0, 0) })?;
+        Ok(Self { device, queue: Vec::new() })
+    }
+
+    /// Bytes that are not played yet.
+    pub fn waiting(&mut self) -> usize {
+        let device = self.device;
+        self.queue.retain_mut(|(header, _)| {
+            let done = unsafe { (&raw const header.flags).read_volatile() } & 1 != 0;
+            if done {
+                unsafe { waveOutUnprepareHeader(device, &mut **header, HEADER_SIZE) };
+            }
+            !done
+        });
+        self.queue.iter().map(|(_, sound)| sound.len()).sum()
+    }
+
+    pub fn write(&mut self, mut sound: Vec<u8>) -> io::Result<()> {
+        let mut header = Box::new(Header {
+            data: sound.as_mut_ptr(),
+            length: sound.len() as u32,
+            recorded: 0,
+            user: 0,
+            flags: 0,
+            loops: 0,
+            next: ptr::null_mut(),
+            reserved: 0,
+        });
+        check(unsafe { waveOutPrepareHeader(self.device, &mut *header, HEADER_SIZE) })?;
+        let written = check(unsafe { waveOutWrite(self.device, &mut *header, HEADER_SIZE) });
+        if written.is_ok() {
+            self.queue.push((header, sound));
+        } else {
+            unsafe { waveOutUnprepareHeader(self.device, &mut *header, HEADER_SIZE) };
+        }
+        written
+    }
+}
+
+impl Drop for Speaker {
+    fn drop(&mut self) {
+        unsafe {
+            waveOutReset(self.device);
+            for (header, _) in &mut self.queue {
+                waveOutUnprepareHeader(self.device, &mut **header, HEADER_SIZE);
+            }
+            waveOutClose(self.device);
+        }
+    }
+}
+
+#[test]
+fn the_end_is_noticed_and_not_before() {
+    for which in 0..2 {
+        let ours = Handle::new(unsafe { CreateEventW(ptr::null(), 1, 0, name("Local\\FruitBridge_Ends").as_ptr()) }).unwrap();
+        let again = Handle::new(unsafe { OpenEventW(SYNCHRONIZE, 0, name("Local\\FruitBridge_Ends").as_ptr()) }).unwrap();
+        let mut handles = [again, Handle::event().unwrap()];
+        handles.rotate_left(which);
+        let (tell, told) = std::sync::mpsc::channel();
+        when_any(handles, move || tell.send(()).unwrap());
+        assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
+        unsafe { SetEvent(ours.0) };
+        told.recv_timeout(Duration::from_secs(2)).unwrap();
+    }
+}
+
+#[test]
+fn one_writer_and_no_old_picture() {
+    let mut screen = Screen::create().unwrap();
+    assert!(Screen::create().is_err());
+    let picture = vec![42; SIZE];
+    let head = screen.view.cast::<[u32; 4]>();
+    assert!(screen.publish(&picture).unwrap() && screen.publish(&picture).unwrap());
+    assert_eq!(unsafe { *head }, [MAGIC, WIDTH as u32, HEIGHT as u32, 2]);
+    drop(screen);
+    assert!(Screen::create().is_ok());
+}
+
+#[test]
+fn packets_arrive_whole_and_the_wait_ends() {
+    use std::io::Write;
+    let (mut inbox, closer) = Inbox::create().unwrap();
+    let path = String::from_utf16(&name(r"\\.\pipe\FruitBridge_Input_v1")).unwrap();
+    let path = path.trim_end_matches('\0').to_string();
+    let mod_side = thread::spawn(move || {
+        for _ in 0..2 {
+            let mut pipe = loop {
+                match std::fs::OpenOptions::new().write(true).open(&path) {
+                    Ok(pipe) => break pipe,
+                    Err(_) => thread::sleep(Duration::from_millis(5)),
+                }
+            };
+            let mut bytes: Vec<u8> = [2i32, 3, 4, 0, 12, 30, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
+            bytes.extend([9; 5]); // Cut off: never a packet.
+            pipe.write_all(&bytes[..10]).unwrap();
+            thread::sleep(Duration::from_millis(20));
+            pipe.write_all(&bytes[10..]).unwrap();
+        }
+    });
+    for _ in 0..2 {
+        assert!(matches!(inbox.next().unwrap(), Wait::Packet(Packet { kind: 2, x: 3, y: 4 })));
+        assert!(matches!(inbox.next().unwrap(), Wait::Packet(Packet { kind: 12, x: 30, y: 0 })));
+        assert!(matches!(inbox.next().unwrap(), Wait::Left));
+    }
+    mod_side.join().unwrap();
+    let waiting = thread::spawn(move || matches!(inbox.next().unwrap(), Wait::Closed));
+    thread::sleep(Duration::from_millis(30));
+    drop(closer);
+    assert!(waiting.join().unwrap());
+}

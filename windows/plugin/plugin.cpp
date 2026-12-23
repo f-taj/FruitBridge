@@ -39,7 +39,7 @@ std::atomic<bool> emulated{}; // Virtual Android was chosen, not the USB phone.
 std::atomic<bool> let_go{}; // The receiver that wrote the shared memory has ended.
 HANDLE shown_event; // Set while the phone shows Android. Virtual Android rests without it.
 std::atomic<unsigned> brightness{75}; // Percent, from FruitBridge.ini.
-enum class State { waiting, live, missing };
+enum class State { waiting, live, missing, old };
 std::atomic<State> state{State::waiting};
 State told = State::missing;
 unsigned told_brightness{};
@@ -164,7 +164,8 @@ void supervise() {
 // out washed out. Undo the sRGB curve, with a little ordered noise because eight
 // linear bits are coarse in the shadows.
 struct Tone {
-    std::array<uint16_t, 256> curve{};
+    // The finished byte for every one of the 16 steps of the noise.
+    std::array<std::array<uint8_t, 256>, 16> levels{};
     unsigned percent{};
     bool plain{};
     // The large window is drawn on the game's own screen, which takes sRGB as it is.
@@ -175,21 +176,31 @@ struct Tone {
         for (unsigned i = 0; i < 256; ++i) {
             const double v = i / 255.0 * value / 100.0;
             const double linear = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-            curve[i] = uint16_t((as_is ? i / 255.0 : linear) * 254.99 * 256);
+            const auto level = unsigned((as_is ? i / 255.0 : linear) * 254.99 * 256);
+            for (unsigned n = 0; n < 16; ++n) levels[n][i] = uint8_t((level + n * 16 + 8) >> 8);
         }
         return true;
     }
-    void convert(const uint8_t* bgra, uint8_t* rgba) const {
-        static constexpr uint8_t noise[4][4]{{8, 136, 40, 168}, {200, 72, 232, 104}, {56, 184, 24, 152}, {248, 120, 216, 88}};
+    void convert(const uint8_t* from, uint8_t* to) const {
+        static constexpr uint8_t noise[4][4]{{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+        static_assert(kWidth % 4 == 0);
         for (uint32_t y = 0; y < kHeight; ++y)
-            for (uint32_t x = 0; x < kWidth; ++x, bgra += 4, rgba += 4) {
-                const unsigned b = bgra[0], g = bgra[1], r = bgra[2], n = noise[y & 3][x & 3];
-                // The same mild desaturation as the Linux version.
-                const unsigned gray = ((54 * r + 183 * g + 19 * b + 128) >> 8) * 18 + 128;
-                rgba[0] = uint8_t((curve[(238 * r + gray) >> 8] + n) >> 8);
-                rgba[1] = uint8_t((curve[(238 * g + gray) >> 8] + n) >> 8);
-                rgba[2] = uint8_t((curve[(238 * b + gray) >> 8] + n) >> 8);
-                rgba[3] = 255;
+            for (uint32_t x = 0; x < kWidth; x += 4, from += 16, to += 16) {
+                // Plain areas repeat, and the noise repeats every four pixels.
+                if (x && !std::memcmp(from, from - 16, 16)) {
+                    std::memcpy(to, to - 16, 16);
+                    continue;
+                }
+                for (uint32_t i = 0; i < 16; i += 4) {
+                    const auto& level = levels[noise[y & 3][i / 4]];
+                    const unsigned r = from[i], g = from[i + 1], b = from[i + 2];
+                    // The same mild desaturation as the Linux version.
+                    const unsigned gray = ((54 * r + 183 * g + 19 * b + 128) >> 8) * 18 + 128;
+                    to[i] = level[(238 * r + gray) >> 8];
+                    to[i + 1] = level[(238 * g + gray) >> 8];
+                    to[i + 2] = level[(238 * b + gray) >> 8];
+                    to[i + 3] = 255;
+                }
             }
     }
 };
@@ -206,7 +217,7 @@ struct Mapping {
         *this = {};
     }
     bool open() {
-        file = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\FruitBridge_FB_v2");
+        file = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\FruitBridge_FB_v3");
         if (file) mutex = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, L"Local\\FruitBridge_FB_Mutex");
         if (mutex) view = static_cast<const uint8_t*>(MapViewOfFile(file, FILE_MAP_READ, 0, 0, kHeader + kBytes));
         if (!view) close();
@@ -265,13 +276,15 @@ void read() {
 }
 
 // ---- Script thread.
+bool old_vise{}; // It cannot take pictures at all.
 bool bridge() {
     if (ui.picture_rgba) return true;
     const auto get = reinterpret_cast<int(VISE_CALL*)(void*, uint32_t)>(
         GetProcAddress(GetModuleHandleW(L"vise_core.dll"), "vise_core_get_gameui_api"));
     vise_gameui_api_v1 api{};
-    if (!get || !get(&api, sizeof api) || !api.available ||
-        api.size < offsetof(vise_gameui_api_v1, picture_rgba) + sizeof api.picture_rgba) return false;
+    const bool answered = get && get(&api, sizeof api);
+    old_vise = !get || (answered && api.size < offsetof(vise_gameui_api_v1, picture_rgba) + sizeof api.picture_rgba);
+    if (!answered || old_vise || !api.available) return false;
     ui = api;
     return ui.picture_rgba;
 }
@@ -295,14 +308,15 @@ void VISE_CALL tick(void*, double) {
         emit("fruitbridge.large", large ? "{\"on\":true}" : "{\"on\":false}");
         log(VISE_LOG_INFO, large ? "FruitBridge: large window open" : "FruitBridge: large window closed");
     }
-    if (!visible || !bridge()) return;
-    if (const State now = state; tell || now != told || brightness != told_brightness) {
+    if (!visible || (!bridge() && !old_vise)) return;
+    if (const State now = old_vise ? State::old : state.load(); tell || now != told || brightness != told_brightness) {
         told = now;
         told_brightness = brightness;
         tell = false;
         emit("fruitbridge.status", std::format("{{\"state\":\"{}\",\"brightness\":{}}}",
-            now == State::live ? "live" : now == State::missing ? "missing" : "waiting", told_brightness));
+            now == State::old ? "old" : now == State::live ? "live" : now == State::missing ? "missing" : "waiting", told_brightness));
     }
+    if (old_vise) return;
     std::unique_lock lock(frame_lock, std::try_to_lock);
     if (!lock || !fresh) return;
     fresh = false;

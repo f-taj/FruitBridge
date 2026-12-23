@@ -20,7 +20,7 @@ static void send(const char* name, const char* json = "{}") { events.at(name)(nu
 static void run(DWORD ms) { for (auto end = GetTickCount64() + ms; GetTickCount64() < end; Sleep(16)) tick(nullptr, 0.016); }
 int main() {
     vise_gameui_api_v1 probe; vise_core_get_gameui_api(&probe, sizeof probe); // Keeps the stand-in loaded.
-    DeleteFileW(L"FruitBridge\\ran-once");
+    DeleteFileW(L"FruitBridge\\ran-once"); DeleteFileW(L"FruitBridge\\receiver.log");
     vise_host_api_v1 h{};
     h.size = sizeof h; h.abi_major = VISE_ABI_MAJOR; h.abi_minor = VISE_ABI_MINOR;
     h.log = [](void*, vise_log_level_t, vise_str_view_t m) { printf("log  %.*s\n", int(m.len), m.data); };
@@ -92,7 +92,7 @@ int main() {
     const auto began = GetTickCount64();
     shutdown(&h);
     printf("shutdown %llu ms\n", GetTickCount64() - began);
-    check(!OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\FruitBridge_FB_v2"), "nothing is left running");
+    check(!OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\FruitBridge_FB_v3"), "nothing is left running");
     FreeLibrary(m);
     return failed;
 }

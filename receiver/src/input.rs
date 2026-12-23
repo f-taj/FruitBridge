@@ -1,0 +1,230 @@
+//! Touches and keys, from the game to Android.
+use std::io;
+use std::thread::{self, JoinHandle};
+
+use crate::os::{Closer, Game, Inbox};
+use crate::pictures::{HEIGHT, WIDTH};
+
+/// As the mod sends it: what happened, and where on the picture or which key.
+#[derive(Clone, Copy, Debug)]
+pub struct Packet {
+    pub kind: u32,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// What an inbox can bring.
+pub enum Wait {
+    Packet(Packet),
+    /// The game let go of it: nothing may stay pressed.
+    Left,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Button {
+    Back,
+    Home,
+    VolumeUp,
+    VolumeDown,
+    Previous,
+    PlayPause,
+    Next,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Touch {
+    Down,
+    Move,
+    Up,
+}
+
+/// An Android that can be touched.
+pub trait Android: Send + 'static {
+    /// The size of its picture. A landscape one sits in the middle of the screen.
+    fn size(&self) -> (i32, i32);
+    fn touch(&mut self, touch: Touch, x: i32, y: i32) -> io::Result<()>;
+    fn press(&mut self, button: Button) -> io::Result<()>;
+    /// A key of the PC's keyboard, as a Linux input code.
+    fn key(&mut self, _code: u32, _down: bool) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// From the upright picture to Android's own. A finger that is already down may
+/// leave a landscape one: it stays at the edge.
+fn point((width, height): (i32, i32), x: i32, y: i32, down: bool) -> Option<(i32, i32)> {
+    let (across, tall) = (WIDTH as i32, HEIGHT as i32);
+    if width <= 0 || height <= 0 || !(0..across).contains(&x) || !(0..tall).contains(&y) {
+        return None;
+    }
+    let shown = if width > height { (across * height / width / 2 * 2).max(2) } else { tall };
+    let y = y - (tall - shown) / 2;
+    if !down && !(0..shown).contains(&y) {
+        return None;
+    }
+    Some((x * width / across, y.clamp(0, shown - 1) * height / shown))
+}
+
+/// Remembers what is pressed, so it is always let go.
+struct Hands<A> {
+    android: A,
+    finger: Option<(i32, i32)>,
+    keys: Vec<u32>,
+}
+
+impl<A: Android> Hands<A> {
+    fn new(android: A) -> Self {
+        Self { android, finger: None, keys: Vec::new() }
+    }
+
+    fn lift(&mut self) -> io::Result<()> {
+        self.finger.take().map_or(Ok(()), |(x, y)| self.android.touch(Touch::Up, x, y))
+    }
+
+    fn let_go(&mut self) -> io::Result<()> {
+        self.lift()?;
+        while let Some(code) = self.keys.pop() {
+            self.android.key(code, false)?;
+        }
+        Ok(())
+    }
+
+    fn take(&mut self, Packet { kind, x, y }: Packet) -> io::Result<()> {
+        let button = match kind {
+            1 => {
+                if let Some((x, y)) = point(self.android.size(), x, y, false) {
+                    self.lift()?;
+                    self.android.touch(Touch::Down, x, y)?;
+                    self.finger = Some((x, y));
+                }
+                return Ok(());
+            }
+            2 | 3 if self.finger.is_some() => {
+                let to = point(self.android.size(), x, y, true);
+                if kind == 3 {
+                    self.finger = to.or(self.finger);
+                    return self.lift();
+                }
+                if let Some((x, y)) = to.filter(|to| self.finger != Some(*to)) {
+                    self.android.touch(Touch::Move, x, y)?;
+                    self.finger = to;
+                }
+                return Ok(());
+            }
+            6 => return self.lift(),
+            12 if (1..128).contains(&x) && !self.keys.contains(&(x as u32)) => {
+                self.keys.push(x as u32);
+                return self.android.key(x as u32, true);
+            }
+            13 => {
+                let held = self.keys.iter().position(|&code| code as i32 == x);
+                return held.map_or(Ok(()), |at| self.android.key(self.keys.swap_remove(at), false));
+            }
+            4 => Button::Back,
+            5 => Button::Home,
+            7 => Button::VolumeUp,
+            8 => Button::VolumeDown,
+            9 => Button::Previous,
+            10 => Button::PlayPause,
+            11 => Button::Next,
+            _ => return Ok(()),
+        };
+        if matches!(button, Button::Back | Button::Home) {
+            self.lift()?;
+        }
+        self.android.press(button)
+    }
+}
+
+/// Runs until it is dropped, or until Android can no longer be reached.
+pub struct Input {
+    closer: Option<Closer>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl Input {
+    pub fn start(game: &Game, android: impl Android) -> io::Result<Self> {
+        let (mut inbox, closer) = Inbox::new(game)?;
+        let mut hands = Hands::new(android);
+        let worker = thread::spawn(move || {
+            let result = loop {
+                let result = match inbox.next() {
+                    Ok(Wait::Packet(packet)) => hands.take(packet),
+                    Ok(Wait::Left) => hands.let_go(),
+                    Ok(Wait::Closed) => break Ok(()),
+                    Err(error) => Err(error),
+                };
+                if result.is_err() {
+                    break result;
+                }
+            };
+            if let Err(error) = result.and(hands.let_go()) {
+                println!("[Input] {error}");
+            }
+        });
+        Ok(Self { closer: Some(closer), worker: Some(worker) })
+    }
+
+    pub fn working(&self) -> bool {
+        self.worker.as_ref().is_some_and(|worker| !worker.is_finished())
+    }
+}
+
+impl Drop for Input {
+    fn drop(&mut self) {
+        self.closer = None;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+#[test]
+fn touches_follow_the_picture() {
+    assert_eq!(point((464, 1024), 288, 512, false), Some((232, 512)));
+    assert_eq!(point((464, 1024), 575, 1023, false), Some((463, 1023)));
+    // Landscape: 576x260 in the middle, from row 382.
+    assert_eq!(point((1024, 464), 288, 512, false), Some((512, 232)));
+    assert_eq!(point((1024, 464), 288, 381, false), None);
+    assert_eq!(point((1024, 464), 288, 381, true), Some((512, 0)));
+    assert_eq!(point((1024, 464), 0, 900, true), Some((0, 462)));
+    assert_eq!(point((0, 0), 5, 5, false), None);
+}
+
+#[test]
+fn nothing_stays_pressed() {
+    #[derive(Default)]
+    struct Log(Vec<String>);
+    impl Android for Log {
+        fn size(&self) -> (i32, i32) {
+            (576, 1024)
+        }
+        fn touch(&mut self, touch: Touch, x: i32, y: i32) -> io::Result<()> {
+            self.0.push(format!("{touch:?} {x} {y}"));
+            Ok(())
+        }
+        fn press(&mut self, button: Button) -> io::Result<()> {
+            self.0.push(format!("{button:?}"));
+            Ok(())
+        }
+        fn key(&mut self, code: u32, down: bool) -> io::Result<()> {
+            self.0.push(format!("{code} {down}"));
+            Ok(())
+        }
+    }
+    let mut hands = Hands::new(Log::default());
+    for (kind, x, y) in [
+        (2, 1, 1), (3, 1, 1), // No finger yet.
+        (12, 17, 0), (12, 17, 0), (12, 30, 0), (13, 17, 0), (13, 99, 0), (12, 500, 0),
+        (1, 5, 6), (2, 7, 8), (2, 7, 8), (4, 0, 0),
+        (1, 5, 6), (3, 9, 9), (7, 0, 0), (1, 2, 2), (77, 0, 0),
+    ] {
+        hands.take(Packet { kind, x, y }).unwrap();
+    }
+    hands.let_go().unwrap();
+    assert_eq!(hands.android.0, [
+        "17 true", "30 true", "17 false", "Down 5 6", "Move 7 8", "Up 7 8", "Back",
+        "Down 5 6", "Up 9 9", "VolumeUp", "Down 2 2", "Up 2 2", "30 false",
+    ]);
+}

@@ -11,14 +11,14 @@ int wmain(int argc, wchar_t** argv) {
     HANDLE stop = OpenEventW(SYNCHRONIZE, FALSE, name);
     if (!stop) return 3;
     const bool again = emulator || GetFileAttributesW(L"ran-once") != INVALID_FILE_ATTRIBUTES;
-    HANDLE file = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 64 + 576 * 1024 * 4, L"Local\\FruitBridge_FB_v2");
+    HANDLE file = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 64 + 576 * 1024 * 4, L"Local\\FruitBridge_FB_v3");
     if (!file || GetLastError() == ERROR_ALREADY_EXISTS) { puts("mapping still held"); return 4; }
     HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\FruitBridge_FB_Mutex");
     auto* view = static_cast<DWORD*>(MapViewOfFile(file, FILE_MAP_WRITE, 0, 0, 0));
     printf("run %d\n", again); fflush(stdout);
     for (DWORD n = 1; WaitForSingleObject(stop, 33) == WAIT_TIMEOUT; ++n) {
         WaitForSingleObject(mutex, INFINITE);
-        for (int i = 0; i < 576 * 1024; ++i) view[16 + i] = emulator ? 0xFF00FF00 : again ? 0xFF0000FF : 0xFFFF0000; // Blue, then red. The emulator is green.
+        for (int i = 0; i < 576 * 1024; ++i) view[16 + i] = emulator ? 0xFF00FF00 : again ? 0xFFFF0000 : 0xFF0000FF; // Blue, then red. The emulator is green.
         view[1] = 576; view[2] = 1024; view[3] = n; view[0] = 0x56504846;
         ReleaseMutex(mutex);
         if (!again && n == 60) { fclose(_wfopen(L"ran-once", L"w")); TerminateProcess(GetCurrentProcess(), 9); }

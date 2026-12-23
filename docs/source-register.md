@@ -47,7 +47,7 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 
 ## Windows port
 
-- Google LLC, Android Emulator 37.3.10 for Windows, `emulator/lib/emulator_controller.proto` from the locally installed SDK, consulted 2026-12-23. Reference for method names, field numbers and units of `getScreenshot`, `streamScreenshot`, `streamAudio`, `sendTouch` and `sendKey`. The small client in `windows/receiver/src/grpc.rs` was written for FruitBridge; neither the schema nor generated code is included.
+- Google LLC, Android Emulator 37.3.10 for Windows, `emulator/lib/emulator_controller.proto` from the locally installed SDK, consulted 2026-12-23. Reference for method names, field numbers and units of `getScreenshot`, `streamScreenshot`, `streamAudio`, `sendTouch` and `sendKey`. The small client in `receiver/src/grpc.rs` was written for FruitBridge; neither the schema nor generated code is included.
 - HTTP/2 ([RFC 9113](https://www.rfc-editor.org/rfc/rfc9113)), HPACK ([RFC 7541](https://www.rfc-editor.org/rfc/rfc7541)) and the public gRPC over HTTP/2 description. Specifications only.
 - Microsoft, Win32 documentation for low-level mouse and keyboard hooks, raw input, `waveOut`, job objects and named pipes. Reference only.
 - VISE 0.9.8 (letilav0, MIT): the public plugin ABI, `picture_rgba` and the `ui_kit_draw` script library shipped with VISE. The phone-folder lifecycle in `windows/scripts/fruitbridge.luau` is adapted, as its header says.

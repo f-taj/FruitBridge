@@ -70,6 +70,7 @@ local function tone(c, brightness)
     end
     return out
 end
+local oldVise = {"VISE is too old", "FruitBridge needs a newer VISE.", "Update it and start the game again."}
 local messages = {
     physical = {
         waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
@@ -219,7 +220,7 @@ local function draw(s, dt)
             Draw.image(p, 0, 0, w, 1080, if s.large then {70,70,70,1} else nil)
             if not s.large then drawCursor(s, 0, 0, w, 1080, 1) end
         else
-            local text = messages[provider][s.state] or messages[provider].waiting
+            local text = if s.state == "old" then oldVise else messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
             local paper, ink, muted = tone(paper, s.brightness), tone(ink, s.brightness), tone(muted, s.brightness)
             Draw.rect(0, 0, w, 1080, paper)
