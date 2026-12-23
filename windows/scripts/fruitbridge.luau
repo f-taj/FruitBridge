@@ -13,7 +13,7 @@ local tile, icon, session, retry = nil, nil, nil, 0
 local VERSION = "Windows preview 1"
 local options = {
     {name="Physical Android", note="USB device", provider="physical"},
-    {name="Virtual Android", note="Not in the Windows version yet"},
+    {name="Virtual Android", note="Runs on this PC", provider="virtual"},
 }
 local selected = 1
 local provider = nil -- Kept while the phone is stowed. Android goes on running.
@@ -70,8 +70,14 @@ local function tone(c, brightness)
     return out
 end
 local messages = {
-    waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
-    missing = {"Setup required", "A file is missing next to FruitBridge.asi.", "Install the whole package again."},
+    physical = {
+        waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
+        missing = {"Setup required", "A file is missing next to FruitBridge.asi.", "Install the whole package again."},
+    },
+    virtual = {
+        waiting = {"Starting Android", "This takes about 20 seconds.", "The first time takes a minute."},
+        missing = {"Setup required", "Virtual Android is not installed.", "See the installation guide."},
+    },
 }
 
 vise.events.on("fruitbridge.status", function(p)
@@ -139,7 +145,7 @@ end
 
 local function show(s)
     s.showing, s.state, s.picture = true, "waiting", nil
-    vise.events.emit("fruitbridge.screen.open", {})
+    vise.events.emit("fruitbridge.screen.open", {provider=provider})
 end
 local function menu(s)
     s.showing, s.picture, s.cursor = false, nil, nil
@@ -190,7 +196,7 @@ local function draw(s, dt)
                 Draw.round_rect(x - r, y - r, r * 2, r * 2, r, if c.down then tone({255,205,60,1}, 100) else {200,200,200,.85})
             end
         else
-            local text = messages[s.state] or messages.waiting
+            local text = messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
             local paper, ink, muted = tone(paper, s.brightness), tone(ink, s.brightness), tone(muted, s.brightness)
             Draw.rect(0, 0, w, 1080, paper)

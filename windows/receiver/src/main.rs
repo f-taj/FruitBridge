@@ -2,7 +2,9 @@ mod android;
 mod config;
 mod control;
 mod decoder;
+mod emulator;
 mod framebuffer;
+mod grpc;
 mod ipc;
 mod transport;
 
@@ -15,7 +17,7 @@ use std::time::{Duration, Instant};
 use android::AndroidSession;
 use framebuffer::{FRAME_SIZE, Framebuffer, HEIGHT, WIDTH};
 
-static STOP: AtomicBool = AtomicBool::new(false);
+pub static STOP: AtomicBool = AtomicBool::new(false);
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -52,12 +54,29 @@ fn main() -> io::Result<()> {
             .nth(2)
             .and_then(|v| v.to_str()?.parse::<u32>().ok())
             .ok_or_else(|| io::Error::other("Missing owner PID"))?;
-        let name: Vec<_> = format!("Local\\FruitBridge_Stop_{parent}\0")
+        // --managed <game> --virtual <Android SDK folder> <data folder>
+        let provider = std::env::args_os().nth(3).is_some_and(|arg| arg == "--virtual");
+        let suffix = if provider { "Virtual" } else { "" };
+        let name: Vec<_> = format!("Local\\FruitBridge_Stop{suffix}_{parent}\0")
             .encode_utf16()
             .collect();
         let event = unsafe { OpenEventW(0x00100000, 0, name.as_ptr()) };
         if event == 0 {
             return Err(io::Error::last_os_error());
+        }
+        thread::spawn(move || {
+            unsafe {
+                WaitForSingleObject(event, u32::MAX);
+                CloseHandle(event);
+            }
+            STOP.store(true, Ordering::Release);
+        });
+        if provider {
+            let mut folders = std::env::args_os().skip(4).map(std::path::PathBuf::from);
+            let (Some(sdk), Some(home)) = (folders.next(), folders.next()) else {
+                return Err(io::Error::other("Missing Android folders"));
+            };
+            return emulator::run(parent, &std::path::absolute(sdk)?, &std::path::absolute(home)?);
         }
         let path = std::env::current_exe()?;
         std::env::set_current_dir(
@@ -67,13 +86,6 @@ fn main() -> io::Result<()> {
         for tool in [config::ADB_PATH, config::SERVER_PATH, "ffmpeg.exe"] {
             std::fs::metadata(tool)?;
         }
-        thread::spawn(move || {
-            unsafe {
-                WaitForSingleObject(event, u32::MAX);
-                CloseHandle(event);
-            }
-            STOP.store(true, Ordering::Release);
-        });
     }
     println!("FruitBridge v{}", config::VERSION);
     println!("Automatic Android Live Mirroring");

@@ -68,6 +68,26 @@ int main() {
     send("fruitbridge.screen.open");
     run(1000);
     check(uploads > before + 15, "reopening resumes");
+    // Virtual Android: another program, chosen by the menu.
+    CreateDirectoryW(L"FruitBridge\\android", nullptr); CreateDirectoryW(L"FruitBridge\\android\\sdk", nullptr);
+    CreateDirectoryW(L"FruitBridge\\android\\sdk\\emulator", nullptr);
+    DeleteFileW(L"FruitBridge\\android\\sdk\\emulator\\emulator.exe"); DeleteFileW(L"FruitBridge\\powered-off");
+    const auto visible = OpenEventW(SYNCHRONIZE, FALSE, (L"Local\\FruitBridge_Visible_" + std::to_wstring(GetCurrentProcessId())).c_str());
+    check(WaitForSingleObject(visible, 0) == WAIT_OBJECT_0, "the visible event is set while Android shows");
+    states.clear();
+    send("fruitbridge.screen.open", R"({"provider":"virtual"})");
+    run(1000);
+    check(states.ends_with(R"({"state":"missing","brightness":75})"), "says when Virtual Android is not installed");
+    CloseHandle(CreateFileW(L"FruitBridge\\android\\sdk\\emulator\\emulator.exe", GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr));
+    run(6500);
+    check((last_pixel >> 8 & 0xFF) > 110 && (last_pixel & 0xFF) < 25, "Virtual Android shows");
+    send("fruitbridge.screen.close");
+    check(WaitForSingleObject(visible, 0) == WAIT_TIMEOUT, "the visible event is off while stowed");
+    send("fruitbridge.screen.open", R"({"provider":"physical"})");
+    run(2500);
+    check((last_pixel >> 16 & 0xFF) > 110 && (last_pixel >> 8 & 0xFF) < 25, "the USB phone comes back");
+    check(GetFileAttributesW(L"FruitBridge\\powered-off") != INVALID_FILE_ATTRIBUTES, "Virtual Android was left to power off");
+    CloseHandle(visible);
     check(bad_uploads == 0, "every picture is well formed");
     const auto began = GetTickCount64();
     shutdown(&h);

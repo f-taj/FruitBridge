@@ -35,6 +35,9 @@ std::thread receiver_thread, reader_thread;
 std::filesystem::path folder;
 
 std::atomic<bool> visible{}, wanted{};
+std::atomic<bool> emulated{}; // Virtual Android was chosen, not the USB phone.
+std::atomic<bool> let_go{}; // The receiver that wrote the shared memory has ended.
+HANDLE shown_event; // Set while the phone shows Android. Virtual Android rests without it.
 std::atomic<unsigned> brightness{75}; // Percent, from FruitBridge.ini.
 enum class State { waiting, live, missing };
 std::atomic<State> state{State::waiting};
@@ -54,28 +57,42 @@ void emit(const char* name, const std::string& json) {
     host->emit_event(host->ctx, {name, std::strlen(name)}, {json.data(), json.size()}, 0);
 }
 
-// ---- The receiver program: one child, owned through a job object.
+// Where Virtual Android lives. FruitBridge.ini may name other folders.
+std::filesystem::path android(const wchar_t* key, const wchar_t* usual) {
+    wchar_t text[MAX_PATH]{};
+    GetPrivateProfileStringW(L"Virtual", key, usual, text, MAX_PATH, (folder / L"FruitBridge.ini").c_str());
+    std::wstring path = (folder / text).wstring();
+    while (path.ends_with(L'\\') || path.ends_with(L'/')) path.pop_back(); // Would escape the closing quote.
+    return path;
+}
+
+// ---- The receiver program: one child. The USB one is owned through a job object.
+// The virtual one gets no job: it stays a few seconds to power Android off and
+// watches the game itself, so it also ends after a crash.
 struct Receiver {
     HANDLE process{}, job{}, stop{};
+    bool emulator{};
     void close() {
         if (stop) SetEvent(stop);
-        if (process) WaitForSingleObject(process, 2500);
+        if (process) WaitForSingleObject(process, emulator ? 500 : 2500);
         if (job) CloseHandle(job); // Ends whatever is left of our own child.
         if (process) CloseHandle(process);
         if (stop) CloseHandle(stop);
         process = job = stop = nullptr;
     }
-    bool start() {
+    bool start(bool with_emulator) {
+        emulator = with_emulator;
         const auto exe = folder / L"fruitbridge.exe";
         const auto pid = std::to_wstring(GetCurrentProcessId());
-        stop = CreateEventW(nullptr, TRUE, FALSE, (L"Local\\FruitBridge_Stop_" + pid).c_str());
-        job = CreateJobObjectW(nullptr, nullptr);
+        stop = CreateEventW(nullptr, TRUE, FALSE, ((emulator ? L"Local\\FruitBridge_StopVirtual_" : L"Local\\FruitBridge_Stop_") + pid).c_str());
+        if (stop) ResetEvent(stop); // An earlier one may still be on its way out.
+        if (!emulator) job = CreateJobObjectW(nullptr, nullptr);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if (!stop || !job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits))
+        if (!stop || (!emulator && (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits))))
             return false;
         SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
-        HANDLE out = CreateFileW((folder / L"receiver.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+        HANDLE out = CreateFileW((folder / (emulator ? L"virtual.log" : L"receiver.log")).c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
             &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (out == INVALID_HANDLE_VALUE) return false;
         // Only the log handle is inherited, none of the game's.
@@ -89,6 +106,7 @@ struct Receiver {
         info.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
         PROCESS_INFORMATION pi{};
         std::wstring command = L"\"" + exe.wstring() + L"\" --managed " + pid;
+        if (emulator) command += L" --virtual \"" + android(L"Sdk", L"android\\sdk").wstring() + L"\" \"" + android(L"Home", L"android\\home").wstring() + L"\"";
         bool ok = false;
         if (InitializeProcThreadAttributeList(info.lpAttributeList, 1, 0, &size)) {
             ok = UpdateProcThreadAttribute(info.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
@@ -101,7 +119,7 @@ struct Receiver {
         CloseHandle(out);
         if (!ok) return false;
         process = pi.hProcess;
-        ok = AssignProcessToJobObject(job, process) && ResumeThread(pi.hThread) != DWORD(-1);
+        ok = (emulator || AssignProcessToJobObject(job, process)) && ResumeThread(pi.hThread) != DWORD(-1);
         if (!ok) TerminateProcess(process, 1);
         CloseHandle(pi.hThread);
         return ok;
@@ -112,18 +130,25 @@ void supervise() {
     Receiver child;
     ULONGLONG retry{};
     while (WaitForSingleObject(quit, 150) == WAIT_TIMEOUT) {
+        const bool emulator = emulated;
         if (child.process) {
-            if (WaitForSingleObject(child.process, 0) == WAIT_TIMEOUT) continue;
+            const bool alive = WaitForSingleObject(child.process, 0) == WAIT_TIMEOUT;
+            if (alive && child.emulator == emulator) continue;
             child.close();
-            retry = GetTickCount64() + 3000;
+            let_go = true;
+            WaitForSingleObject(quit, 100); // Until the reader has noticed.
+            retry = alive ? 0 : GetTickCount64() + (emulator ? 10000 : 3000);
         }
         if (!wanted || GetTickCount64() < retry) continue;
         bool installed = true;
-        for (auto file : {L"fruitbridge.exe", L"ffmpeg.exe", L"tools/scrcpy/adb.exe", L"tools/scrcpy/scrcpy-server"}) {
+        std::vector<std::filesystem::path> files{L"fruitbridge.exe"};
+        if (emulator) files.push_back(android(L"Sdk", L"android\\sdk") / L"emulator/emulator.exe");
+        else files.insert(files.end(), {L"ffmpeg.exe", L"tools/scrcpy/adb.exe", L"tools/scrcpy/scrcpy-server"});
+        for (const auto& file : files) {
             std::error_code error;
             installed &= std::filesystem::is_regular_file(folder / file, error);
         }
-        if (!installed || !child.start()) {
+        if (!installed || !child.start(emulator)) {
             child.close();
             state = State::missing;
             retry = GetTickCount64() + 5000;
@@ -197,6 +222,7 @@ void read() {
         // The receiver signals every new picture. Without its event, poll.
         const HANDLE wake[]{quit, shared.ready};
         if (WaitForMultipleObjects(shared.ready ? 2 : 1, wake, FALSE, visible && !shared.ready ? 8 : 50) == WAIT_OBJECT_0) break;
+        if (let_go.exchange(false)) { shared.close(); last = 0; }
         if (!visible) { shared.close(); last = 0; continue; }
         if (GetTickCount64() - checked > 1000) { // Edits to the file show within a second.
             checked = GetTickCount64();
@@ -285,15 +311,19 @@ void VISE_CALL tick(void*, double) {
     emit("fruitbridge.frame", std::format("{{\"key\":\"0x{:016X}\",\"name\":\"{}\",\"w\":{},\"h\":{}}}", key, name, kWidth, kHeight));
 }
 
-void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t) {
+void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
+    const bool emulator = json.data && std::string_view(json.data, json.len).find("\"virtual\"") != std::string_view::npos;
+    if (emulated.exchange(emulator) != emulator) state = State::waiting;
     { std::lock_guard lock(frame_lock); fresh = false; }
     if (state == State::live) state = State::waiting;
     tell = true;
     wanted = true;
     visible = true;
+    SetEvent(shown_event);
 }
 void VISE_CALL closed(void*, vise_str_view_t, vise_str_view_t) {
     visible = false;
+    ResetEvent(shown_event);
     touch::set(false);
 }
 
@@ -317,7 +347,8 @@ void stop() {
     if (reader_thread.joinable()) reader_thread.join();
     if (receiver_thread.joinable()) receiver_thread.join();
     if (quit) CloseHandle(quit);
-    quit = nullptr;
+    if (shown_event) CloseHandle(shown_event);
+    quit = shown_event = nullptr;
 }
 }
 
@@ -346,7 +377,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, toggle, touched, nullptr, &touch_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, keys, media, nullptr, &media_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (status == VISE_OK && !quit) status = VISE_ERR_INTERNAL;
+    shown_event = CreateEventW(nullptr, TRUE, FALSE, std::format(L"Local\\FruitBridge_Visible_{}", GetCurrentProcessId()).c_str());
+    if (status == VISE_OK && (!quit || !shown_event)) status = VISE_ERR_INTERNAL;
     if (status == VISE_OK) {
         try {
             touch::start();

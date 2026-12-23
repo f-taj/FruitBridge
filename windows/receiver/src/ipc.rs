@@ -48,6 +48,23 @@ unsafe extern "system" {
     fn GetLastError() -> u32;
 }
 
+/// Where touches and keys go: a USB phone or our own emulator.
+pub trait Input: Send + 'static {
+    fn touch(&mut self, action: u8, x: i32, y: i32, width: u16, height: u16) -> io::Result<()>;
+    /// `keycode` is an Android key code.
+    fn press_key(&mut self, keycode: u32) -> io::Result<()>;
+}
+
+impl Input for ControlChannel {
+    fn touch(&mut self, action: u8, x: i32, y: i32, width: u16, height: u16) -> io::Result<()> {
+        ControlChannel::touch(self, action, x, y, width, height)
+    }
+
+    fn press_key(&mut self, keycode: u32) -> io::Result<()> {
+        ControlChannel::press_key(self, keycode)
+    }
+}
+
 struct Pipe(isize);
 
 impl Drop for Pipe {
@@ -81,7 +98,7 @@ fn point(size: (u16, u16), x: i32, y: i32, continuing: bool) -> Option<(i32, i32
 }
 
 fn release_touch(
-    control: &mut ControlChannel,
+    control: &mut impl Input,
     active: &mut Option<(i32, i32)>,
 ) -> io::Result<()> {
     if let Some((x, y)) = active.take() {
@@ -93,7 +110,7 @@ fn release_touch(
 }
 
 fn process_event(
-    control: &mut ControlChannel,
+    control: &mut impl Input,
     packet: &[u8; 16],
     active: &mut Option<(i32, i32)>,
 ) -> io::Result<()> {
@@ -154,14 +171,14 @@ fn process_event(
 }
 
 pub fn start(
-    control: ControlChannel,
+    control: impl Input,
     running: Arc<AtomicBool>,
 ) -> io::Result<JoinHandle<io::Result<()>>> {
     start_listener(control, running, PIPE_NAME)
 }
 
 fn start_listener(
-    mut control: ControlChannel,
+    mut control: impl Input,
     running: Arc<AtomicBool>,
     pipe_name: &str,
 ) -> io::Result<JoinHandle<io::Result<()>>> {
