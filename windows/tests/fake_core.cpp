@@ -10,7 +10,7 @@ __declspec(dllexport) DWORD upload_thread;
 }
 static vise_status_t VISE_CALL rgba(void*, const char* name, uint32_t w, uint32_t h, const uint8_t* p, size_t n, uint64_t* key) {
     upload_thread = GetCurrentThreadId();
-    if (!name || w != 464 || h != 1024 || n != size_t(w) * h * 4 || p[3] != 255) ++bad_uploads;
+    if (!name || w != 576 || h != 1024 || n != size_t(w) * h * 4 || p[3] != 255) ++bad_uploads;
     std::memcpy(&last_pixel, p, 4);
     *key = 0x1000 + uploads++ % 4;
     return VISE_OK;

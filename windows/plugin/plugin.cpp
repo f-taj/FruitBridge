@@ -3,8 +3,10 @@
 // Hands Android's picture to stock VISE. It installs no graphics hooks: VISE
 // uploads each picture and fruitbridge.luau draws it on the in-game phone.
 #include <windows.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -18,11 +20,10 @@
 
 namespace {
 constexpr DWORD kMagic = 0x56504846, kHeader = 64;
-constexpr uint32_t kWidth = 464, kHeight = 1024, kBytes = kWidth * kHeight * 4;
+constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 // A replaced picture is freed at once. Rotating means that the one freed was
 // last drawn several uploads earlier.
-constexpr unsigned kRing = 4;
-constexpr unsigned kBrightness = 75; // The handset's lit screen looks too bright at 100.
+constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
 vise_handle_t tick_handle, open_handle, close_handle;
@@ -32,9 +33,11 @@ std::thread receiver_thread, reader_thread;
 std::filesystem::path folder;
 
 std::atomic<bool> visible{}, wanted{};
+std::atomic<unsigned> brightness{75}; // Percent, from FruitBridge.ini.
 enum class State { waiting, live, missing };
 std::atomic<State> state{State::waiting};
 State told = State::missing;
+unsigned told_brightness{};
 bool tell{};
 
 std::mutex frame_lock; // Guards ready and fresh. Never held while waiting.
@@ -130,24 +133,43 @@ void supervise() {
 }
 
 // ---- Shared memory reader. Conversion stays off the game's threads.
-void convert(const uint8_t* bgra, uint8_t* rgba) {
-    constexpr unsigned color = (238 * kBrightness + 50) / 100, luma = (18 * kBrightness + 50) / 100;
-    for (size_t i = 0; i < kBytes; i += 4) {
-        const unsigned b = bgra[i], g = bgra[i + 1], r = bgra[i + 2];
-        const unsigned gray = ((54 * r + 183 * g + 19 * b + 128) >> 8) * luma + 128;
-        rgba[i] = uint8_t((color * r + gray) >> 8);
-        rgba[i + 1] = uint8_t((color * g + gray) >> 8);
-        rgba[i + 2] = uint8_t((color * b + gray) >> 8);
-        rgba[i + 3] = 255;
+// The game reads the phone's screen as linear light, so plain sRGB values come
+// out washed out. Undo the sRGB curve, with a little ordered noise because eight
+// linear bits are coarse in the shadows.
+struct Tone {
+    std::array<uint16_t, 256> curve{};
+    unsigned percent{};
+    void set(unsigned value) {
+        if (percent == value) return;
+        percent = value;
+        for (unsigned i = 0; i < 256; ++i) {
+            const double v = i / 255.0 * value / 100.0;
+            const double linear = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+            curve[i] = uint16_t(linear * 255 * 256);
+        }
     }
-}
+    void convert(const uint8_t* bgra, uint8_t* rgba) const {
+        static constexpr uint8_t noise[4][4]{{8, 136, 40, 168}, {200, 72, 232, 104}, {56, 184, 24, 152}, {248, 120, 216, 88}};
+        for (uint32_t y = 0; y < kHeight; ++y)
+            for (uint32_t x = 0; x < kWidth; ++x, bgra += 4, rgba += 4) {
+                const unsigned b = bgra[0], g = bgra[1], r = bgra[2], n = noise[y & 3][x & 3];
+                // The same mild desaturation as the Linux version.
+                const unsigned gray = ((54 * r + 183 * g + 19 * b + 128) >> 8) * 18 + 128;
+                rgba[0] = uint8_t((curve[(238 * r + gray) >> 8] + n) >> 8);
+                rgba[1] = uint8_t((curve[(238 * g + gray) >> 8] + n) >> 8);
+                rgba[2] = uint8_t((curve[(238 * b + gray) >> 8] + n) >> 8);
+                rgba[3] = 255;
+            }
+    }
+};
 
 struct Mapping {
-    HANDLE file{}, mutex{};
+    HANDLE file{}, mutex{}, ready{};
     const uint8_t* view{};
     // Holding on to a dead receiver's memory would stop the next one starting.
     void close() {
         if (view) UnmapViewOfFile(view);
+        if (ready) CloseHandle(ready);
         if (mutex) CloseHandle(mutex);
         if (file) CloseHandle(file);
         *this = {};
@@ -157,6 +179,7 @@ struct Mapping {
         if (file) mutex = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, L"Local\\FruitBridge_FB_Mutex");
         if (mutex) view = static_cast<const uint8_t*>(MapViewOfFile(file, FILE_MAP_READ, 0, 0, kHeader + kBytes));
         if (!view) close();
+        else ready = OpenEventW(SYNCHRONIZE, FALSE, L"Local\\FruitBridge_FB_Ready");
         return view;
     }
 };
@@ -166,8 +189,18 @@ void read() {
     std::vector<uint8_t> raw(kBytes), work(kBytes);
     DWORD last{};
     ULONGLONG seen{};
-    while (WaitForSingleObject(quit, visible ? 8 : 50) == WAIT_TIMEOUT) {
+    ULONGLONG checked{};
+    Tone tone;
+    for (;;) {
+        // The receiver signals every new picture. Without its event, poll.
+        const HANDLE wake[]{quit, shared.ready};
+        if (WaitForMultipleObjects(shared.ready ? 2 : 1, wake, FALSE, visible && !shared.ready ? 8 : 50) == WAIT_OBJECT_0) break;
         if (!visible) { shared.close(); last = 0; continue; }
+        if (GetTickCount64() - checked > 1000) { // Edits to the file show within a second.
+            checked = GetTickCount64();
+            const auto ini = (folder / L"FruitBridge.ini").wstring();
+            brightness = std::clamp(GetPrivateProfileIntW(L"Display", L"Brightness", 75, ini.c_str()), 20u, 100u);
+        }
         if (!shared.view) {
             if (!shared.open()) { WaitForSingleObject(quit, 200); continue; }
             seen = GetTickCount64();
@@ -184,7 +217,8 @@ void read() {
         if (changed) {
             last = head[3];
             seen = now;
-            convert(raw.data(), work.data());
+            tone.set(brightness);
+            tone.convert(raw.data(), work.data());
             {
                 std::lock_guard lock(frame_lock);
                 ready.swap(work);
@@ -214,11 +248,12 @@ bool bridge() {
 
 void VISE_CALL tick(void*, double) {
     if (!visible || !bridge()) return;
-    if (const State now = state; tell || now != told) {
+    if (const State now = state; tell || now != told || brightness != told_brightness) {
         told = now;
+        told_brightness = brightness;
         tell = false;
-        emit("fruitbridge.status", std::format("{{\"state\":\"{}\"}}",
-            now == State::live ? "live" : now == State::missing ? "missing" : "waiting"));
+        emit("fruitbridge.status", std::format("{{\"state\":\"{}\",\"brightness\":{}}}",
+            now == State::live ? "live" : now == State::missing ? "missing" : "waiting", told_brightness));
     }
     std::unique_lock lock(frame_lock, std::try_to_lock);
     if (!lock || !fresh) return;

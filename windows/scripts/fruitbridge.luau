@@ -18,6 +18,15 @@ local function invoke(name, signature, ...)
 end
 
 local paper, ink, muted = {247,244,231,1}, {47,51,45,1}, {84,91,78,1}
+-- The game reads the phone's screen as linear light: undo the sRGB curve.
+local function tone(c, brightness)
+    local out = {0, 0, 0, c[4]}
+    for i = 1, 3 do
+        local v = c[i] / 255 * brightness / 100
+        out[i] = 255 * if v <= 0.04045 then v / 12.92 else ((v + 0.055) / 1.055) ^ 2.4
+    end
+    return out
+end
 local messages = {
     waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
     missing = {"Setup required", "A file is missing next to FruitBridge.asi.", "Install the whole package again."},
@@ -26,6 +35,7 @@ local messages = {
 vise.events.on("fruitbridge.status", function(p)
     if session and type(p) == "table" then
         session.state = p.state
+        session.brightness = tonumber(p.brightness) or 75
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
@@ -87,13 +97,11 @@ local function draw(s, dt)
         local w = Draw.width()
         local p = s.picture
         if s.state == "live" and p then
-            -- Android keeps its shape. The rest of the screen stays black.
-            local fit = math.min(w / p.width, 1080 / p.height)
-            Draw.rect(0, 0, w, 1080, {0,0,0,1})
-            Draw.image(p, (w - p.width * fit) / 2, (1080 - p.height * fit) / 2, p.width * fit, p.height * fit)
+            Draw.image(p, 0, 0, w, 1080)
         else
             local text = messages[s.state] or messages.waiting
             local left, width = w * .08, w * .84
+            local paper, ink, muted = tone(paper, s.brightness), tone(ink, s.brightness), tone(muted, s.brightness)
             Draw.rect(0, 0, w, 1080, paper)
             Draw.text("FruitBridge", left, 105, {size=32, face="bold", color=ink, max_width=width})
             Draw.text(text[1], left, 340, {size=37, face="bold", color=ink, max_width=width})
@@ -124,7 +132,7 @@ vise.on_tick(function(dt)
     end
     local opened = phone.app_poll(tile)
     if opened and opened > 0 and not session then
-        session = {elapsed=0, frames=0, state="waiting", stats=newStats()}
+        session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats()}
         vise.events.emit("fruitbridge.screen.open", {})
         vise.log("FruitBridge: opened")
     end

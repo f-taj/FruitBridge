@@ -154,6 +154,7 @@ fn run_session(
     let reader_latest = Arc::clone(&latest);
     let reader_running = Arc::clone(&running);
 
+    let publisher = thread::current();
     let reader = thread::spawn(move || {
         let mut frame = vec![0u8; FRAME_SIZE];
         let mut decoded = 0u64;
@@ -177,6 +178,7 @@ fn run_session(
                     }
 
                     decoded_revision.store(decoded, Ordering::Release);
+                    publisher.unpark();
                     if decoded == 1 {
                         println!("Android video connected");
                         println!("Status: READY");
@@ -193,6 +195,7 @@ fn run_session(
                     }
 
                     reader_running.store(false, Ordering::Release);
+                    publisher.unpark();
                     break;
                 }
             }
@@ -330,7 +333,8 @@ fn run_session(
             }
         }
 
-        thread::sleep(Duration::from_millis(config::PUBLISH_INTERVAL_MS));
+        // The decoder wakes this thread for every picture.
+        thread::park_timeout(Duration::from_millis(config::PUBLISH_INTERVAL_MS));
     }
 
     println!("[FruitBridge] Shutting down...");

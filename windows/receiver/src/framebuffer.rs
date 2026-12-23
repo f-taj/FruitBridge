@@ -2,7 +2,7 @@ use std::ffi::c_void;
 use std::io;
 use std::ptr;
 
-pub const WIDTH: usize = 464;
+pub const WIDTH: usize = 576;
 pub const HEIGHT: usize = 1024;
 const HEADER: usize = 64;
 pub const FRAME_SIZE: usize = WIDTH * HEIGHT * 4;
@@ -30,6 +30,8 @@ unsafe extern "system" {
 
     fn UnmapViewOfFile(address: *const c_void) -> i32;
 
+    fn CreateEventW(attributes: *const c_void, manual: i32, initial: i32, name: *const u16) -> isize;
+    fn SetEvent(handle: isize) -> i32;
     fn CreateMutexW(attributes: *const c_void, initial_owner: i32, name: *const u16) -> isize;
 
     fn WaitForSingleObject(handle: isize, ms: u32) -> u32;
@@ -45,6 +47,7 @@ fn wide(text: &str) -> Vec<u16> {
 pub struct Framebuffer {
     mapping: isize,
     mutex: isize,
+    ready: isize,
     shared: *mut u8,
 }
 
@@ -58,13 +61,6 @@ impl Framebuffer {
         let name = wide(&format!("Local\\FruitBridge_FB_v2{suffix}"));
         let mutex_name = wide(&format!("Local\\FruitBridge_FB_Mutex{suffix}"));
         Self::open_named(&name, &mutex_name)
-    }
-
-    pub fn for_virtual(game_pid: u32) -> io::Result<Self> {
-        Self::open_named(
-            &wide(&format!("Local\\FruitBridge_Virtual_FB_v2_{game_pid}")),
-            &wide(&format!("Local\\FruitBridge_Virtual_Mutex_{game_pid}")),
-        )
     }
 
     fn open_named(name: &[u16], mutex_name: &[u16]) -> io::Result<Self> {
@@ -101,9 +97,17 @@ impl Framebuffer {
                 return Err(error);
             }
 
+            // Wakes the reader at once. Without it, it falls back to polling.
+            let ready = if cfg!(test) {
+                0
+            } else {
+                CreateEventW(ptr::null(), 0, 0, wide("Local\\FruitBridge_FB_Ready").as_ptr())
+            };
+
             Ok(Self {
                 mapping,
                 mutex,
+                ready,
                 shared,
             })
         }
@@ -140,6 +144,9 @@ impl Framebuffer {
             ptr::write(header.add(3), sequence);
 
             ReleaseMutex(self.mutex);
+            if self.ready != 0 {
+                SetEvent(self.ready);
+            }
         }
 
         true
@@ -150,6 +157,9 @@ impl Drop for Framebuffer {
     fn drop(&mut self) {
         unsafe {
             UnmapViewOfFile(self.shared.cast());
+            if self.ready != 0 {
+                CloseHandle(self.ready);
+            }
             CloseHandle(self.mutex);
             CloseHandle(self.mapping);
         }

@@ -20,14 +20,14 @@ T.test("waits, shows Android, exits cleanly", function()
     T.wait(200)
     for n = 1, 120 do
         T.fake("MISC::GET_FRAME_COUNT", "i32", 1000 + n)
-        vise.events.emit("fruitbridge.frame", {key="0x0000000000001234", name="fruitbridge_android_" .. n % 4, w=464, h=1024})
+        vise.events.emit("fruitbridge.frame", {key="0x0000000000001234", name="fruitbridge_android_" .. n % 4, w=576, h=1024})
         T.wait(50)
     end
     local last = T.calls("GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", "u64,u32,f32,f32,f32,f32")
     local d = last[#last]
     T.near(d[3], 0.5, 0.001)
     T.near(d[6], 1, 0.001)
-    T.near(d[5] * 690 / 1206, 464 / 1024, 0.002) -- Android's shape is kept.
+    T.near(d[5], 1, 0.001)
     vise.events.emit("test.phone_closed")
     T.wait(200)
     T.logged("FruitBridge: closed (phone closed)")

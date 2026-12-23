@@ -169,7 +169,7 @@ impl AndroidSession {
         session.forward_active = true;
 
         let launch = format!(
-            "CLASSPATH={} app_process / com.genymobile.scrcpy.Server {} scid={} tunnel_forward=true video=true audio=false control=true clipboard_autosync=false video_codec=h264 max_size={} max_fps={} video_bit_rate={} raw_stream=true send_stream_meta=false cleanup=false log_level=debug",
+            "CLASSPATH={} app_process / com.genymobile.scrcpy.Server {} scid={} tunnel_forward=true video=true audio=false control=true clipboard_autosync=false video_codec=h264 max_size={} max_fps={} video_bit_rate={} send_device_meta=false send_dummy_byte=false send_stream_meta=false send_frame_meta=true cleanup=false log_level=debug",
             REMOTE_SERVER, SCRCPY_VERSION, SCID, MAX_SIZE, MAX_FPS, BITRATE,
         );
 

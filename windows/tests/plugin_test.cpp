@@ -46,10 +46,10 @@ int main() {
     run(1500);
     check(uploads > 20 && frames == uploads, "pictures arrive");
     check(upload_thread == GetCurrentThreadId(), "uploads on the script thread");
-    check((last_pixel & 0xFF) > 150 && (last_pixel >> 16 & 0xFF) < 60, "red stays red");
+    check((last_pixel & 0xFF) > 110 && (last_pixel & 0xFF) < 135 && (last_pixel >> 16 & 0xFF) < 5, "red stays red, in linear light at 75 %");
     run(7500); // The receiver has died, and comes back.
-    check((last_pixel >> 16 & 0xFF) > 150 && (last_pixel & 0xFF) < 60, "recovers after the receiver dies");
-    check(states == R"({"state":"waiting"}{"state":"live"}{"state":"waiting"}{"state":"live"})", states.c_str());
+    check((last_pixel >> 16 & 0xFF) > 110 && (last_pixel & 0xFF) < 5, "recovers after the receiver dies");
+    check(states == R"({"state":"waiting","brightness":75}{"state":"live","brightness":75}{"state":"waiting","brightness":75}{"state":"live","brightness":75})", states.c_str());
     send("fruitbridge.screen.close");
     run(100);
     const auto before = uploads;

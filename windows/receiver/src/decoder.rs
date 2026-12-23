@@ -1,4 +1,4 @@
-﻿use std::io;
+use std::io;
 use std::process::{Child, Command, Stdio};
 use std::os::windows::process::CommandExt;
 
@@ -13,12 +13,15 @@ pub fn start() -> io::Result<Child> {
             "-nostdin",
             "-flags", "low_delay",
             "-threads", "1",
+            "-fpsprobesize", "0",
             "-probesize", "32768",
-            "-analyzeduration", "100000",
+            "-analyzeduration", "0",
             "-f", "h264",
             "-i", "pipe:0",
             "-an",
-            "-vf", "scale=464:1024:force_original_aspect_ratio=decrease,pad=464:1024:(ow-iw)/2:(oh-ih)/2,format=bgra",
+            // The in-game screen is wider than most phones. Like the Linux version, an
+            // upright picture fills it. A landscape one keeps its shape.
+            "-vf", "scale=w=576:h='if(gt(iw,ih),2*trunc(576*ih/iw/2),1024)',pad=576:1024:0:(oh-ih)/2:black,format=bgra",
             "-fps_mode", "passthrough",
             "-c:v", "rawvideo",
             "-threads:v", "1",
