@@ -1,19 +1,18 @@
 //! Android's cameras show the game. The emulator opens a camera's "video file"
 //! whenever an app starts that camera. Ours are pipes with a live picture, so no
 //! webcam or driver is involved. Pictures stay in memory and are never kept.
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::meeting::SHOWN;
 use crate::os::{self, Family, Feed, Window};
 
-/// The emulator's picture is 4:3, but on an upright screen Android only shows
-/// its left 3:4 part. That part is all we fill.
+/// Android shows only the left part of it: see `meeting`.
 const FULL: (u32, u32) = (640, 480);
-pub const SHOWN: (u32, u32) = (360, 480);
 const PICTURE: usize = (SHOWN.0 * SHOWN.1 * 4) as usize;
 /// The emulator's decoder holds back a fixed number of pictures. Repeating them
 /// at this rate cut the delay on Linux from about 800 ms (at 30) to 235 ms.
@@ -51,16 +50,6 @@ impl Shared {
     }
 }
 
-/// The part of the game's window that becomes the picture. The mod draws Android
-/// at the right edge while a camera is open; this stays clear of it.
-pub fn crop(width: u32, height: u32) -> [u32; 4] {
-    let android = height * 84 / 100 * crate::pictures::WIDTH as u32 / crate::pictures::HEIGHT as u32;
-    let free = width.saturating_sub(android + height * 2 / 100).max(64);
-    let across = free.min(height * SHOWN.0 / SHOWN.1);
-    let down = (across * SHOWN.1 / SHOWN.0).min(height);
-    [((width - across.min(width)) / 2).min(free - across), (height - down) / 2, across, down]
-}
-
 pub struct Cameras {
     shared: Arc<Shared>,
     names: [String; 2],
@@ -76,7 +65,7 @@ impl Cameras {
         for (lens, name) in names.iter().enumerate() {
             // The emulator opens it once to look and at once again to read, so
             // the next one must be waiting already.
-            for _ in 0..3 {
+            for _ in 0..os::FEEDS {
                 let first = Feed::new(name).ok()?;
                 let (shared, name) = (Arc::clone(&shared), name.clone());
                 workers.push(thread::spawn(move || {
@@ -121,8 +110,7 @@ impl Drop for Cameras {
         self.shared.stop.store(true, Ordering::Relaxed);
         // A feed that waits for its reader gets one, and sees that it is over.
         while self.workers.iter().any(|worker| !worker.is_finished()) {
-            self.names.iter().for_each(|name| drop(std::fs::OpenOptions::new().read(true).open(name)));
-            thread::sleep(Duration::from_millis(5));
+            self.names.iter().for_each(|name| os::wake(name));
         }
     }
 }
@@ -169,17 +157,16 @@ fn watch(shared: &Shared, window: &Window) {
         };
         // The mod needs a moment to point the game's camera.
         thread::sleep(Duration::from_millis(350));
-        let capture = window.command(SHOWN, crop).and_then(|mut command| Family::start(command.stdout(Stdio::piped())));
         let mut count = 0u32;
-        if let Ok(mut capture) = capture {
-            let mut from = capture.child.stdout.take().unwrap();
-            let mut picture = vec![0; PICTURE];
-            while wanted() == Some(lens) && from.read_exact(&mut picture).is_ok() {
+        let filmed = window.film(PICTURE, &mut |picture| {
+            if let Some(picture) = picture {
                 count += 1;
-                *shared.picture.lock().unwrap() = Some((Instant::now(), Arc::new(picture.clone())));
+                *shared.picture.lock().unwrap() = Some((Instant::now(), Arc::new(picture.to_vec())));
             }
-            let _ = capture.child.kill();
-            let _ = capture.child.wait();
+            wanted() == Some(lens)
+        });
+        if let Err(error) = filmed {
+            println!("[Camera] {error}");
         }
         *shared.picture.lock().unwrap() = None;
         println!("[Camera] {lens:?}: {count} pictures");
@@ -187,15 +174,4 @@ fn watch(shared: &Shared, window: &Window) {
             thread::sleep(Duration::from_secs(1));
         }
     }
-}
-
-#[test]
-fn the_picture_stays_clear_of_android() {
-    for (width, height) in [(1920, 1080), (2560, 1440), (1920, 1200), (3440, 1440), (1280, 800), (1024, 768), (640, 480)] {
-        let [x, y, w, h] = crop(width, height);
-        let android = height * 84 / 100 * 576 / 1024;
-        assert!(x + w + android <= width && y + h <= height, "{width}x{height}: {x} {y} {w} {h}");
-        assert!((w as f32 / h as f32 - 0.75).abs() < 0.02, "{width}x{height}: {w}x{h}");
-    }
-    assert_eq!(crop(2560, 1440), [740, 0, 1080, 1440]); // The middle, when there is room.
 }

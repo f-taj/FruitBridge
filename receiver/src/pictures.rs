@@ -6,11 +6,7 @@ use std::time::{Duration, Instant};
 use crate::os::{Game, Screen};
 use crate::{pause, stopping};
 
-/// Android's upright screen as the game receives it.
-pub const WIDTH: usize = 576;
-pub const HEIGHT: usize = 1024;
-/// RGBA, the order that both the emulator and the games' mods use.
-pub const SIZE: usize = WIDTH * HEIGHT * 4;
+pub use crate::meeting::{HEIGHT, SIZE, WIDTH};
 
 /// Holds only the newest picture: a late one is replaced, never queued.
 #[derive(Clone, Default)]

@@ -204,11 +204,14 @@ fn prepare(home: &Path) -> io::Result<()> {
     let data = devices.join(format!("{NAME}.avd"));
     fs::create_dir_all(&data)?;
     let config = data.join("config.ini");
+    // An Android that moved here from an older version keeps the size of its disk.
+    let before = fs::read_to_string(&config).unwrap_or_default();
+    let disk = before.lines().find_map(|line| line.strip_prefix("disk.dataPartition.size=")).unwrap_or("16G").trim();
     let text = format!(
         "AvdId={NAME}\navd.ini.displayname={NAME}\navd.ini.encoding=UTF-8\nPlayStore.enabled=true\n\
          abi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore=4\nhw.ramSize=3072\nvm.heapSize=256\n\
          image.sysdir.1={IMAGE}\ntag.id=google_apis_playstore\ntag.display=Google Play\ntarget=android-36\n\
-         hw.lcd.width={WIDTH}\nhw.lcd.height={HEIGHT}\nhw.lcd.density=240\ndisk.dataPartition.size=16G\n\
+         hw.lcd.width={WIDTH}\nhw.lcd.height={HEIGHT}\nhw.lcd.density=240\ndisk.dataPartition.size={disk}\n\
          hw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\nhw.audioInput=yes\nhw.audioOutput=yes\nhw.camera.back=none\nhw.camera.front=none\n\
          showDeviceFrame=no\nskin.dynamic=yes\nskin.name={WIDTH}x{HEIGHT}\nskin.path=_no_skin\n\
          fastboot.forceColdBoot=yes\n"
@@ -258,6 +261,7 @@ impl Emulator {
             .env("ANDROID_EMULATOR_HOME", home)
             .env("ANDROID_AVD_HOME", home.join("avd"))
             .envs(os::PRIVATE_ADB)
+            .envs(os::graphics())
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log);

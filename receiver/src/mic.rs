@@ -49,7 +49,7 @@ impl Mic {
         let read = Arc::new(AtomicBool::new(false));
         let mut servers = Vec::new();
         // One more is ready when an app stops and another one starts.
-        for _ in 0..2 {
+        for _ in 0..os::FEEDS.min(2) {
             let first = Feed::new(&name).ok()?;
             let (name, waiting, stop, read) = (name.clone(), Arc::clone(&waiting), Arc::clone(&stop), Arc::clone(&read));
             servers.push(thread::spawn(move || {
@@ -129,8 +129,7 @@ impl Drop for Mic {
         self.stop.store(true, Ordering::Relaxed);
         // One that waits for its reader gets one, and sees that it is over.
         while self.servers.iter().any(|server| !server.is_finished()) {
-            drop(std::fs::OpenOptions::new().read(true).open(&self.name));
-            thread::sleep(Duration::from_millis(5));
+            os::wake(&self.name);
         }
     }
 }

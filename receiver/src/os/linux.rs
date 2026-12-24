@@ -1,22 +1,24 @@
-//! Linux: one Unix socket to the game, `/proc`, and PulseAudio's own player.
-//! The game's side of the socket is `poc/pengvin/screen-test/live.rs`.
-use std::ffi::{c_int, c_ulong, c_void};
-use std::fs::{self, File};
+//! Linux: shared files, named pipes, `/proc`, and PulseAudio's own programs.
+//! The mod starts this program. Its input brings touches and keys and lasts as
+//! long as the mod wants Android; its output takes our log and messages.
+use std::ffi::{c_int, c_ulong};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
-use std::net::Shutdown;
-use std::os::fd::{AsRawFd, FromRawFd};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::input::{Packet, Wait};
+use crate::meeting::slots::Slots;
 use crate::sound::{BYTES_PER_MS, RATE};
-use crate::{STOP, stopping};
+use crate::{STOP, mic, stopping};
 
 pub const EMULATOR: &str = "emulator/emulator";
 pub const ADB: &str = "tools/scrcpy/adb";
@@ -25,15 +27,30 @@ pub const FFMPEG: &str = "ffmpeg";
 pub const NOWHERE: &str = "/dev/null";
 /// What the package itself must bring.
 pub const TOOLS: &[&str] = &[ADB];
+/// A named pipe has one writer. The emulator waits for it when it opens one.
+pub const FEEDS: usize = 1;
 
 unsafe extern "C" {
     fn signal(number: c_int, handler: extern "C" fn(c_int)) -> usize;
     fn prctl(option: c_int, value: c_ulong, ...) -> c_int;
     fn setpriority(which: c_int, who: u32, value: c_int) -> c_int;
-    fn getuid() -> u32;
-    fn getsockopt(fd: c_int, level: c_int, name: c_int, value: *mut c_void, length: *mut u32) -> c_int;
     fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    fn mkfifo(path: *const std::ffi::c_char, mode: u32) -> c_int;
+    fn poll(fds: *mut Poll, count: c_ulong, ms: c_int) -> c_int;
+}
+
+#[repr(C)]
+struct Poll {
+    fd: c_int,
+    wanted: i16,
+    happened: i16,
+}
+
+/// What happens to it within this time, 0 for nothing.
+fn watch(fd: c_int, wanted: i16, wait: Duration) -> i16 {
+    let mut one = Poll { fd, wanted, happened: 0 };
+    if unsafe { poll(&mut one, 1, wait.as_millis() as c_int) } > 0 { one.happened } else { 0 }
 }
 
 extern "C" fn stop(_: c_int) {
@@ -50,266 +67,334 @@ pub fn quiet(command: &mut Command) -> &mut Command {
     }
 }
 
-/// The game's connection and its number. It is there while the phone shows Android.
-#[derive(Default)]
-struct Link {
-    now: Mutex<(u64, Option<UnixStream>)>,
-    new: Condvar,
-}
-
-impl Link {
-    fn get(&self, wait: Duration) -> Option<(u64, UnixStream)> {
-        let now = self.new.wait_timeout_while(self.now.lock().unwrap(), wait, |now| now.1.is_none()).unwrap().0;
-        now.1.as_ref().and_then(|link| Some((now.0, link.try_clone().ok()?)))
-    }
-
-    fn set(&self, link: UnixStream) {
-        let mut now = self.now.lock().unwrap();
-        if let Some(old) = now.1.replace(link) {
-            let _ = old.shutdown(Shutdown::Both);
-        }
-        now.0 += 1;
-        self.new.notify_all();
-    }
-
-    /// Only the one that failed: a newer one may be there already.
-    fn lost(&self, number: u64) {
-        let mut now = self.now.lock().unwrap();
-        if now.0 == number
-            && let Some(old) = now.1.take()
-        {
-            let _ = old.shutdown(Shutdown::Both);
-        }
-    }
-}
-
-/// Only the game itself may see Android, not every program of this user.
-fn is_game(link: &UnixStream, pid: u32) -> bool {
-    let (mut who, mut length) = ([0u32; 3], 12); // Process, user, group.
-    let known = unsafe { getsockopt(link.as_raw_fd(), 1, 17, who.as_mut_ptr().cast(), &mut length) } == 0;
-    known && who[0] == pid && who[1] == unsafe { getuid() }
-}
-
 fn runtime() -> io::Result<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is missing"))
 }
 
-/// The game that started this program.
-pub struct Game {
-    link: Arc<Link>,
+/// The mod makes this folder for its game, only for this user.
+fn folder(pid: u32) -> io::Result<PathBuf> {
+    Ok(runtime()?.join(format!("fruitbridge-{pid}")))
 }
 
+/// The game that started this program.
+pub struct Game {
+    folder: PathBuf,
+    screen: Arc<Slots>,
+    /// Wakes the inbox that waits for packets.
+    news: Sender<Option<Packet>>,
+    packets: Arc<Mutex<Receiver<Option<Packet>>>>,
+}
+
+static FOLDER: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 impl Game {
-    pub fn open(pid: u32, android: bool) -> io::Result<Self> {
+    pub fn open(pid: u32, _android: bool) -> io::Result<Self> {
         unsafe {
             signal(15, stop);
             signal(2, stop);
         }
-        let listener = match std::env::var("FRUITBRIDGE_LISTEN_FD").ok().and_then(|fd| fd.parse().ok()) {
-            // Safe because the launcher opened it for this program alone.
-            Some(fd) => unsafe { UnixListener::from_raw_fd(fd) },
-            None => {
-                let folder = runtime()?.join(format!("fruitbridge-title-{pid}"));
-                let path = folder.join(if android { "virtual" } else { "physical" });
-                fs::create_dir_all(&folder)?;
-                fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
-                let _ = fs::remove_file(&path);
-                UnixListener::bind(path)?
+        let folder = folder(pid)?;
+        let game = Self::at(folder.clone())?;
+        let _ = FOLDER.set(folder);
+        let news = game.news.clone();
+        thread::spawn(move || {
+            let (mut from, mut bytes) = (io::stdin().lock(), [0; 16]);
+            // Its end is the end of the game, or the player chose another Android.
+            while from.read_exact(&mut bytes).is_ok() {
+                let _ = news.send(Some(packet(&bytes)));
             }
-        };
-        Ok(Self::listen(listener, pid))
+            STOP.store(true, Ordering::Release);
+            let _ = news.send(None);
+        });
+        Ok(game)
     }
 
-    fn listen(listener: UnixListener, pid: u32) -> Self {
-        let link = Arc::new(Link::default());
-        let shared = Arc::clone(&link);
-        let _ = listener.set_nonblocking(true);
-        thread::spawn(move || {
-            while !stopping() {
-                match listener.accept() {
-                    Ok((new, _)) if is_game(&new, pid) => {
-                        let _ = new.set_nonblocking(false);
-                        // A game that stopped reading must not hold Android up.
-                        let _ = new.set_write_timeout(Some(Duration::from_secs(1)));
-                        shared.set(new);
-                    }
-                    Ok(_) => {}
-                    Err(_) => thread::sleep(Duration::from_millis(50)),
-                }
-                if !Path::new(&format!("/proc/{pid}")).exists() {
-                    STOP.store(true, Ordering::Release);
-                }
-            }
-        });
-        Self { link }
+    fn at(folder: PathBuf) -> io::Result<Self> {
+        let screen = Arc::new(Slots::open(&folder.join("screen"), crate::meeting::SIZE, false)?);
+        let (news, packets) = mpsc::channel();
+        Ok(Self { folder, screen, news, packets: Arc::new(Mutex::new(packets)) })
     }
 
     /// Whether the phone is out and shows Android. Waits this long for it.
     pub fn shown(&self, wait: Duration) -> bool {
-        self.link.get(wait).is_some()
+        let end = Instant::now() + wait;
+        while !self.screen.shown() {
+            if Instant::now() >= end || stopping() {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        true
     }
 
-    /// The mod for Linux cannot show texts yet.
+    /// Brings the mod short texts, each as one line of our output.
     pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
-        None::<fn(&str)>
+        Some(|text: &str| {
+            let end = (0..=text.len().min(1000)).rev().find(|&end| text.is_char_boundary(end)).unwrap_or(0);
+            println!("\u{2}{}", text.bytes().take(end).map(|byte| format!("{byte:02x}")).collect::<String>());
+        })
     }
-}
 
-/// The mod for Linux still brings its own cameras and microphone.
-pub struct Window;
-
-impl Game {
     pub fn window(&self) -> Window {
-        Window
+        Window(self.folder.join("camera"))
     }
 }
+
+fn packet(bytes: &[u8; 16]) -> Packet {
+    let word = |at: usize| i32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+    Packet { kind: word(0) as u32, x: word(4), y: word(8) }
+}
+
+/// The game's picture. The mod takes it from the game itself, without anything
+/// that lies in front of it.
+pub struct Window(PathBuf);
 
 impl Window {
-    pub fn command(&self, _size: (u32, u32), _crop: fn(u32, u32) -> [u32; 4]) -> io::Result<Command> {
-        Err(io::ErrorKind::Unsupported.into())
+    pub fn film(&self, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
+        let camera = Slots::open(&self.0, size, false)?;
+        let (mut last, mut picture) = (0, vec![0; size]);
+        camera.newer(&mut last, &mut picture); // An old one, from an earlier use.
+        loop {
+            let new = camera.newer(&mut last, &mut picture);
+            if !each(new.then_some(&picture)) {
+                return Ok(());
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
-pub fn feed(lens: &str) -> String {
-    lens.into()
+/// Runs Android on an AMD integrated graphics chip when the game has an AMD card
+/// of its own. A game that fills the card's memory stutters if Android takes
+/// part of it. FRUITBRIDGE_ANDROID_GPU=main keeps Android on the main card.
+pub fn graphics() -> Vec<(&'static str, String)> {
+    if std::env::var_os("FRUITBRIDGE_ANDROID_GPU").is_some_and(|gpu| gpu == "main") {
+        return Vec::new();
+    }
+    let (mut integrated, mut cards) = (Vec::new(), 0);
+    for device in fs::read_dir("/sys/bus/pci/devices").into_iter().flatten().flatten().map(|device| device.path()) {
+        let amd = fs::canonicalize(device.join("driver")).is_ok_and(|driver| driver.ends_with("amdgpu"));
+        let memory = fs::read_to_string(device.join("mem_info_vram_total")).ok().and_then(|size| size.trim().parse::<u64>().ok());
+        match memory.filter(|_| amd) {
+            Some(size) if size < 3 << 30 => integrated.push(device), // It only borrows a little of the PC's.
+            Some(_) => cards += 1,
+            None => {}
+        }
+    }
+    let [device] = integrated.as_slice() else { return Vec::new() };
+    let id = |name| fs::read_to_string(device.join(name)).unwrap_or_default().trim().trim_start_matches("0x").to_string();
+    if cards == 0 {
+        return Vec::new();
+    }
+    let place = device.file_name().unwrap_or_default().to_string_lossy().replace([':', '.'], "_");
+    println!("[Virtual] Android uses the integrated graphics");
+    vec![
+        ("DRI_PRIME", format!("pci-{place}")),
+        ("MESA_VK_DEVICE_SELECT", format!("{}:{}!", id("vendor"), id("device"))),
+        ("MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE", "1".into()),
+    ]
 }
 
-pub struct Feed(File);
+/// Where the emulator reads a camera or the microphone.
+pub fn feed(name: &str) -> String {
+    let folder = FOLDER.get().cloned().unwrap_or_else(std::env::temp_dir);
+    folder.join(name).to_string_lossy().into_owned()
+}
+
+/// Gives a feed that waits a reader for a moment, so that it can end.
+pub fn wake(name: &str) {
+    let reader = OpenOptions::new().read(true).custom_flags(0o4000).open(name); // Without waiting for a writer.
+    thread::sleep(Duration::from_millis(15));
+    drop(reader);
+}
+
+/// One of them, for one reader.
+pub struct Feed {
+    path: PathBuf,
+    pipe: std::sync::OnceLock<File>,
+}
 
 impl Feed {
-    pub fn new(_name: &str) -> io::Result<Self> {
-        Err(io::ErrorKind::Unsupported.into())
+    pub fn new(name: &str) -> io::Result<Self> {
+        let path = std::ffi::CString::new(name).map_err(io::Error::other)?;
+        if unsafe { mkfifo(path.as_ptr(), 0o600) } != 0 && io::Error::last_os_error().kind() != io::ErrorKind::AlreadyExists {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self { path: name.into(), pipe: std::sync::OnceLock::new() })
     }
 
+    /// Waits for a reader.
     pub fn reader(&self) -> bool {
-        false
+        loop {
+            // Refused until somebody has opened the other end.
+            match OpenOptions::new().write(true).custom_flags(0o4000).open(&self.path) {
+                Ok(pipe) => {
+                    unsafe {
+                        fcntl(pipe.as_raw_fd(), 4, 0); // Waits from now on.
+                        fcntl(pipe.as_raw_fd(), 1031, 1 << 13); // Little room: a full pipe is a delay.
+                    }
+                    return self.pipe.set(pipe).is_ok();
+                }
+                Err(error) if error.raw_os_error() == Some(6) => thread::sleep(Duration::from_millis(5)),
+                Err(_) => return false,
+            }
+        }
     }
 
+    /// False: it only looked whether there is something.
     pub fn stays(&self) -> bool {
-        false
+        thread::sleep(Duration::from_millis(60));
+        self.pipe.get().is_some_and(|pipe| watch(pipe.as_raw_fd(), 0, Duration::ZERO) & 8 == 0) // POLLERR.
     }
 }
 
 impl From<Feed> for File {
     fn from(feed: Feed) -> Self {
-        feed.0
+        feed.pipe.into_inner().expect("a feed is used after its reader came")
     }
 }
 
 impl From<Feed> for Stdio {
     fn from(feed: Feed) -> Self {
-        feed.0.into()
+        File::from(feed).into()
     }
 }
 
-pub struct Recorder;
+/// The PC's usual microphone, 16 bit mono.
+pub struct Recorder {
+    program: Child,
+    from: ChildStdout,
+}
 
 impl Recorder {
+    const PIECE: usize = mic::RATE as usize * 2 / 50; // 20 ms.
+
     pub fn open() -> io::Result<Self> {
-        Err(io::ErrorKind::Unsupported.into())
+        let usual = Command::new("pactl").arg("get-default-source").stdin(Stdio::null()).output()?;
+        let usual = String::from_utf8_lossy(&usual.stdout).trim().to_string();
+        // What the speakers play is never a microphone.
+        if usual.is_empty() || usual.ends_with(".monitor") {
+            return Err(io::Error::other("No microphone is chosen in the sound settings"));
+        }
+        let mut command = Command::new("parec");
+        command.args(["--raw", "--format=s16le", "--channels=1", "--latency-msec=20", "--client-name=FruitBridge", "--stream-name=Microphone"]);
+        command.arg(format!("--rate={}", mic::RATE)).arg(format!("--device={usual}"));
+        let mut program = quiet(&mut command).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let from = program.stdout.take().unwrap();
+        Ok(Self { program, from })
     }
 
+    /// The next 20 ms. Empty: nothing came for a while.
     pub fn read(&mut self) -> io::Result<Vec<u8>> {
-        Err(io::ErrorKind::Unsupported.into())
+        if watch(self.from.as_raw_fd(), 1, Duration::from_millis(300)) == 0 {
+            return Ok(Vec::new());
+        }
+        let mut sound = vec![0; Self::PIECE];
+        self.from.read_exact(&mut sound).map_err(|_| io::Error::other("The microphone went away"))?;
+        Ok(sound)
     }
 }
 
-/// The clipboard belongs to the desktop, and every desktop has its own way.
-pub fn copied() -> Option<String> {
-    None
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        let _ = self.program.kill();
+        let _ = self.program.wait();
+    }
 }
 
-pub fn copy(_text: &str) {}
+/// The desktop's own clipboard programs, for Wayland and for X11.
+fn clipboard(wayland: &[&str], x11: &[&str]) -> Command {
+    let words = if std::env::var_os("WAYLAND_DISPLAY").is_some() { wayland } else { x11 };
+    let mut command = Command::new(words[0]);
+    command.args(&words[1..]).stderr(Stdio::null());
+    command
+}
 
-/// Pictures go to the game as they are, one after the other.
-pub struct Screen(Arc<Link>);
+/// The text that the PC has copied.
+pub fn copied() -> Option<String> {
+    let mut command = clipboard(&["wl-paste", "--no-newline", "--type", "text"], &["xclip", "-out", "-selection", "clipboard"]);
+    let mut program = quiet(&mut command).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().ok()?;
+    let mut from = program.stdout.take()?;
+    let (mut text, mut piece, end) = (Vec::new(), [0; 4096], Instant::now() + Duration::from_millis(700));
+    // The program that copied it may not answer.
+    let whole = loop {
+        if text.len() > 1 << 20 || watch(from.as_raw_fd(), 1, end.saturating_duration_since(Instant::now())) == 0 {
+            break false;
+        }
+        match from.read(&mut piece) {
+            Ok(0) => break true,
+            Ok(count) => text.extend(&piece[..count]),
+            Err(_) => break false,
+        }
+    };
+    if !whole {
+        let _ = program.kill();
+    }
+    let good = program.wait().is_ok_and(|status| status.success());
+    (whole && good).then(|| String::from_utf8(text).ok()).flatten()
+}
+
+pub fn copy(text: &str) {
+    // It stays behind to hand the text out, also after this program.
+    let mut command = clipboard(&["wl-copy", "--type", "text/plain;charset=utf-8"], &["xclip", "-in", "-selection", "clipboard"]);
+    if let Ok(mut program) = command.stdin(Stdio::piped()).stdout(Stdio::null()).spawn() {
+        if let Some(mut to) = program.stdin.take() {
+            let _ = to.write_all(text.as_bytes());
+        }
+        thread::spawn(move || program.wait());
+    }
+}
+
+/// Pictures go to the mod in shared memory.
+pub struct Screen(Arc<Slots>);
 
 impl Screen {
     pub fn new(game: &Game) -> io::Result<Self> {
-        Ok(Self(Arc::clone(&game.link)))
+        Ok(Self(Arc::clone(&game.screen)))
     }
 
     pub fn publish(&mut self, rgba: &[u8]) -> io::Result<bool> {
-        let Some((number, mut link)) = self.0.get(Duration::ZERO) else { return Ok(false) };
-        let sent = link.write_all(rgba).is_ok();
-        if !sent {
-            self.0.lost(number); // Half a picture may be on its way: start anew.
-        }
-        Ok(sent)
+        self.0.publish(rgba);
+        Ok(true)
     }
 }
 
-/// Touches and keys from the game: three numbers each, on the same socket.
+/// Touches and keys from the mod.
 pub struct Inbox {
-    link: Arc<Link>,
+    packets: Arc<Mutex<Receiver<Option<Packet>>>>,
     closing: Arc<AtomicBool>,
-    from: Option<(u64, UnixStream)>,
-    bytes: [u8; 6],
-    filled: usize,
 }
 
 /// Ends the wait of its inbox.
-pub struct Closer(Arc<AtomicBool>);
+pub struct Closer(Arc<AtomicBool>, Sender<Option<Packet>>);
 
 impl Drop for Closer {
     fn drop(&mut self) {
         self.0.store(true, Ordering::Release);
+        let _ = self.1.send(None);
     }
 }
 
 impl Inbox {
     pub fn new(game: &Game) -> io::Result<(Self, Closer)> {
         let closing = Arc::new(AtomicBool::new(false));
-        let inbox = Self { link: Arc::clone(&game.link), closing: Arc::clone(&closing), from: None, bytes: [0; 6], filled: 0 };
-        Ok((inbox, Closer(closing)))
+        let inbox = Self { packets: Arc::clone(&game.packets), closing: Arc::clone(&closing) };
+        Ok((inbox, Closer(closing, game.news.clone())))
     }
 
+    /// Sleeps until something happens: no polling.
     pub fn next(&mut self) -> io::Result<Wait> {
+        let packets = self.packets.lock().unwrap();
         while !self.closing.load(Ordering::Acquire) {
-            let Some((number, link)) = self.from.as_mut() else {
-                self.from = self.link.get(Duration::from_millis(100));
-                self.filled = 0;
-                if let Some((_, link)) = &self.from {
-                    link.set_read_timeout(Some(Duration::from_millis(100)))?;
-                }
-                continue;
-            };
-            match link.read(&mut self.bytes[self.filled..]) {
-                Ok(count) if count > 0 => self.filled += count,
-                Err(error) if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => continue,
-                _ => {
-                    self.link.lost(*number);
-                    self.from = None;
-                    return Ok(Wait::Left);
-                }
-            }
-            if self.filled == 6 {
-                self.filled = 0;
-                let word = |at: usize| u16::from_be_bytes([self.bytes[at], self.bytes[at + 1]]);
-                if let Some(wait) = translate(word(0), word(2), word(4)) {
-                    return Ok(wait);
-                }
+            match packets.recv() {
+                Ok(Some(packet)) => return Ok(Wait::Packet(packet)),
+                Ok(None) if stopping() => return Ok(Wait::Left),
+                Ok(None) => {} // Meant for this inbox or for an earlier one.
+                Err(_) => break,
             }
         }
         Ok(Wait::Closed)
     }
-}
-
-/// From the numbers of the game's side to the common ones.
-fn translate(kind: u16, a: u16, b: u16) -> Option<Wait> {
-    let (x, y) = (a.into(), b.into());
-    let kind = match kind {
-        0 => 1,
-        1 => 3,
-        2 => 2,
-        3 => 6,
-        4 => 8,
-        5 => 7,
-        7 => return Some(Wait::Packet(Packet { kind: if b != 0 { 12 } else { 13 }, x, y: 0 })),
-        9 if a == 0 => return Some(Wait::Left), // The large window closed.
-        _ => return None, // Rotation and controllers are not here yet.
-    };
-    Some(Wait::Packet(Packet { kind, x, y }))
 }
 
 /// A program and everything it starts.
@@ -409,53 +494,48 @@ impl Drop for Speaker {
     }
 }
 
-#[cfg(test)]
-fn test_game(name: &str) -> (Game, PathBuf) {
-    let path = std::env::temp_dir().join(format!("fruitbridge-{name}-{}", std::process::id()));
-    let _ = fs::remove_file(&path);
-    let game = Game::listen(UnixListener::bind(&path).unwrap(), std::process::id());
-    (game, path)
-}
-
 #[test]
-fn pictures_and_touches_share_the_games_socket() {
-    use crate::pictures::SIZE;
-    let (game, path) = test_game("link");
+fn packets_reach_the_inbox_and_it_closes() {
+    let folder = std::env::temp_dir().join(format!("fruitbridge-inbox-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let mods = Slots::open(&folder.join("screen"), crate::meeting::SIZE, true).unwrap();
+    let game = Game::at(folder.clone()).unwrap();
+    assert!(!game.shown(Duration::from_millis(20)));
+    mods.show(true);
+    assert!(game.shown(Duration::ZERO));
     let (mut inbox, closer) = Inbox::new(&game).unwrap();
-    let mut screen = Screen::new(&game).unwrap();
-    assert!(!game.shown(Duration::ZERO) && !screen.publish(&vec![1; SIZE]).unwrap());
-    for round in 0..2u8 {
-        let mut mod_side = UnixStream::connect(&path).unwrap();
-        assert!(game.shown(Duration::from_secs(2)));
-        let mut reader = mod_side.try_clone().unwrap();
-        let read = thread::spawn(move || {
-            let mut picture = vec![0; SIZE];
-            reader.read_exact(&mut picture).unwrap();
-            picture[SIZE - 1]
-        });
-        assert!(screen.publish(&vec![round + 5; SIZE]).unwrap());
-        assert_eq!(read.join().unwrap(), round + 5);
-        mod_side.write_all(&[0, 2, 1, 0, 0]).unwrap();
-        thread::sleep(Duration::from_millis(20));
-        mod_side.write_all(&[9, 0, 6, 0, 0, 0, 0, 0, 7, 0, 30, 0, 1]).unwrap(); // A move, a turn, a key.
-        assert!(matches!(inbox.next().unwrap(), Wait::Packet(Packet { kind: 2, x: 256, y: 9 })));
-        assert!(matches!(inbox.next().unwrap(), Wait::Packet(Packet { kind: 12, x: 30, .. })));
-        drop(mod_side);
-        assert!(matches!(inbox.next().unwrap(), Wait::Left));
-        assert!(!game.shown(Duration::ZERO));
-    }
+    let mut bytes = [0; 16];
+    bytes[0] = 14;
+    bytes[4] = 3;
+    bytes[8..12].copy_from_slice(&(-5i32).to_le_bytes());
+    game.news.send(Some(packet(&bytes))).unwrap();
+    assert!(matches!(inbox.next(), Ok(Wait::Packet(Packet { kind: 14, x: 3, y: -5 }))));
+    let waiting = thread::spawn(move || matches!(inbox.next(), Ok(Wait::Closed)));
+    thread::sleep(Duration::from_millis(30));
     drop(closer);
-    assert!(matches!(inbox.next().unwrap(), Wait::Closed));
-    fs::remove_file(path).unwrap();
+    assert!(waiting.join().unwrap());
+    let _ = fs::remove_dir_all(folder);
 }
 
 #[test]
-fn a_family_knows_its_own() {
-    let family = Family::start(Command::new("sh").args(["-c", "sleep 20 & echo $!; wait"]).stdout(Stdio::piped()));
-    let mut family = family.unwrap();
-    let mut line = [0; 16];
-    let count = family.child.stdout.as_mut().unwrap().read(&mut line).unwrap();
-    let inner: u32 = std::str::from_utf8(&line[..count]).unwrap().trim().parse().unwrap();
-    assert!(family.has(inner) && family.has(family.child.id()));
-    assert!(!family.has(std::process::id()) && !family.has(1));
+fn a_feed_knows_who_only_looks() {
+    let path = std::env::temp_dir().join(format!("fruitbridge-feed-{}", std::process::id())).to_string_lossy().into_owned();
+    let feed = Feed::new(&path).unwrap();
+    let reader = path.clone();
+    let look = thread::spawn(move || drop(File::open(reader).unwrap()));
+    assert!(feed.reader());
+    look.join().unwrap();
+    assert!(!feed.stays());
+    drop(feed);
+    let feed = Feed::new(&path).unwrap();
+    let reader = path.clone();
+    let read = thread::spawn(move || {
+        let mut text = String::new();
+        File::open(reader).unwrap().read_to_string(&mut text).unwrap();
+        text
+    });
+    assert!(feed.reader() && feed.stays());
+    File::from(feed).write_all(b"seen").unwrap();
+    assert_eq!(read.join().unwrap(), "seen");
+    let _ = fs::remove_file(path);
 }

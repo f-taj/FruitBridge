@@ -68,7 +68,8 @@ struct Device {
 
 impl Device {
     fn new(adb: &Path) -> std::io::Result<Self> {
-        let mut tool = Family::start(shell(adb, "uinput -").stdin(Stdio::piped()).stdout(Stdio::null()))?;
+        // ADB for Linux ends early when both of its outputs lead nowhere.
+        let mut tool = Family::start(shell(adb, "uinput -").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::inherit()))?;
         let mut input = tool.child.stdin.take().unwrap();
         writeln!(input, "{}", device())?;
         Ok(Self { tool, input, ready: Instant::now() + Duration::from_millis(1500) })

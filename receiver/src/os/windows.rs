@@ -1,7 +1,7 @@
 //! Windows: shared memory, named pipes, job objects, `waveOut` and `waveIn`.
 use std::ffi::c_void;
 use std::fs::File;
-use std::io;
+use std::io::{self, Read};
 use std::mem::size_of;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
@@ -14,6 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::input::{Packet, Wait};
+use crate::meeting::{SHOWN, crop};
 use crate::pictures::{HEIGHT, SIZE, WIDTH};
 use crate::{STOP, mic, sound};
 
@@ -168,10 +169,11 @@ impl Window {
         search.1
     }
 
-    /// Raw RGBA pictures of a part of the window, and of nothing in front of it.
-    pub fn command(&self, (width, height): (u32, u32), crop: fn(u32, u32) -> [u32; 4]) -> io::Result<Command> {
+    /// Hands over raw RGBA pictures of a part of the window, and of nothing in
+    /// front of it, until it is told to stop.
+    pub fn film(&self, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
         let (window, across, down) = self.find().ok_or_else(|| io::Error::other("The game has no window"))?;
-        let [x, y, w, h] = crop(across, down);
+        let ([x, y, w, h], (width, height)) = (crop(across, down), SHOWN);
         let mut command = Command::new(FFMPEG);
         let source = format!(
             "gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=30:crop_left={x}:crop_top={y}:crop_right={}:crop_bottom={}\
@@ -180,14 +182,35 @@ impl Window {
             down - y - h
         );
         command.args(["-loglevel", "error", "-f", "lavfi", "-i", &source, "-f", "rawvideo", "-"]);
-        command.stdin(Stdio::null()).stderr(Stdio::null());
-        Ok(command)
+        command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut capture = Family::start(&mut command)?;
+        let mut from = capture.child.stdout.take().unwrap();
+        let mut picture = vec![0; size];
+        while from.read_exact(&mut picture).is_ok() && each(Some(&picture)) {}
+        let _ = capture.child.kill();
+        let _ = capture.child.wait();
+        Ok(())
     }
+}
+
+/// How many of one feed wait at once: the emulator looks at it and at once opens
+/// it again to read, so the next one must be there already.
+pub const FEEDS: usize = 3;
+
+/// Which graphics card the emulator uses: Windows decides.
+pub fn graphics() -> [(&'static str, String); 0] {
+    []
 }
 
 /// Where a camera's video can be read.
 pub fn feed(lens: &str) -> String {
     format!(r"\\.\pipe\FruitBridge_Camera_{lens}_{}", std::process::id())
+}
+
+/// Gives a feed that waits a reader for a moment, so that it can end.
+pub fn wake(name: &str) {
+    drop(std::fs::OpenOptions::new().read(true).open(name));
+    thread::sleep(Duration::from_millis(5));
 }
 
 /// A camera's video for one reader.

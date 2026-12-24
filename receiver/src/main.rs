@@ -7,6 +7,7 @@ mod emulator;
 mod grpc;
 mod h264;
 mod input;
+mod meeting;
 mod mic;
 mod notes;
 mod os;

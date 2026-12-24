@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "fruitbridge"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+description = "FruitBridge for PengVIn: joins the shared script and receiver to the game."
+
+[lib]
+crate-type = ["cdylib"]
+
+# The mod catalog lays its crates out like this.
+[dependencies]
+pengvin-mod = { path = "../sdk/pengvin-mod" }
+vise-bridge = { path = "../vise-bridge" }
+
+[profile.quick]
+inherits = "release"
+lto = "off"
+incremental = true

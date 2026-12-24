@@ -1,0 +1,490 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! FruitBridge for PengVIn. Copyright (c) 2026 ftaj.
+//! Joins the game to what every version shares: the script `fruitbridge.luau` and
+//! the receiver. It does what `windows/plugin` does there, with PengVIn's own
+//! functions: it hands Android's picture to VISE, lets Android have the mouse,
+//! keyboard and controller, and gives the game's picture to Android's cameras.
+mod film;
+mod keys;
+#[path = "../../receiver/src/meeting.rs"]
+mod meeting;
+mod receiver;
+mod tone;
+
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use meeting::{HEIGHT, SIZE, WIDTH, slots::Slots};
+use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE};
+use pengvin_mod::{Host, LogLevel, NativeMod};
+use receiver::{Input, Kind, Places};
+use tone::Tone;
+use vise_bridge::ViseBridgeMod;
+
+unsafe extern "C" {
+    fn vise_plugin_init(host: *const c_void, info: *mut c_void) -> i32;
+    fn vise_plugin_shutdown(host: *const c_void);
+    fn fruitbridge_vise() -> i32;
+    fn fruitbridge_picture(name: *const c_char, width: u32, height: u32, rgba: *const u8, key: *mut u64) -> i32;
+    fn fruitbridge_emit(name: *const c_char, json: *const c_char);
+}
+
+pub const WAITING: u8 = 0;
+pub const LIVE: u8 = 1;
+pub const MISSING: u8 = 2;
+const OLD: u8 = 3;
+const STATES: [&str; 4] = ["waiting", "live", "missing", "old"];
+/// A replaced picture is freed at once. Rotating means that the one freed was
+/// last drawn several uploads earlier.
+const RING: u64 = 8;
+
+fn emit(name: &CStr, json: &str) {
+    if let Ok(json) = CString::new(json) {
+        unsafe { fruitbridge_emit(name.as_ptr(), json.as_ptr()) };
+    }
+}
+
+pub struct App {
+    host: Host,
+    places: Places,
+    screen: Slots,
+    camera: Slots,
+    input: Input,
+    /// From the receiver, in hexadecimal.
+    messages: Arc<Mutex<Vec<String>>>,
+    quit: AtomicBool,
+    /// The phone is out and shows Android.
+    visible: AtomicBool,
+    wanted: AtomicBool,
+    emulated: AtomicBool,
+    switching: AtomicBool,
+    let_go: AtomicBool,
+    state: AtomicU8,
+    brightness: AtomicU32,
+    /// A converted picture that the script thread has not taken yet.
+    ready: Mutex<(Vec<u8>, bool)>,
+    /// The camera that an app uses: 0 none, 1 back, 2 front.
+    lens: AtomicU8,
+    cursor: AtomicBool,
+    cursor_before: AtomicBool,
+    held: AtomicBool,
+    large: AtomicBool,
+    x: AtomicI32,
+    y: AtomicI32,
+    /// Buttons of the mouse at the last look.
+    buttons: AtomicU8,
+    look: [AtomicI32; 2],
+    /// Presses that the game never saw: it must not see their ends either.
+    kept: [AtomicBool; 256],
+    pad: Mutex<[i32; 7]>,
+    ring: AtomicU64,
+    told: Mutex<Told>,
+}
+
+#[derive(Default)]
+struct Told {
+    status: Option<(u8, u32)>,
+    cursor: Option<(bool, i32, i32, bool)>,
+    large: bool,
+}
+
+static APP: OnceLock<App> = OnceLock::new();
+
+impl App {
+    fn on(&self, value: &AtomicBool) -> bool {
+        value.load(Relaxed)
+    }
+
+    fn live(&self, lens: u8, microphone: u8) {
+        self.lens.store(lens, Relaxed);
+        emit(c"fruitbridge.live", &format!(r#"{{"lens":{lens},"mic":{microphone}}}"#));
+    }
+
+    fn end_large(&self) {
+        if !self.large.swap(false, Relaxed) {
+            return;
+        }
+        *self.pad.lock().unwrap() = [0; 7];
+        self.input.send(Kind::PadOff, 0, 0);
+        for (vk, kept) in self.kept.iter().enumerate() {
+            if self.on(kept) && let Some(code) = keys::code(vk as u8) {
+                self.input.send(Kind::KeyUp, code.into(), 0);
+            }
+        }
+    }
+
+    fn set_cursor(&self, on: bool) {
+        if !on {
+            self.end_large();
+        }
+        if self.cursor.swap(on, Relaxed) && !on && self.held.swap(false, Relaxed) {
+            self.input.send(Kind::Cancel, 0, 0);
+        }
+    }
+
+    /// The large window has the cursor always on, and gives back what was before.
+    fn set_large(&self, on: bool) {
+        if on == self.on(&self.large) {
+            return;
+        }
+        if on {
+            self.cursor_before.store(self.on(&self.cursor), Relaxed);
+            self.set_cursor(true);
+            self.large.store(true, Relaxed);
+        } else if self.on(&self.cursor_before) {
+            self.end_large();
+        } else {
+            self.set_cursor(false);
+        }
+    }
+
+    fn usable(&self) -> bool {
+        self.on(&self.visible) && self.state.load(Relaxed) == LIVE && self.host.input().window_focused()
+    }
+
+    fn event(&self, name: &str, json: &str) {
+        // Every payload of ours holds one text: after the first `:"`.
+        let value = json.split_once(":\"").map_or("", |(_, rest)| rest.split('"').next().unwrap_or(""));
+        match name {
+            "fruitbridge.screen.open" => {
+                let emulator = value == "virtual";
+                if self.emulated.swap(emulator, Relaxed) != emulator {
+                    self.switching.store(true, Relaxed);
+                }
+                self.ready.lock().unwrap().1 = false;
+                self.state.store(WAITING, Relaxed);
+                self.told.lock().unwrap().status = None;
+                self.wanted.store(true, Relaxed);
+                self.visible.store(true, Relaxed);
+                self.screen.show(true);
+            }
+            "fruitbridge.screen.close" => {
+                self.visible.store(false, Relaxed);
+                self.screen.show(false);
+                self.set_cursor(false);
+            }
+            "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
+            "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.on(&self.emulated) && self.usable()),
+            "fruitbridge.media" if self.on(&self.wanted) => {
+                let kind = match value {
+                    "volume_up" => Kind::VolumeUp,
+                    "volume_down" => Kind::VolumeDown,
+                    "previous" => Kind::Previous,
+                    "play_pause" => Kind::PlayPause,
+                    "next" => Kind::Next,
+                    _ => return,
+                };
+                self.input.send(kind, 0, 0);
+            }
+            "fruitbridge.pad" if self.on(&self.large) => {
+                let mut sent = self.pad.lock().unwrap();
+                let now: Vec<i32> = value.split(',').filter_map(|number| number.parse().ok()).collect();
+                if now.len() == sent.len() {
+                    for (i, (sent, now)) in sent.iter_mut().zip(now).enumerate() {
+                        if std::mem::replace(sent, now) != now {
+                            self.input.send(Kind::PadField, i as i32, now);
+                        }
+                    }
+                }
+            }
+            // What it is, and the text in hexadecimal.
+            "fruitbridge.text" if self.on(&self.wanted) && self.on(&self.emulated) => {
+                let (what, hex) = value.split_at(value.len().min(1));
+                let text: Vec<u8> = hex.as_bytes().chunks_exact(2).take(900)
+                    .map_while(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()).collect();
+                if let Ok(what @ 1..=3) = what.parse() {
+                    self.input.text(&text, what);
+                }
+            }
+            "fruitbridge.microphone" if self.on(&self.wanted) && self.on(&self.emulated) => self.input.send(Kind::Microphone, 0, 0),
+            "shutdown" => {
+                self.visible.store(false, Relaxed);
+                self.screen.show(false);
+                self.set_cursor(false);
+                self.wanted.store(false, Relaxed);
+            }
+            _ => {}
+        }
+    }
+
+    /// Tells the script what the receiver has said.
+    fn hear(&self) {
+        for hex in std::mem::take(&mut *self.messages.lock().unwrap()) {
+            if !self.on(&self.wanted) || !self.on(&self.emulated) {
+                continue;
+            }
+            // 01, then the camera and the microphone in use, again and again while one is.
+            if let Some([b'3', lens @ b'0'..=b'2', b'3', microphone @ b'0'..=b'3']) = hex.strip_prefix("01").map(str::as_bytes) {
+                self.live(lens - b'0', microphone - b'0');
+            } else if self.places.setting("Notifications").as_deref() != Some("0") {
+                emit(c"fruitbridge.note", &format!(r#"{{"s":"{hex}"}}"#));
+            }
+        }
+    }
+
+    /// On the thread of the scripts.
+    fn tick(&self) {
+        self.hear();
+        if self.on(&self.cursor) && !self.usable() {
+            self.set_cursor(false);
+        }
+        let mut told = self.told.lock().unwrap();
+        let [x, y] = [&self.look[0], &self.look[1]].map(|look| look.swap(0, Relaxed));
+        if x != 0 || y != 0 {
+            emit(c"fruitbridge.look", &format!(r#"{{"x":{x},"y":{y}}}"#));
+        }
+        let cursor = (self.on(&self.cursor), self.x.load(Relaxed), self.y.load(Relaxed), self.on(&self.held));
+        if told.cursor.is_none_or(|old| old != cursor && (old.0 || cursor.0)) {
+            told.cursor = Some(cursor);
+            emit(c"fruitbridge.cursor", &format!(r#"{{"on":{},"x":{},"y":{},"down":{}}}"#, cursor.0, cursor.1, cursor.2, cursor.3));
+        }
+        let large = self.on(&self.large);
+        if std::mem::replace(&mut told.large, large) != large {
+            emit(c"fruitbridge.large", if large { r#"{"on":true}"# } else { r#"{"on":false}"# });
+            self.host.log(LogLevel::Info, if large { "FruitBridge: large window open" } else { "FruitBridge: large window closed" });
+        }
+        if !self.on(&self.visible) {
+            return;
+        }
+        let vise = unsafe { fruitbridge_vise() };
+        if vise == 0 {
+            return;
+        }
+        let state = if vise == 2 { OLD } else { self.state.load(Relaxed) };
+        let status = (state, self.brightness.load(Relaxed));
+        if told.status.replace(status) != Some(status) {
+            emit(c"fruitbridge.status", &format!(r#"{{"state":"{}","brightness":{}}}"#, STATES[usize::from(state)], status.1));
+        }
+        drop(told);
+        if state == OLD {
+            return;
+        }
+        let Ok(mut ready) = self.ready.try_lock() else { return };
+        if !std::mem::take(&mut ready.1) {
+            return;
+        }
+        let number = self.ring.load(Relaxed);
+        let name = format!("fruitbridge_android_{}", number % RING);
+        let (text, mut key) = (CString::new(name.as_str()).unwrap(), 0u64);
+        let status = unsafe { fruitbridge_picture(text.as_ptr(), WIDTH as u32, HEIGHT as u32, ready.0.as_ptr(), &mut key) };
+        drop(ready);
+        if status != 0 {
+            if number < 5 {
+                self.host.log(LogLevel::Warn, &format!("FruitBridge: picture refused ({status})"));
+                self.ring.store(number + 1, Relaxed);
+            }
+            return;
+        }
+        self.ring.store(number + 1, Relaxed);
+        emit(c"fruitbridge.frame", &format!(r#"{{"key":"0x{key:016X}","name":"{name}","w":{WIDTH},"h":{HEIGHT}}}"#));
+    }
+
+    /// Prepares the pictures, off the game's threads.
+    fn read(&self) {
+        let (mut last, mut seen, mut raw, mut work) = (0, Instant::now(), vec![0; SIZE], vec![0; SIZE]);
+        let (mut tone, mut have) = (Tone::default(), false);
+        while !self.on(&self.quit) {
+            let visible = self.on(&self.visible) && !self.on(&self.switching);
+            if self.let_go.swap(false, Relaxed) || !visible {
+                (have, seen) = (false, Instant::now());
+                thread::sleep(Duration::from_millis(if visible { 1 } else { 20 }));
+                if !visible {
+                    continue;
+                }
+            }
+            let new = self.screen.newer(&mut last, &mut raw);
+            let plain = self.on(&self.large) || self.lens.load(Relaxed) != 0;
+            let other = tone.set(self.brightness.load(Relaxed), plain);
+            if new {
+                (have, seen) = (true, Instant::now());
+            }
+            if new || (other && have) {
+                tone.convert(&raw, &mut work, WIDTH);
+                let mut ready = self.ready.lock().unwrap();
+                std::mem::swap(&mut ready.0, &mut work);
+                ready.1 = true;
+                self.state.store(LIVE, Relaxed);
+            } else if seen.elapsed() > Duration::from_secs(2) && self.state.load(Relaxed) == LIVE {
+                // A living receiver repeats a still picture twice a second.
+                self.state.store(WAITING, Relaxed);
+            }
+            thread::sleep(Duration::from_millis(3));
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn fruitbridge_event(name: *const c_char, json: *const c_char, length: usize) {
+    let json = unsafe { std::slice::from_raw_parts(json.cast::<u8>(), length) };
+    if let (Some(app), Ok(name)) = (APP.get(), unsafe { CStr::from_ptr(name) }.to_str()) {
+        app.event(name, &String::from_utf8_lossy(json));
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn fruitbridge_tick() {
+    if let Some(app) = APP.get() {
+        app.tick();
+    }
+}
+
+struct FruitBridge {
+    bridge: ViseBridgeMod,
+    app: &'static App,
+    film: Mutex<film::Film>,
+    threads: Mutex<Vec<JoinHandle<()>>>,
+}
+
+unsafe extern "C" fn change_brightness(_: usize, _: pengvin_mod::config::ConfigId, percent: i64) {
+    if let Some(app) = APP.get() {
+        app.brightness.store(percent.clamp(20, 100) as u32, Relaxed);
+    }
+}
+
+impl NativeMod for FruitBridge {
+    const HAS_KEY_LISTENER: bool = true;
+    const HAS_MOUSE_LISTENER: bool = true;
+
+    fn init(host: Host) -> Result<Self, String> {
+        let folder = receiver::folder().ok_or("FruitBridge: XDG_RUNTIME_DIR cannot be used")?;
+        let (screen, camera) = receiver::screens(&folder).map_err(|error| format!("FruitBridge: {error}"))?;
+        let app = App {
+            host,
+            places: Places::new(host),
+            screen,
+            camera,
+            input: Input::default(),
+            messages: Arc::default(),
+            quit: AtomicBool::new(false),
+            visible: AtomicBool::new(false),
+            wanted: AtomicBool::new(false),
+            emulated: AtomicBool::new(false),
+            switching: AtomicBool::new(false),
+            let_go: AtomicBool::new(false),
+            state: AtomicU8::new(WAITING),
+            brightness: AtomicU32::new(75),
+            ready: Mutex::new((vec![0; SIZE], false)),
+            lens: AtomicU8::new(0),
+            cursor: AtomicBool::new(false),
+            cursor_before: AtomicBool::new(false),
+            held: AtomicBool::new(false),
+            large: AtomicBool::new(false),
+            x: AtomicI32::new(WIDTH as i32 / 2),
+            y: AtomicI32::new(HEIGHT as i32 / 2),
+            buttons: AtomicU8::new(0),
+            look: [const { AtomicI32::new(0) }; 2],
+            kept: [const { AtomicBool::new(false) }; 256],
+            pad: Mutex::default(),
+            ring: AtomicU64::new(0),
+            told: Mutex::default(),
+        };
+        APP.set(app).map_err(|_| "FruitBridge is loaded twice")?;
+        let app = APP.get().unwrap();
+        let bridge = ViseBridgeMod::build(host, "fruitbridge", Some(vise_plugin_init), Some(vise_plugin_shutdown), Some("scripts"), None);
+        let threads = vec![thread::spawn(|| APP.get().unwrap().read()), thread::spawn(move || receiver::supervise(host, APP.get().unwrap()))];
+        Ok(Self { bridge, app, film: Mutex::default(), threads: Mutex::new(threads) })
+    }
+
+    fn register(&self, host: Host) -> Result<(), String> {
+        let config = host.config();
+        if let Some(id) = config.register_int(
+            "android_brightness",
+            "Android screen brightness (%)",
+            "Adjust the Android image on the in-game phone.",
+            75, 20, 100, 5, Some(change_brightness), 0,
+        ) {
+            self.app.brightness.store(config.get_int(id).clamp(20, 100) as u32, Relaxed);
+        }
+        self.bridge.register_bridge();
+        Ok(())
+    }
+
+    fn tick(&self, _: u32, _: f64, _: bool) {
+        let app = self.app;
+        if app.on(&app.large) {
+            app.host.input().block_title(BLOCK_KEYBOARD | BLOCK_MOUSE | BLOCK_ALL_PAD);
+        }
+        self.film.lock().unwrap().tick(app.host, app.lens.load(Relaxed), &app.camera);
+    }
+
+    fn on_key(&self, vk: u8, down: bool, _: u16, _: u8) -> bool {
+        let app = self.app;
+        let kept = &app.kept[usize::from(vk)];
+        if !down {
+            let ours = kept.swap(false, Relaxed);
+            if ours && app.on(&app.large) && let Some(code) = keys::code(vk) {
+                app.input.send(Kind::KeyUp, code.into(), 0);
+            }
+            return ours;
+        }
+        if app.on(kept) {
+            return true; // Repeats itself. Android does that on its own.
+        }
+        if !app.on(&app.large) {
+            return false;
+        }
+        let code = keys::code(vk);
+        if code.is_none() {
+            return false;
+        }
+        kept.store(true, Relaxed);
+        match vk {
+            0x7B => {
+                kept.store(true, Relaxed);
+                app.set_large(false);
+            }
+            0x74 => app.input.send(Kind::Microphone, 0, 0),
+            _ => app.input.send(Kind::KeyDown, code.unwrap().into(), 0),
+        }
+        true
+    }
+
+    fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, _: i32) -> bool {
+        let app = self.app;
+        let before = app.buttons.swap(buttons, Relaxed);
+        if !app.on(&app.cursor) {
+            // Android's back camera looks around with the mouse. The game may have it too.
+            if app.lens.load(Relaxed) == 1 && app.on(&app.visible) {
+                app.look[0].fetch_add(dx, Relaxed);
+                app.look[1].fetch_add(dy, Relaxed);
+            }
+            return false;
+        }
+        let limit = |at: &AtomicI32, by: i32, size: usize| {
+            let new = at.load(Relaxed).saturating_add(by).clamp(0, size as i32 - 1);
+            at.store(new, Relaxed);
+            new
+        };
+        let (x, y) = (limit(&app.x, dx, WIDTH), limit(&app.y, dy, HEIGHT));
+        let pressed = |bit: u8| buttons & bit != 0 && before & bit == 0;
+        if pressed(1) {
+            app.held.store(true, Relaxed);
+            app.input.send(Kind::Down, x, y);
+        } else if buttons & 1 == 0 && app.held.swap(false, Relaxed) {
+            app.input.send(Kind::Up, x, y);
+        } else if app.on(&app.held) && (dx != 0 || dy != 0) {
+            app.input.send(Kind::Move, x, y);
+        }
+        if pressed(2) {
+            app.input.send(Kind::Back, 0, 0);
+        }
+        if pressed(4) {
+            app.input.send(Kind::Home, 0, 0);
+        }
+        true
+    }
+
+    fn shutdown(&self) {
+        self.app.event("shutdown", "");
+        self.app.quit.store(true, Relaxed);
+        for thread in self.threads.lock().unwrap().drain(..) {
+            let _ = thread.join();
+        }
+        self.film.lock().unwrap().close(self.app.host);
+    }
+}
+
+pengvin_mod::declare_mod!(FruitBridge);
