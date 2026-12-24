@@ -2,7 +2,7 @@
 
 ![FruitBridge mode selector on the phone outside the Ocean View Hotel at night](https://raw.githubusercontent.com/f-taj/FruitBridge/8f2e100873cc3ad940cbb5ecbd9713416918e94e/assets/banner/fruitbridge.png)
 
-Use a USB Android phone or a persistent local Android directly on the 3D in-game phone. I'm ftaj. I designed FruitBridge and tested it in game. My autistic needs apparently included a phone inside a phone. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) for the idea.
+Use a USB Android phone or a persistent local Android directly on the 3D in-game phone. I'm ftaj. I designed FruitBridge and tested it in game. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) for the idea.
 
 [Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.7](#new-in-017) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
 

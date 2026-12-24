@@ -4,7 +4,7 @@
 
 Usa tu Android por USB o un Android virtual persistente directamente en el teléfono 3D del juego. [English](README.md) · [Descargar](https://github.com/f-taj/FruitBridge/releases/latest) · [Guía de instalación](INSTALL.es.md) · [Novedades](#novedades-de-la-015) · [Guía rápida](#guía-rápida-de-uso) · [Controles y atajos](#controles-y-atajos) · [Capturas](#capturas-dentro-de-pengvin)
 
-Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas incluían, al parecer, tener un teléfono real dentro de uno ficticio. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns). Estoy aprendiendo a programar y agradezco los informes de errores.
+Soy ftaj. Diseñé FruitBridge y lo probé en el juego. La idea de integrar el teléfono surgió de [Pocket-iOS](https://github.com/FaZeBuns). Estoy aprendiendo a programar y agradezco los informes de errores.
 
 FruitBridge es independiente de los creadores del juego, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
