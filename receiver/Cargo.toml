@@ -1,3 +1,6 @@
+# Not part of any other: the mod for PengVIn builds it by itself.
+[workspace]
+
 [package]
 name = "fruitbridge"
 version = "0.2.0"

@@ -34,6 +34,7 @@ unsafe extern "C" {
     fn vise_plugin_init(host: *const c_void, info: *mut c_void) -> i32;
     fn vise_plugin_shutdown(host: *const c_void);
     fn fruitbridge_emit(name: *const c_char, json: *const c_char);
+    fn fruitbridge_join(event: extern "C" fn(*const c_char, *const c_char, usize), tick: extern "C" fn());
 }
 
 pub const WAITING: u8 = 0;
@@ -434,7 +435,6 @@ impl App {
     }
 }
 
-#[unsafe(no_mangle)]
 extern "C" fn fruitbridge_event(name: *const c_char, json: *const c_char, length: usize) {
     let json = unsafe { std::slice::from_raw_parts(json.cast::<u8>(), length) };
     if let (Some(app), Ok(name)) = (APP.get(), unsafe { CStr::from_ptr(name) }.to_str()) {
@@ -442,7 +442,6 @@ extern "C" fn fruitbridge_event(name: *const c_char, json: *const c_char, length
     }
 }
 
-#[unsafe(no_mangle)]
 extern "C" fn fruitbridge_tick() {
     if let Some(app) = APP.get() {
         app.tick();
@@ -670,6 +669,7 @@ impl NativeMod for FruitBridge {
             Err(why) => host.log(LogLevel::Warn, &format!("FruitBridge: the 3D phone cannot turn, {why}; landscape apps use a window")),
         }
         self.app.hotkeys.register(host)?;
+        unsafe { fruitbridge_join(fruitbridge_event, fruitbridge_tick) };
         self.bridge.register_bridge();
         Ok(())
     }

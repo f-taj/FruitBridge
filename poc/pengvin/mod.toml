@@ -1,6 +1,0 @@
-name = "FruitBridge"
-version = "0.1.7"
-author = "ftaj"
-library = "libfruitbridge.so"
-requires = ["vise", "fruitbridge-supervisor"]
-description = "Use Android inside the in-game phone. First-time Android setup is required. Read the instructions below before launching the game."

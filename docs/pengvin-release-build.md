@@ -1,16 +1,16 @@
-# Building FruitBridge for PengVIn
+# Build FruitBridge for PengVIn
 
-Use Linux x86_64, Python 3.11+, GCC C++20, Rust 1.100.1 and Cargo. The catalog SDK supplies pengvin-mod and vise-bridge. Use the PengVIn source checkout at bd66bedc for the GPL text. The 0.1.7 binaries link the catalog SDK at [90076bb1766e6f705a529c1704570c93969545c4](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/90076bb1766e6f705a529c1704570c93969545c4). The corresponding [pengvin-mod source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/90076bb1766e6f705a529c1704570c93969545c4/sdk/pengvin-mod) and [vise-bridge source](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/90076bb1766e6f705a529c1704570c93969545c4/vise-bridge) are available at that revision. The locked registry dependencies are recorded in the two Cargo.lock files and are available from crates.io.
-
-Build both native components using the same source layout as the catalog:
+You need Linux x86_64, Rust 1.100.1 and a C++20 compiler. The mod is built against PengVIn's mod SDK and `vise-bridge`, which are in the community mod catalog's repository. PengVIn keeps a copy of it in `~/.cache/PengVIn/mod-browser/source`.
 
 ```bash
-python3 distribution/pengvin/build.py --sdk /path/to/catalog-checkout --pengvin /path/to/PengVIn --out build/private-candidate
-(cd build/private-candidate && sha256sum -c SHA256SUMS)
+pengvin/build.sh /path/to/pengvin-community-mods /path/to/work test   # the tests
+pengvin/build.sh /path/to/pengvin-community-mods /path/to/work        # the mod
+pengvin/package.sh /path/to/work /path/to/out                         # the archive and SHA256SUMS
+cd receiver && cargo test                                             # the receiver's own tests
 ```
 
-Use a populated locked Cargo cache; add --fetch-crates if necessary. To package an existing quick-profile catalog build after verifying its source files and lockfiles against the current FruitBridge sources, add `--catalog-build /path/to/catalog-build`. Keep the proven binaries only if their hashes match the recorded acceptance. See [the catalog recipe](pengvin-catalog-request.md). Binary rebuilds may include different build paths.
+`build.sh` leaves nothing in the source folders. The mod's `build.rs` builds the receiver first and puts it inside `libfruitbridge.so`. The mod writes it to its own data folder when it starts. For development, a program at `receiver/fruitbridge` in the installed mod's folder is used instead.
 
-The complete installer contains mod/ and supervisor/ plus user setup scripts. It installs both native components into PengVIn's Mods folder, preserves the user's Android profile and leaves mod enablement to the launcher. The catalog's setup action installs only per-user tools. Source review files, build scripts, notices and SHA256 manifests accompany the package.
+The receiver has no dependencies. It is the same source for Windows: see [how the versions share their code](universal.md).
 
-The public artifacts must preserve applicable notices and provide corresponding source for linked dependencies. External SDK tools, Android images, and user data stay outside the package. The GPL-3.0-or-later license and external image terms are documented in the notices and VIRTUAL_ANDROID.md.
+`pengvin/catalog.sh` makes the folder for the community mod catalog from the same files.

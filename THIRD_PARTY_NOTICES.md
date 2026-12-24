@@ -1,21 +1,49 @@
 # Third-party notices
 
-This inventory distinguishes the reviewed Linux package from the wider private development history. The package's notices directory contains upstream texts verbatim and per-crate metadata copied from the locked registry sources. Those texts apply to their components. FruitBridge's original code is licensed under GPL-3.0-or-later (Copyright (c) 2026 ftaj).
+This is about the Linux package for PengVIn. The Windows package has [its own](windows/NOTICES.md). FruitBridge's own code: Copyright (c) 2026 ftaj, GPL-3.0-or-later, text in `LICENSE`.
 
-| Component | Role, verified evidence and terms |
+In the package:
+
+| Part | Terms and source |
 |---|---|
-| PengVIn mod SDK and vise-bridge, catalog revision d89d9d2 | Linked Rust code. pengvin-mod inherits GPL-3.0-or-later. vise-bridge declares GPL-3.0-or-later AND MIT for its Rust bridge and VISE-origin headers. See notices/PengVIn-GPL-3.0.txt and notices/VISE-MIT.txt. The linked source is available at [d89d9d25e4ea1b00b84b2d6c5697fe8970e32d49](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/d89d9d25e4ea1b00b84b2d6c5697fe8970e32d49): [pengvin-mod](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/d89d9d25e4ea1b00b84b2d6c5697fe8970e32d49/sdk/pengvin-mod) and [vise-bridge](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/d89d9d25e4ea1b00b84b2d6c5697fe8970e32d49/vise-bridge). |
-| VISE | Upstream MIT, Copyright (c) 2026 letilav0. API/header dependency, host UI library, and adaptation of the phone-folder lifecycle in fruitbridge_bars.luau. The VISE MIT notice is supplied with the adapted code. [Upstream](https://github.com/letilav0/VISE) |
-| Rust registry crates | Cargo.lock records name, version and registry checksum. The notices subdirectories give upstream authors as declared, repository, terms and verbatim available notices, including unicode-ident's Unicode data terms. Lockfile entries include build/optional dependencies. |
-| Genymobile scrcpy 5.1 | External official archive, Apache-2.0 project with additional components including ADB. Digest pinned from upstream Linux instructions. Downloaded separately. The project license does not relicense every component. [Release](https://github.com/Genymobile/scrcpy/releases/tag/v5.1) |
-| FFmpeg, PulseAudio utilities, PipeWire, Python, Linux desktop tools | System dependencies. FFmpeg licensing varies with build options. No system binaries are bundled. [FFmpeg](https://ffmpeg.org/legal.html) · [PulseAudio](https://gitlab.freedesktop.org/pulseaudio/pulseaudio) · [PipeWire](https://gitlab.freedesktop.org/pipewire/pipewire) |
-| Android SDK, system images, protocol and Python bindings | Locally supplied virtual Android components. Google SDK terms and image-specific terms apply. grpcio and grpcio-tools use Apache-2.0, protobuf uses BSD-3-Clause, with separate bundled dependency terms. No wheels, SDK, ROM or generated bindings included. [SDK terms](https://developer.android.com/studio/terms) |
-| Pocket-iOS 1.1.12 (`1da299c`), by FaZeBuns | `handset.rs` adapts the phone rotation from `src/victory-mods/phone_bridge.rs`, GPL-3.0-or-later, itself a change to LarpCity (`larpcity/larp`, GPL-3.0-or-later). Changes are listed at the top of `handset.rs`. The GPL text is in LICENSE. [Upstream](https://github.com/FaZeBuns) |
-| ReVIctory | Reference as described in CREDITS. No identified incorporated files in this package. |
-| FruitBridge icon | Owner-supplied asset and resized derivative. AI-generated; ftaj confirmed use in FruitBridge. No license granted here for third-party marks or artwork. |
+| PengVIn mod SDK (`pengvin-mod`) and `vise-bridge`, linked into `libfruitbridge.so` | GPL-3.0-or-later, and MIT for the headers that come from VISE. PengVIn contributors. Source: [pengvin-mod](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f58d381fc7feef11a93ff18288a7ea825ea3aca4/sdk/pengvin-mod), [vise-bridge](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f58d381fc7feef11a93ff18288a7ea825ea3aca4/vise-bridge) |
+| VISE headers, and the phone-folder lifecycle adapted in `scripts/fruitbridge.luau` | MIT, Copyright (c) 2026 letilav0, text below. [Source](https://github.com/letilav0/VISE) |
+| Pocket-iOS 1.1.12 (`1da299c`) by FaZeBuns, `src/victory-mods/phone_bridge.rs`, adapted in `pengvin/src/handset.rs` | GPL-3.0-or-later, itself a change to LarpCity (`larpcity/larp`, GPL-3.0-or-later). The changes are listed at the top of `handset.rs`. [Source](https://github.com/FaZeBuns) |
+| Rust's standard library | MIT or Apache-2.0. [Source](https://github.com/rust-lang/rust) |
+| Icon | Supplied by ftaj, made with AI. ftaj confirmed its use in FruitBridge |
 
-The GPL, MIT and other upstream notices remain intact. The private source register also covers the historical Windows stack, references and lab tools. Their presence in that register does not make them dependencies of this package.
+Not in the package. The setup scripts get them from their owners after asking, or your system has them:
 
-The FruitBridge source and catalog recipes identify the linked SDK revisions. Preserve the corresponding source and applicable notices when distributing binaries. The user-supplied image and locally installed tools keep their own terms. See [component inventory](VIRTUAL_ANDROID.md).
+| Part | Terms and source |
+|---|---|
+| scrcpy 5.1, its server and ADB | Apache-2.0, and the notices of the Android SDK Platform-Tools. [Release](https://github.com/Genymobile/scrcpy/releases/tag/v5.1) |
+| Android Emulator, Platform-Tools and Android 16 with Google Play | [Google's terms](https://developer.android.com/studio/terms). See [Virtual Android](VIRTUAL_ANDROID.md) |
+| FFmpeg, PulseAudio or PipeWire tools, wl-clipboard, xclip | From your distribution, each under its own license |
 
-Visible credit to ftaj is appreciated. The MIT notice applies to the VISE-origin code, including the adapted phone-folder lifecycle and headers; other linked code retains its applicable license. The upstream bridge's Cargo manifest refers to a THIRD-PARTY.md file that was absent at the inspected revision. The available original VISE notice is included verbatim.
+ReVIctory was read as a reference, see [credits](CREDITS.md). None of its files are here. All game and platform names belong to their owners. If you pass FruitBridge on, keep these notices and offer the source, as the licenses ask.
+
+## VISE
+
+```
+MIT License
+
+Copyright (c) 2026 letilav0
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

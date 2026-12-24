@@ -1,26 +1,21 @@
 # Virtual Android
 
-Virtual Android uses a persistent local Android device. The tested Linux profile is the stock Android 16 (API 36) Google Play x86_64 system image, revision 7. Obtain the image and SDK tools separately, then follow [INSTALL.md](INSTALL.md) or [INSTALL.es.md](INSTALL.es.md). FruitBridge checks the local ZIP before creating the guest. No image, Google apps, SDK executable or game files are included.
+Virtual Android is Google's Android 16 (API 36) with Google Play in Google's own emulator, on your PC. Nothing of Google's is in FruitBridge. `setup-android.sh` downloads three files from Google after you accept [Google's terms](https://developer.android.com/studio/terms), and checks the size and the SHA-1 that Google publishes for each. See the [installation guide](INSTALL.md).
 
-## Components and terms
-
-| Component | Source and use |
+| Part | File and source |
 |---|---|
-| Android system image | Google LLC's Android SDK system image package `system-images;android-36;google_apis_playstore;x86_64`, revision 7. [Android 16 setup](https://developer.android.com/about/versions/16/get) and [AVD Manager](https://developer.android.com/studio/run/managing-avds). |
-| Google Play, Play services, Google Apps and launcher | Proprietary packages supplied by the selected image. [Google Mobile Services](https://www.android.com/gms/) and [Google Play terms](https://play.google.com/intl/en_us/about/play-terms/). |
-| Android Emulator | The tested emulator is Linux x86_64 37.3.10, build 16970787. Install separately with the official SDK tools. Its package has individual component licenses and notices. [Emulator source](https://android.googlesource.com/platform/external/qemu/). |
-| ADB | The guest uses ADB for boot, identity, media controls and shutdown. The selected SDK supplies ADB. USB mode uses the ADB supplied with scrcpy 5.1. Virtual Android starts its own loopback server. Physical Android can reuse an existing compatible local server. [ADB source](https://android.googlesource.com/platform/packages/modules/adb/) and [scrcpy](https://github.com/Genymobile/scrcpy). |
-| Emulator controller bindings | Generated locally from the SDK's emulator_controller.proto, attributed to the Android Open Source Project under Apache-2.0. Python packages grpcio and grpcio-tools (Apache-2.0), protobuf (BSD-3-Clause), typing-extensions (PSF-2.0) are separately obtained using the pinned wheel manifest. |
-| Host tools | Python, KVM, graphics drivers, PipeWire and its PulseAudio compatibility tools. Obtain them from your Linux distribution. |
+| Android 16, Google Play, x86_64, revision 7 | `x86_64-36_r07.zip`. Its Google apps are proprietary |
+| Android Emulator 37.3.10 for Linux, build 16970787 | `emulator-linux_x64-16970787.zip`. Its parts have their own licenses, listed in its folder |
+| Platform-Tools 37.0.3 (ADB) | `platform-tools_r37.0.3-linux.zip`. Apache-2.0 and the notices in its folder |
 
-The [Android SDK agreement](https://developer.android.com/studio/terms) limits the SDK license to Android application development (§3.1); individual open-source components retain their own licenses (§3.5). Google Mobile Services has separate licensing. Review the applicable terms for your intended use. Local selection does not establish usage or redistribution rights. FruitBridge does not accept SDK terms on your behalf or distribute Google software.
+The [Android SDK agreement](https://developer.android.com/studio/terms) limits the SDK license to Android application development (section 3.1). Read it and decide for your own use.
 
-## Local setup and data
+## How it runs
 
-Use the original compatible ZIP supplied by you. The importer checks the pinned size and SHA256, package metadata and expected partitions. It generates an AVD and keeps writable user data separate from the mod. The official documentation link opens in your browser; the ROM is never downloaded by FruitBridge. The installer can explicitly fetch pinned Python wheels with your confirmation and SHA256 verification.
+- 4 virtual processors, 3 GB of memory, a screen of 576 x 1024. Its disk grows as you use it.
+- It starts when you open Virtual Android in the game and powers off with the game.
+- Everything is in `~/.local/share/fruitbridge`: Google's files in `sdk`, your Android with its apps and accounts in `home`.
+- The emulator is reached only from this PC, with a key that is new every time. ADB runs on a port of its own (5039) and does not touch an ADB that you use for your phone.
+- With an AMD card and AMD integrated graphics, Android uses the integrated graphics. `FRUITBRIDGE_ANDROID_GPU=main` keeps it on the main card.
 
-Keep the guest data private. Sign-in takes place inside Android, and the guest stores its account data as appropriate. The installer neither requests nor saves Google credentials. Uninstall preserves the guest data.
-
-## Validation
-
-A fresh unrooted API 36 guest opened inside the in-game phone and responded to touch. Play Store and Play services were present. The account-add flow opened, without entering credentials. Authenticated sign-in, Play downloads and app-specific compatibility have not been fully validated. See [PENGVIN-ACCEPTANCE.md](https://github.com/f-taj/FruitBridge/blob/main/PENGVIN-ACCEPTANCE.md) for recorded results.
+Keep the `home` folder private. Accounts that you add in Android are in it.

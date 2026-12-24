@@ -1,4 +1,28 @@
-# FruitBridge for PengVIn
+# FruitBridge
+
+## 0.2.0 for Linux (PengVIn)
+
+Written again to share its code with the Windows version. Both look and work nearly the same.
+
+- One mod instead of two. FruitBridge Supervisor, Python and Android Studio are not needed any more. `setup-android.sh` gets Google's files after you accept Google's terms, or uses those of 0.1 again, and offers to copy your Android with its apps and accounts.
+- New: copy and paste between the PC and Virtual Android.
+- New: Android's notifications show in the game while the phone is put away.
+- New: calls and texts from other mods reach Virtual Android. "Call me" in the menu asks for a call.
+- Cameras in video calls: the front camera shows your character only while the phone is open. When you put it away, people see a plain picture. The back camera shares the game's screen and goes on when you put the phone away.
+- New: while an app uses a camera, the mouse or the right stick looks around. While the mouse is Android's, hold its right button.
+- Virtual Android's sound has less delay, which was heard most in games, and the delay no longer grows while an app plays. Apps that do not let their sound be recorded keep the longer way.
+- Calls in a browser keep the microphone in the background without a setting, also when it is switched on after you left the browser.
+- Minecraft and 12 other games use OpenGL: with Vulkan, opening Minecraft again could freeze all of Android.@@VK
+- Works on a PC whose graphics driver has no Vulkan. The emulator's own software Vulkan stands in.
+- The right mouse button is Back and the wheel button is Home while the touch cursor is on.
+- Android powers off cleanly when the game closes, also when it crashes.
+- Changed: the microphone list is gone. The input chosen in your desktop's sound settings is used.
+- Changed: the notice about a shared graphics card and the switch for the cameras are gone.
+- Still there: a USB phone's sound on the PC, the 3D phone that turns sideways, the car radio that goes off for Android, and 10 hotkeys that you can change.
+
+## Next for Windows (not released)
+
+- Less sound delay, looking around with a camera, the microphone in the background, OpenGL for Minecraft and the software Vulkan, as in the Linux version. Not built or tried on Windows yet.
 
 ## 0.2.0 for Windows, preview 1 (experimental)
 
@@ -6,16 +30,11 @@ A first version for Windows ports with VISE. The Linux version stays at 0.1.7.
 
 - Your phone over USB, or Virtual Android, on the 3D phone: picture, touch, volume and playback keys.
 - Large window (F12) for Virtual Android with keyboard, mouse and controller.
-- Cameras: the front one shows your character, the back one shares the game's picture.
+- Cameras: the front one shows your character, the back one what is ahead. Look around with the mouse or the right stick.
 - PC microphone (F5), off until you turn it on. The emulator cannot open it by itself.
 - New: copy and paste between the PC and Android.
 - New: Android's notifications show in the game while the phone is put away.
 - New: calls and texts that other VISE mods send to the in-game phone reach Virtual Android. "Call me" in the menu asks for a call.
-- Minecraft and 12 other games use OpenGL in Virtual Android: with Vulkan, opening Minecraft again could freeze all of Android. An experimental setting brings Vulkan back.
-- Virtual Android's sound has less delay, which was heard most in games, and the delay no longer grows while an app plays. Apps that do not let their sound be recorded keep the longer way.
-- While an app uses a camera, the mouse or the right stick looks around: with the back camera in the game, with the front one around your character. While the mouse is Android's, hold its right button.
-- Virtual Android works on a PC whose graphics driver has no Vulkan: apps that asked for it used to hang. The emulator's own software Vulkan stands in.
-- Calls in a browser keep the microphone in the background, also when it is switched on after you left the browser.
 - An installer that keeps the previous version, and a setup that gets Google's Android files after you accept Google's terms.
 
 ## 0.1.7

@@ -6,8 +6,9 @@ place. Three layers:
 | Layer | Folder | Shared by |
 |---|---|---|
 | Receiver: brings Android's pictures and sound, sends touches and keys, starts and ends Android | `receiver/` | Everything. The parts that differ between Windows and Linux are in `receiver/src/os/` |
-| VISE plugin and script: phone app, menu, touch cursor, large window | `windows/` | Every game folder on Windows with VISE. It uses no address of a game or of its runner |
-| Native plugin for PengVIn | `poc/pengvin/` | PengVIn only, until it can use the layers above |
+| Script: phone app, menu, hints, touch cursor, camera for the front view | `windows/scripts/fruitbridge.luau` | Everything with VISE, on Windows and Linux |
+| Plugin for Windows: keys, mouse, controller, window, pictures | `windows/plugin/` | Every game folder on Windows with VISE. It uses no address of a game or of its runner |
+| Mod for PengVIn: the same, through PengVIn's mod SDK | `pengvin/` | PengVIn only |
 
 The plugin and the receiver meet at a small, fixed border: one picture of 576x1024
 RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
@@ -25,25 +26,18 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 | gRPC client, H.264 parser, sound speed control | Kept | Small, tested, and measured in game |
 | Picture conversion in the plugin | Improved | Same bytes, a third of the time on plain app screens |
 | scrcpy's own window and its libraries | Dropped from the Windows package | Never used there |
-| PengVIn plugin and Python provider | Kept for now | They stay until the receiver has been tried on Linux |
+| PengVIn plugin and Python provider of 0.1 | Dropped in 0.2.0 | The receiver does their work. They are in the history, up to 0.1.7 |
 
 ## State
 
-- Windows: Virtual Android has everything of the Linux version except the turning
-  3D phone and calls kept in Android's background. It also has a clipboard,
-  notifications, and calls and texts from other mods. A USB phone has picture,
-  touch, volume and playback keys.
-- Linux: `receiver/src/os/linux.rs` speaks the protocol of the current PengVIn
-  plugin. Its unit tests pass on Linux, but it **has never run with Android or
-  the game**. It has pictures, touch, keyboard, volume and sound. The controller,
-  notifications, clipboard, cameras and microphone still need their Linux side.
-- Only one game folder has been tested in game. Others with VISE should work with
-  the same files; that is not a claim of support.
+- **PengVIn (Linux):** everything in the README, tried in the game.
+- **Windows:** preview 1 is released. What the receiver and the script learned since then (sound taken inside
+  Android, the microphone in the background, OpenGL for some games, software Vulkan, a USB phone's sound,
+  looking around) compiles for Windows as far as Rust checks it, but has **not been built, packaged or run there**.
+- Only on PengVIn: the turning 3D phone, key 9, hotkeys that can be changed, and the car radio.
 
-## Next: one version
+## A new game folder on Linux
 
-1. Try the receiver with PengVIn on Linux.
-2. Give `os/linux.rs` a window or frame source for `camera.rs`, a recorder for
-   `mic.rs`, a clipboard and a way to tell the mod about notifications.
-3. Check whether PengVIn's VISE offers `picture_rgba`. If it does, the same plugin
-   and script can replace most of the native plugin.
+With VISE, the receiver and the script can stay as they are. What `pengvin/src` does has to be written for it:
+the pictures for the phone and the large window, keys, mouse and controller, starting the receiver, and the
+events that the script listens to (`fruitbridge.*`).

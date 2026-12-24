@@ -43,7 +43,7 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 
 ## Pocket-iOS landscape rotation (adapted)
 
-[FaZeBuns, Pocket-iOS](https://github.com/FaZeBuns) at `1da299c` (1.1.12), `src/victory-mods/phone_bridge.rs`, GPL-3.0-or-later (a change to `larpcity/larp`). `pengvin/src/handset.rs` and `poc/pengvin/screen-test/handset.rs` adapts its hook on the attached-entity matrix function at RVA `0x04FAA1E0`, the quarter turn and the offsets. Not taken: its pool search for the phone, input, camera or artwork. The reference-to-entity lookup at RVA `0x004372D0` is documented by VISE (MIT) in `plugins/vise-menu/src/scarlett_runtime.cpp`; only the address was used.
+[FaZeBuns, Pocket-iOS](https://github.com/FaZeBuns) at `1da299c` (1.1.12), `src/victory-mods/phone_bridge.rs`, GPL-3.0-or-later (a change to `larpcity/larp`). `pengvin/src/handset.rs` adapts its hook on the attached-entity matrix function at RVA `0x04FAA1E0`, the quarter turn and the offsets. Not taken: its pool search for the phone, input, camera or artwork. The reference-to-entity lookup at RVA `0x004372D0` is documented by VISE (MIT) in `plugins/vise-menu/src/scarlett_runtime.cpp`; only the address was used.
 
 ## Windows port
 
