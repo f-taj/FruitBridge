@@ -246,6 +246,10 @@ impl Feed {
         }
     }
 
+    pub fn write(&self, video: &[u8]) -> io::Result<()> {
+        self.pipe.get().map_or(Ok(()), |mut pipe| pipe.write_all(video))
+    }
+
     /// False: it only looked whether there is something.
     pub fn stays(&self) -> bool {
         thread::sleep(Duration::from_millis(60));
@@ -256,12 +260,6 @@ impl Feed {
 impl From<Feed> for File {
     fn from(feed: Feed) -> Self {
         feed.pipe.into_inner().expect("a feed is used after its reader came")
-    }
-}
-
-impl From<Feed> for Stdio {
-    fn from(feed: Feed) -> Self {
-        File::from(feed).into()
     }
 }
 

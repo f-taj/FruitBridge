@@ -1,7 +1,7 @@
 //! Windows: shared memory, named pipes, job objects, `waveOut` and `waveIn`.
 use std::ffi::c_void;
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::mem::size_of;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
@@ -219,7 +219,7 @@ pub fn wake(name: &str) {
 }
 
 /// A camera's video for one reader.
-pub struct Feed(OwnedHandle);
+pub struct Feed(File);
 
 impl Feed {
     pub fn new(name: &str) -> io::Result<Self> {
@@ -228,12 +228,16 @@ impl Feed {
         let pipe = Handle::new(unsafe { CreateNamedPipeW(wide(name).as_ptr(), 3, 8, 16, 1 << 13, 0, 0, ptr::null()) })?;
         let raw = pipe.0;
         std::mem::forget(pipe);
-        Ok(Self(unsafe { OwnedHandle::from_raw_handle(raw as _) }))
+        Ok(Self(unsafe { OwnedHandle::from_raw_handle(raw as _) }.into()))
     }
 
     /// Waits for a reader.
     pub fn reader(&self) -> bool {
         unsafe { ConnectNamedPipe(self.0.as_raw_handle() as isize, ptr::null_mut()) != 0 || GetLastError() == 535 }
+    }
+
+    pub fn write(&self, video: &[u8]) -> io::Result<()> {
+        (&self.0).write_all(video)
     }
 
     /// False: it only looked whether there is something.
@@ -246,13 +250,7 @@ impl Feed {
 
 impl From<Feed> for File {
     fn from(feed: Feed) -> Self {
-        feed.0.into()
-    }
-}
-
-impl From<Feed> for Stdio {
-    fn from(feed: Feed) -> Self {
-        feed.0.into()
+        feed.0
     }
 }
 
