@@ -6,6 +6,20 @@ Use a USB Android phone or a persistent local Android directly on the 3D iFruit 
 
 [Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.1.7](#new-in-017) · [Quick start](#quick-start) · [Controls and hotkeys](#controls-and-hotkeys) · [Screenshots](#screenshots-from-pengvin) · [Changelog](CHANGELOG.md)
 
+## Now on Windows too (experimental preview)
+
+FruitBridge runs on Windows ports that have VISE. I play it in LarpCity; other ports should work with the same files but have not been tried. It is a separate, early version: [download](<https://github.com/f-taj/FruitBridge/releases/tag/v0.2.0-windows-preview.1>) · [guide](https://github.com/f-taj/FruitBridge/blob/windows-preview/windows/README.md).
+
+| **Selfie camera** | **Back camera** |
+|---|---|
+| [![The front camera of Virtual Android showing the character](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/selfie-camera.jpg) | [![The back camera of Virtual Android showing what is ahead of the character](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/rear-camera.jpg) |
+| **On the 3D phone** | **Large window with your controller** |
+| [![Virtual Android on the 3D phone](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/phone.jpg) | [![Virtual Android in a large window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/large-window.jpg) |
+
+**New there first:** copy and paste between the PC and Android, Android's notifications in the game, and calls and texts from other mods. They come to Linux in the next update, when both versions become one.
+
+[![An Android message shown as a card in the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/notification.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/notification.jpg)
+
 ## New in 0.1.7
 
 - **Less stutter in the game with Virtual Android.** On PCs with an AMD card and AMD integrated graphics, such as most Ryzen 7000 and later desktop models, Android now runs on the integrated graphics and leaves the card's memory to the game.
