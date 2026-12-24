@@ -122,6 +122,30 @@ vise.events.on("fruitbridge.status", function(p)
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
+-- Getting into a car while Android is heard turns the car's radio off. Only once:
+-- the player can turn it on again.
+local loud, car = false, {next=0}
+vise.events.on("fruitbridge.loud", function(p) loud = type(p) == "table" and p.on == true end)
+local function updateCar(dt)
+    car.next -= dt
+    if car.next > 0 then return end
+    car.next = .2
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    local now = ped and vise.native.handle_valid(ped) and invoke("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false) or nil
+    if now and not vise.native.handle_valid(now) then now = nil end
+    if now ~= car.now then
+        car.now, car.wait = now, if now then 2 else nil
+    elseif car.wait then
+        car.wait -= 1
+        if car.wait == 0 then
+            car.wait = nil
+            if loud then
+                invoke("0xE762788D92177600", "h,b->b", now, true)
+                vise.log("FruitBridge: car radio off, Android is playing")
+            end
+        end
+    end
+end
 vise.events.on("fruitbridge.cursor", function(p)
     if session and session.showing and type(p) == "table" then session.cursor = if p.on == true then p else nil end
 end)
@@ -607,6 +631,7 @@ vise.on_tick(function(dt)
         if session then close("pause menu") end
         return
     end
+    updateCar(dt)
     if not tile then
         retry -= dt
         if retry > 0 then return end

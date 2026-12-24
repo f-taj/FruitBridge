@@ -88,6 +88,16 @@ pub mod slots {
             self.word(3).load(Ordering::Acquire) as u8 & 3
         }
 
+        /// Android is heard on the PC: told again and again meanwhile.
+        pub fn sing(&self) {
+            self.word(4).fetch_add(1, Ordering::Relaxed);
+        }
+
+        /// Changes while Android is heard.
+        pub fn sung(&self) -> u32 {
+            self.word(4).load(Ordering::Relaxed)
+        }
+
         /// Only one thread of one program may do this.
         pub fn publish(&self, picture: &[u8]) {
             assert_eq!(picture.len(), self.size);

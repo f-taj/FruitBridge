@@ -93,6 +93,8 @@ pub struct Game {
 }
 
 static FOLDER: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// The game's own, for what is not about pictures.
+static SCREEN: std::sync::OnceLock<Arc<Slots>> = std::sync::OnceLock::new();
 
 impl Game {
     pub fn open(pid: u32, _android: bool) -> io::Result<Self> {
@@ -103,6 +105,7 @@ impl Game {
         let folder = folder(pid)?;
         let game = Self::at(folder.clone())?;
         let _ = FOLDER.set(folder);
+        let _ = SCREEN.set(Arc::clone(&game.screen));
         let news = game.news.clone();
         thread::spawn(move || {
             let (mut from, mut bytes) = (io::stdin().lock(), [0; 16]);
@@ -511,6 +514,12 @@ impl Speaker {
     }
 
     pub fn write(&mut self, sound: Vec<u8>) -> io::Result<()> {
+        // The mod turns the car's radio off for it. Noise does not count.
+        if let Some(screen) = SCREEN.get()
+            && sound.chunks_exact(8).any(|frame| i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() >= 64)
+        {
+            screen.sing();
+        }
         self.pipe.write_all(&sound)
     }
 }

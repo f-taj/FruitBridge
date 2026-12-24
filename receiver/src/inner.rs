@@ -85,6 +85,49 @@ fn scale(sound: &mut [u8], from: f32, to: f32) {
     }
 }
 
+/// Plays what scrcpy's server sends, until the connection ends. `factor`: the loudness.
+pub fn play(mut socket: TcpStream, name: &str, factor: impl Fn() -> f32) -> io::Result<()> {
+    let mut output: Option<Output> = None;
+    let mut retry = Instant::now();
+    let (mut quiet, mut last, mut packets) = (QUIET, factor(), 0u32);
+    let (mut head, mut sound) = ([0; 12], Vec::new());
+    // Time and flags, the size, and 16 bit stereo.
+    while socket.read_exact(&mut head).is_ok() {
+        let size = u32::from_be_bytes(head[8..].try_into().unwrap()) as usize;
+        if size == 0 || size % 4 != 0 || size > 1 << 20 {
+            return Err(io::Error::other("unknown sound from Android"));
+        }
+        sound.resize(size, 0);
+        if socket.read_exact(&mut sound).is_err() {
+            break;
+        }
+        if packets == 0 {
+            println!("[Sound] {name}");
+        }
+        packets += 1;
+        quiet = if sound.iter().all(|byte| *byte == 0) { quiet.saturating_add(size) } else { 0 };
+        let now = factor();
+        scale(&mut sound, last, now);
+        last = now;
+        if quiet >= QUIET {
+            output.iter_mut().for_each(Output::rest);
+            continue;
+        }
+        if output.is_none() && Instant::now() >= retry {
+            retry = Instant::now() + Duration::from_secs(2);
+            output = Output::open().inspect_err(|error| println!("[Sound] {error}")).ok();
+        }
+        let Some(device) = output.as_mut() else { continue };
+        if let Err(error) = device.play(&sound) {
+            println!("[Sound] {error}");
+            output = None;
+        } else if packets % 1000 == 0 {
+            println!("[Sound] {name}: {device}");
+        }
+    }
+    Ok(())
+}
+
 struct Shared {
     adb: PathBuf,
     server: String,
@@ -122,50 +165,13 @@ impl Shared {
     }
 
     fn listen(&self, port: u16, server: &mut Child) -> io::Result<Duration> {
-        let mut socket = answer(port, server, || self.stopping())?;
+        let socket = answer(port, server, || self.stopping())?;
         *self.socket.lock().unwrap() = Some(socket.try_clone()?);
         if self.stopping() {
             return Ok(Duration::ZERO);
         }
         let start = Instant::now();
-        let mut output: Option<Output> = None;
-        let mut retry = Instant::now();
-        let (mut quiet, mut last, mut packets) = (QUIET, self.volume.factor(), 0u32);
-        let (mut head, mut sound) = ([0; 12], Vec::new());
-        // Time and flags, the size, and 16 bit stereo.
-        while socket.read_exact(&mut head).is_ok() {
-            let size = u32::from_be_bytes(head[8..].try_into().unwrap()) as usize;
-            if size == 0 || size % 4 != 0 || size > 1 << 20 {
-                return Err(io::Error::other("unknown sound from Android"));
-            }
-            sound.resize(size, 0);
-            if socket.read_exact(&mut sound).is_err() {
-                break;
-            }
-            if packets == 0 {
-                println!("[Sound] Taken inside Android");
-            }
-            packets += 1;
-            quiet = if sound.iter().all(|byte| *byte == 0) { quiet.saturating_add(size) } else { 0 };
-            let factor = self.volume.factor();
-            scale(&mut sound, last, factor);
-            last = factor;
-            if quiet >= QUIET {
-                output.iter_mut().for_each(Output::rest);
-                continue;
-            }
-            if output.is_none() && Instant::now() >= retry {
-                retry = Instant::now() + Duration::from_secs(2);
-                output = Output::open().inspect_err(|error| println!("[Sound] {error}")).ok();
-            }
-            let Some(device) = output.as_mut() else { continue };
-            if let Err(error) = device.play(&sound) {
-                println!("[Sound] {error}");
-                output = None;
-            } else if packets % 1000 == 0 {
-                println!("[Sound] Inside Android: {device}");
-            }
-        }
+        play(socket, "Taken inside Android", || self.volume.factor())?;
         Ok(start.elapsed())
     }
 

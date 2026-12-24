@@ -2,12 +2,14 @@
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpStream};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::h264::{self, VIDEO_SIZE};
 use crate::input::{ON_ITS_SIDE, Android, Button, Input, Touch};
+use crate::inner;
 use crate::os::{self, Game};
 use crate::pictures::{self, Newest, SIZE};
 use crate::{pause, stopping};
@@ -44,6 +46,7 @@ fn session(game: &Game) -> io::Result<()> {
     let newest = Newest::default();
     let decoder = Decoder::start(phone.video.try_clone()?, &newest)?;
     let input = Input::start(game, Control(phone.control.try_clone()?))?;
+    let sound = Sound::start(phone.adb.clone());
     let result = pictures::show(game, &mut screen, &newest, |picture| Some(picture), |_| {
         let size = VIDEO_SIZE.load(Ordering::Acquire);
         game.turn(u8::from(ON_ITS_SIDE && size >> 16 > size & 0xffff));
@@ -51,12 +54,13 @@ fn session(game: &Game) -> io::Result<()> {
     });
     // The sockets first: they end the threads that wait for them.
     phone.disconnect();
-    drop((input, decoder));
+    drop((sound, input, decoder));
     println!("[USB] Disconnected");
     result
 }
 
 /// ADB for one phone.
+#[derive(Clone)]
 struct Tool {
     program: &'static str,
     serial: String,
@@ -95,6 +99,88 @@ impl Tool {
     }
 }
 
+impl Tool {
+    /// Starts scrcpy's server, which is on the phone already, and connects to it.
+    fn serve<T>(&self, options: &str, connect: impl FnOnce(u16, &mut Child) -> io::Result<T>) -> io::Result<(Child, u16, T)> {
+        // A name of its own: an earlier server may still be on its way out.
+        let id = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().subsec_nanos() & 0x7fff_ffff;
+        // ADB chooses a port that is free and says which one.
+        let port = self.ask(&["forward", "tcp:0", &format!("localabstract:scrcpy_{id:08x}")])?;
+        let port = port.parse().map_err(|_| io::Error::other("ADB gave no port"))?;
+        let launch = format!(
+            "CLASSPATH={ON_PHONE} app_process / com.genymobile.scrcpy.Server {VERSION} scid={id:08x} tunnel_forward=true {options} \
+             cleanup=false send_device_meta=false send_stream_meta=false send_dummy_byte=true send_frame_meta=true"
+        );
+        let mut server = self.command(&["shell", &launch]).stdout(Stdio::inherit()).stderr(Stdio::inherit()).spawn()?;
+        match connect(port, &mut server) {
+            Ok(sockets) => Ok((server, port, sockets)),
+            Err(error) => {
+                self.end(&mut server, port);
+                Err(error)
+            }
+        }
+    }
+
+    fn end(&self, server: &mut Child, port: u16) {
+        let _ = server.kill();
+        let _ = server.wait();
+        let _ = self.ask(&["forward", "--remove", &format!("tcp:{port}")]);
+    }
+}
+
+/// The phone's sound on the PC, from Android 11 on. The phone itself is silent
+/// meanwhile. A server of its own: without it, pictures and touch go on.
+struct Sound {
+    stop: Arc<AtomicBool>,
+    socket: Arc<Mutex<Option<TcpStream>>>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl Sound {
+    fn start(adb: Tool) -> Self {
+        let (stop, socket) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None::<TcpStream>)));
+        let (over, open) = (Arc::clone(&stop), Arc::clone(&socket));
+        let worker = thread::spawn(move || {
+            let mut failed = 0;
+            // Android 11 refuses while the phone is locked: later it can work.
+            while !over.load(Ordering::Acquire) && failed < 20 {
+                let start = Instant::now();
+                let options = "video=false control=false log_level=warn audio=true audio_source=output audio_codec=raw";
+                let result = adb.serve(options, |port, server| answer(port, server, || over.load(Ordering::Acquire))).and_then(|(mut server, port, sound)| {
+                    *open.lock().unwrap() = Some(sound.try_clone()?);
+                    // The phone may have gone between the two.
+                    let result = if over.load(Ordering::Acquire) { Ok(()) } else { inner::play(sound, "From the phone", || 1.0) };
+                    open.lock().unwrap().take();
+                    adb.end(&mut server, port);
+                    result
+                });
+                if over.load(Ordering::Acquire) {
+                    break;
+                }
+                failed = if start.elapsed().as_secs() > 30 { 0 } else { failed + 1 };
+                if failed < 2 {
+                    println!("[USB] No sound from the phone: {}", result.err().map_or("it ended".into(), |error| error.to_string()));
+                }
+                thread::park_timeout(Duration::from_secs(5));
+            }
+        });
+        Self { stop, socket, worker: Some(worker) }
+    }
+}
+
+impl Drop for Sound {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(socket) = self.socket.lock().unwrap().take() {
+            let _ = socket.shutdown(Shutdown::Both);
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
+            let _ = worker.join();
+        }
+    }
+}
+
 struct Phone {
     adb: Tool,
     server: Child,
@@ -106,33 +192,9 @@ struct Phone {
 impl Phone {
     fn start(adb: Tool) -> io::Result<Self> {
         adb.ask(&["push", SERVER, ON_PHONE])?;
-        // A name of its own: an earlier server may still be on its way out.
-        let id = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().subsec_nanos() & 0x7fff_ffff;
-        // ADB chooses a port that is free and says which one.
-        let port = adb.ask(&["forward", "tcp:0", &format!("localabstract:scrcpy_{id:08x}")])?;
-        let port = port.parse().map_err(|_| io::Error::other("ADB gave no port"))?;
-        let launch = format!(
-            "CLASSPATH={ON_PHONE} app_process / com.genymobile.scrcpy.Server {VERSION} scid={id:08x} tunnel_forward=true \
-             audio=false clipboard_autosync=false cleanup=false max_size={} max_fps=60 video_bit_rate=4000000 \
-             send_device_meta=false send_stream_meta=false send_dummy_byte=true send_frame_meta=true",
-            pictures::HEIGHT
-        );
-        let server = adb.command(&["shell", &launch]).stdout(Stdio::inherit()).stderr(Stdio::inherit()).spawn();
-        let connected = server.and_then(|mut server| match connect(port, &mut server) {
-            Ok(sockets) => Ok((server, sockets)),
-            Err(error) => {
-                let _ = server.kill();
-                let _ = server.wait();
-                Err(error)
-            }
-        });
-        match connected {
-            Ok((server, (video, control))) => Ok(Self { adb, server, port, video, control }),
-            Err(error) => {
-                let _ = adb.ask(&["forward", "--remove", &format!("tcp:{port}")]);
-                Err(error)
-            }
-        }
+        let options = format!("audio=false clipboard_autosync=false max_size={} max_fps=60 video_bit_rate=4000000", pictures::HEIGHT);
+        let (server, port, (video, control)) = adb.serve(&options, connect)?;
+        Ok(Self { adb, server, port, video, control })
     }
 
     fn working(&mut self) -> bool {
@@ -148,9 +210,7 @@ impl Phone {
 impl Drop for Phone {
     fn drop(&mut self) {
         self.disconnect();
-        let _ = self.server.kill();
-        let _ = self.server.wait();
-        let _ = self.adb.ask(&["forward", "--remove", &format!("tcp:{}", self.port)]);
+        self.adb.end(&mut self.server, self.port);
     }
 }
 

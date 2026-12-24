@@ -118,6 +118,9 @@ struct Told {
     cursor: Option<(bool, i32, i32, bool)>,
     large: bool,
     keys: Option<Instant>,
+    /// The receiver's count while Android is heard, and when it changed.
+    sung: (u32, Option<Instant>),
+    loud: bool,
 }
 
 static APP: OnceLock<App> = OnceLock::new();
@@ -335,6 +338,15 @@ impl App {
         let [x, y] = [&self.look[0], &self.look[1]].map(|look| look.swap(0, Relaxed));
         if x != 0 || y != 0 {
             emit(c"fruitbridge.look", &format!(r#"{{"x":{x},"y":{y}}}"#));
+        }
+        // For the car's radio, also with the phone put away.
+        let sung = self.screen.sung();
+        if told.sung.0 != sung {
+            told.sung = (sung, Some(Instant::now()));
+        }
+        let loud = told.sung.1.is_some_and(|at| at.elapsed() < Duration::from_millis(600));
+        if std::mem::replace(&mut told.loud, loud) != loud {
+            emit(c"fruitbridge.loud", if loud { r#"{"on":true}"# } else { r#"{"on":false}"# });
         }
         if !self.on(&self.visible) {
             return;
