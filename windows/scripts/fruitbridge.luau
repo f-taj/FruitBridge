@@ -12,7 +12,7 @@ local homeActions = {
 -- PengVIn paints Android itself, over the screen that shows these in the middle.
 local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
-local VERSION = "Windows preview 1"
+local VERSION = "0.2.0"
 local options = {
     {name="Physical Android", note="USB device", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
@@ -480,7 +480,7 @@ local function drawMenu(w, brightness)
         Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=if ready then ink else muted, max_width=width - 50})
         Draw.text(if option.call and ringing then "Put the phone away, or wait here" elseif ready then option.note else "Start Virtual Android first", left + 30, y + 59, {size=22, color=muted, max_width=width - 50})
     end
-    Draw.text("Default controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
+    Draw.text("Controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
         Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end

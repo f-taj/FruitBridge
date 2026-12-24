@@ -87,7 +87,7 @@ impl Places {
         let share = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
         Self {
             data: share.unwrap_or_else(|| home.join(".local/share")).join("fruitbridge"),
-            program: Path::new(host.mod_dir()).join("receiver/fruitbridge"),
+            program: program(host),
         }
     }
 
@@ -100,6 +100,53 @@ impl Places {
     fn folder(&self, name: &str, usual: &str) -> PathBuf {
         self.data.join(self.setting(name).unwrap_or_else(|| usual.into()))
     }
+}
+
+/// The receiver, which this library carries. Developers can put another one into the mod's folder.
+fn program(host: Host) -> PathBuf {
+    static OURS: &[u8] = include_bytes!(env!("FRUITBRIDGE_RECEIVER"));
+    let other = Path::new(host.mod_dir()).join("receiver/fruitbridge");
+    if other.is_file() {
+        return other;
+    }
+    let path = Path::new(host.data_dir()).join("receiver");
+    if let Err(error) = unpack(&path, OURS) {
+        host.log(LogLevel::Warn, &format!("FruitBridge: {}: {error}", path.display()));
+    }
+    path
+}
+
+/// Whole or not at all: an older one may still be running.
+fn unpack(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let ready = fs::metadata(path).is_ok_and(|file| file.permissions().mode() & 0o100 != 0) && fs::read(path).is_ok_and(|old| old == bytes);
+    if ready {
+        return Ok(());
+    }
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let new = path.with_extension(format!("new-{}", std::process::id()));
+    let result = fs::write(&new, bytes).and_then(|()| fs::set_permissions(&new, fs::Permissions::from_mode(0o700))).and_then(|()| fs::rename(&new, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    result
+}
+
+#[test]
+fn the_receiver_is_unpacked_whole_and_replaced() {
+    let folder = std::env::temp_dir().join(format!("fruitbridge-unpack-{}", std::process::id()));
+    let path = folder.join("data/receiver");
+    for bytes in [b"#!/bin/sh\nexit 7\n".as_slice(), b"#!/bin/sh\nexit 9\n"] {
+        unpack(&path, bytes).unwrap();
+        unpack(&path, bytes).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+    }
+    let code = std::process::Command::new(&path).status().unwrap().code();
+    fs::remove_dir_all(folder).unwrap();
+    assert_eq!(code, Some(9));
 }
 
 /// The folder that the game's mod and the receiver share.

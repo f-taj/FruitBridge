@@ -17,6 +17,4 @@ if [ "${3:-}" = test ]; then
     exec cargo test --target-dir "$work/target"
 fi
 cargo build --profile quick --target-dir "$work/target"
-(cd "$here/../receiver" && cargo build --release --target-dir "$work/receiver-target")
 echo "$work/target/quick/libfruitbridge.so"
-echo "$work/receiver-target/release/fruitbridge"
