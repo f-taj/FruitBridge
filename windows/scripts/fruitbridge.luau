@@ -79,7 +79,7 @@ local oldVise = {"VISE is too old", "FruitBridge needs a newer VISE.", "Update i
 local messages = {
     physical = {
         waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
-        missing = {"Setup required", "A file is missing next to FruitBridge.asi.", "Install the whole package again."},
+        missing = {"Setup required", "USB mode is not installed completely.", "See the installation guide."},
     },
     virtual = {
         waiting = {"Starting Android", "This takes about 20 seconds.", "The first time takes a minute."},

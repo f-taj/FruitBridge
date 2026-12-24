@@ -11,6 +11,7 @@ A first version for Windows ports with VISE. The Linux version stays at 0.1.7.
 - New: copy and paste between the PC and Android.
 - New: Android's notifications show in the game while the phone is put away.
 - New: calls and texts that other VISE mods send to the in-game phone reach Virtual Android. "Call me" in the menu asks for a call.
+- Minecraft and 12 other games use OpenGL in Virtual Android: with Vulkan, opening Minecraft again could freeze all of Android. An experimental setting brings Vulkan back.
 - An installer that keeps the previous version, and a setup that gets Google's Android files after you accept Google's terms.
 
 ## 0.1.7

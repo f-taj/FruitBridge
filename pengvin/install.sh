@@ -45,3 +45,4 @@ if [ -f "$state" ]; then
     sed -i 's/^fruitbridge = .*/fruitbridge = true/' "$state"
 fi
 echo "FruitBridge is installed. For Virtual Android run once: $mods/fruitbridge/setup-android.sh"
+echo "For a phone on USB run once: $mods/fruitbridge/setup-usb.sh"

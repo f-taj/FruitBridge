@@ -19,10 +19,9 @@ const ON_PHONE: &str = "/data/local/tmp/fruitbridge-server.jar";
 
 /// Connects again and again until the game ends.
 pub fn run(game: &Game) -> io::Result<()> {
-    let program = std::env::current_exe()?;
-    std::env::set_current_dir(program.parent().ok_or_else(|| io::Error::other("No program folder"))?)?;
+    std::env::set_current_dir(os::home()?)?;
     for tool in os::TOOLS.iter().chain(&[SERVER]) {
-        std::fs::metadata(tool)?;
+        std::fs::metadata(tool).map_err(|error| io::Error::new(error.kind(), format!("{tool} is missing: {error}")))?;
     }
     let mut last = String::new();
     while !stopping() {

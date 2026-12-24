@@ -65,6 +65,8 @@ Android en el teléfono del juego, en Windows. Usa tu propio teléfono por USB, 
 
 **Los avisos** muestran el texto de tus mensajes en el juego. Si transmites, pon `Notifications=0` en `plugins\FruitBridge\FruitBridge.ini`. El brillo también está ahí.
 
+**Minecraft y algunos otros juegos** usan OpenGL, porque Vulkan puede bloquear todo Android en el emulador. Para probar Vulkan, pon `GameVulkan=1` en `[Virtual]`, en el mismo archivo, e inicia Android otra vez (experimental).
+
 ## Qué no funciona todavía
 
 - El teléfono 3D no se pone de lado. Las apps horizontales se ven pequeñas; usa la ventana grande.

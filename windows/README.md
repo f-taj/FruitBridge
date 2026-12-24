@@ -65,6 +65,8 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 
 **Notifications** show the text of your messages in the game. If you stream, set `Notifications=0` in `plugins\FruitBridge\FruitBridge.ini`. Brightness is there too.
 
+**Minecraft and some other games** use OpenGL, because Vulkan can freeze all of Android in the emulator. To try Vulkan, put `GameVulkan=1` under `[Virtual]` in the same file and start Android again (experimental).
+
 ## What does not work yet
 
 - The 3D phone does not turn sideways. Landscape apps show small, or use the large window.

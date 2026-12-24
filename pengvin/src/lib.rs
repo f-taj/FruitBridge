@@ -72,6 +72,8 @@ pub struct App {
     phone: Mutex<Option<Option<[u64; 2]>>>,
     /// The player wants the 3D phone to turn, and it does.
     may_turn: AtomicBool,
+    /// Games in Virtual Android may use Vulkan: see the receiver's `games`.
+    vulkan: AtomicBool,
     turned: AtomicBool,
     /// Where the script wants that one: left, top, width and height
     /// on a screen 1080 high, how wide that screen is, and where the hint goes. Then the hint.
@@ -416,6 +418,15 @@ unsafe extern "C" fn change_turning(_: usize, _: pengvin_mod::config::ConfigId, 
     }
 }
 
+unsafe extern "C" fn change_vulkan(_: usize, _: pengvin_mod::config::ConfigId, on: bool) {
+    if let Some(app) = APP.get() {
+        app.vulkan.store(on, Relaxed);
+        if app.on(&app.emulated) {
+            app.input.send(Kind::Vulkan, on.into(), 0);
+        }
+    }
+}
+
 impl FruitBridge {
     /// The 3D phone turns like Android. Where that cannot be, a small window opens.
     fn turn_phone(&self) {
@@ -536,6 +547,7 @@ impl NativeMod for FruitBridge {
             sharp: Mutex::default(),
             phone: Mutex::default(),
             may_turn: AtomicBool::new(true),
+            vulkan: AtomicBool::new(false),
             turned: AtomicBool::new(false),
             place: Mutex::default(),
             microphone: Mutex::default(),
@@ -575,6 +587,14 @@ impl NativeMod for FruitBridge {
             true, Some(change_turning), 0,
         ) {
             self.app.may_turn.store(config.get_bool(id), Relaxed);
+        }
+        if let Some(id) = config.register_bool(
+            "game_vulkan",
+            "Vulkan for Android games (experimental)",
+            "For Minecraft and some other games in Virtual Android. It can freeze Android. Open the game again after a change.",
+            false, Some(change_vulkan), 0,
+        ) {
+            self.app.vulkan.store(config.get_bool(id), Relaxed);
         }
         match handset::install(host) {
             Ok(hook) => self.turning.lock().unwrap().hook = Some(hook),

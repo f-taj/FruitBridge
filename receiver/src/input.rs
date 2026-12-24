@@ -59,6 +59,8 @@ pub trait Android: Send + 'static {
     fn microphone(&mut self) {}
     /// Turns the screen by hand.
     fn turn(&mut self) {}
+    /// Whether games may use Vulkan.
+    fn vulkan(&mut self, _on: bool) {}
 }
 
 #[derive(Debug, PartialEq)]
@@ -206,6 +208,10 @@ impl<A: Android> Hands<A> {
             19 => {
                 self.lift()?;
                 self.android.turn();
+                return Ok(());
+            }
+            20 => {
+                self.android.vulkan(x != 0);
                 return Ok(());
             }
             4 => Button::Back,

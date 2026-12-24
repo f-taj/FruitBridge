@@ -25,7 +25,7 @@ pub const ADB: &str = "tools/scrcpy/adb";
 /// Any installed one.
 pub const FFMPEG: &str = "ffmpeg";
 pub const NOWHERE: &str = "/dev/null";
-/// What the package itself must bring.
+/// What `setup-usb.sh` must have brought.
 pub const TOOLS: &[&str] = &[ADB];
 /// A named pipe has one writer. The emulator waits for it when it opens one.
 pub const FEEDS: usize = 1;
@@ -65,6 +65,13 @@ pub fn quiet(command: &mut Command) -> &mut Command {
             Ok(())
         })
     }
+}
+
+/// FruitBridge's own folder: a mod for PengVIn brings no programs of others.
+pub fn home() -> io::Result<PathBuf> {
+    let share = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
+    let user = || std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"));
+    Ok(share.or_else(user).ok_or_else(|| io::Error::other("HOME is missing"))?.join("fruitbridge"))
 }
 
 fn runtime() -> io::Result<PathBuf> {
@@ -198,6 +205,24 @@ pub fn graphics() -> Vec<(&'static str, String)> {
         ("MESA_VK_DEVICE_SELECT", format!("{}:{}!", id("vendor"), id("device"))),
         ("MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE", "1".into()),
     ]
+}
+
+/// Here the mod sends its settings by itself.
+pub fn setting(_: &str) -> Option<String> {
+    None
+}
+
+/// The game's own graphics driver and its settings, which PengVIn gives to
+/// everything that it starts. They are made for the game: Android uses the PC's.
+pub fn unwanted() -> Vec<std::ffi::OsString> {
+    const DRIVER: [&str; 3] = ["VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES"];
+    let names = std::env::vars_os().map(|(name, _)| name);
+    names
+        .filter(|name| {
+            let name = name.to_string_lossy();
+            DRIVER.contains(&&*name) || ["RADV_", "radv_", "NVK_", "ACO_", "MESA_SHADER_CACHE_"].iter().any(|start| name.starts_with(start))
+        })
+        .collect()
 }
 
 /// Where the emulator reads a camera or the microphone.

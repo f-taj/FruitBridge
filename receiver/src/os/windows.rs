@@ -801,3 +801,21 @@ fn packets_arrive_whole_and_the_wait_ends() {
     drop(closer);
     assert!(waiting.join().unwrap());
 }
+
+/// The package brings the tools next to the program.
+pub fn home() -> io::Result<PathBuf> {
+    let program = std::env::current_exe()?;
+    program.parent().map(PathBuf::from).ok_or_else(|| io::Error::other("No program folder"))
+}
+
+/// Nothing in the environment is only for the game.
+pub fn unwanted() -> Vec<std::ffi::OsString> {
+    Vec::new()
+}
+
+/// From FruitBridge.ini, next to the program.
+pub fn setting(name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(home().ok()?.join("FruitBridge.ini")).ok()?;
+    let line = text.lines().filter_map(|line| line.split_once('=')).find(|(key, _)| key.trim().eq_ignore_ascii_case(name))?;
+    Some(line.1.trim().to_string())
+}

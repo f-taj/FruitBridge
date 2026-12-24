@@ -40,6 +40,7 @@ pub enum Kind {
     TextEnd,
     Microphone,
     Turn,
+    Vulkan,
 }
 
 #[derive(Default)]
@@ -157,7 +158,11 @@ pub fn supervise(host: Host, app: &crate::App) {
             continue;
         }
         let (sdk, home) = (places.folder("Sdk", "sdk"), places.folder("Home", "home"));
-        let installed = places.program.is_file() && (!emulator || sdk.join("emulator/emulator").is_file());
+        let installed = places.program.is_file() && if emulator {
+            sdk.join("emulator/emulator").is_file()
+        } else {
+            ["adb", "scrcpy-server"].iter().all(|tool| places.data.join("tools/scrcpy").join(tool).is_file())
+        };
         match installed.then(|| start(host, app, emulator, &sdk, &home)) {
             Some(Ok(new)) => {
                 running = Some(new);
@@ -188,6 +193,10 @@ fn start(host: Host, app: &crate::App, emulator: bool, sdk: &Path, home: &Path) 
     let started = host.programs().start(&words, Some(read.as_fd()), 0, true)?;
     host.log(LogLevel::Info, &format!("FruitBridge: receiver {} started", started.pid));
     *app.input.0.lock().unwrap() = Some(write);
+    // It waits there until Android has started.
+    if emulator && app.vulkan.load(Ordering::Relaxed) {
+        app.input.send(Kind::Vulkan, 1, 0);
+    }
     let ended = Arc::new(AtomicBool::new(false));
     let over = Arc::clone(&ended);
     let messages = Arc::clone(&app.messages);

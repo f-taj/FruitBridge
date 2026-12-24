@@ -4,6 +4,7 @@
 //! Everything that depends on the operating system is in `os`.
 mod camera;
 mod emulator;
+mod games;
 mod grpc;
 mod h264;
 mod input;

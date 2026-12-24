@@ -13,6 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::camera::Cameras;
+use crate::games::Games;
 use crate::grpc::{self, Client, Subscription};
 use crate::input::{Android, Button, Input, Message, Touch};
 use crate::mic::Mic;
@@ -59,6 +60,7 @@ struct Control {
     pad: Pad,
     mic: Option<Arc<Mic>>,
     turn: Arc<Turn>,
+    games: Arc<Games>,
     token: String,
     adb: PathBuf,
     /// Counts the calls, so that only the newest is ended.
@@ -167,6 +169,10 @@ impl Android for Control {
         self.turn.flip();
     }
 
+    fn vulkan(&mut self, on: bool) {
+        self.games.vulkan(on);
+    }
+
     fn message(&mut self, message: Message) {
         let _ = match message {
             Message::Text { from, text } => {
@@ -252,6 +258,7 @@ impl Emulator {
         let path = home.join("emulator.log");
         let log = fs::File::create(&path)?;
         let mut command = Command::new(sdk.join(os::EMULATOR));
+        os::unwanted().iter().for_each(|name| _ = command.env_remove(name));
         command
             .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-metrics"])
             .args(["-no-snapshot", "-no-boot-anim", "-gpu", "host", "-accel", "on"])
@@ -386,7 +393,10 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
     let turn = Turn::new(adb.clone());
+    let games = Games::new(adb.clone());
+    games.vulkan(os::setting("GameVulkan").as_deref() == Some("1"));
     let input = Input::start(game, Control {
+        games,
         turn: Arc::clone(&turn),
         client: Client::connect(GRPC_PORT, token)?,
         pad: Pad::new(adb.clone()),
