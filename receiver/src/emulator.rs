@@ -414,6 +414,8 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     // told again and again, so that nothing stays on after this program.
     let tell = game.teller();
     let (mut told, mut at) = ([0; 2], Instant::now());
+    // When the back camera was last in use.
+    let mut shared = None::<Instant>;
     pictures::show(game, &mut screen, &newest, |message| grpc::find_bytes(message, 4), |visible| {
         if !emulator.running() {
             return Err(io::Error::other("The emulator stopped. See emulator.log"));
@@ -424,6 +426,15 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
             if let Some(tell) = &tell {
                 tell(&format!("\u{1}{}{}", now[0], now[1]));
             }
+        }
+        // Apps close and open a camera again while they turn: wait a moment.
+        if cfg!(unix) && now[0] == 1 {
+            if shared.replace(Instant::now()).is_none() {
+                turn.camera(true);
+            }
+        } else if shared.is_some_and(|last| last.elapsed() > Duration::from_millis(2400)) {
+            shared = None;
+            turn.camera(false);
         }
         // Until now Android only got silence, whatever the emulator recorded.
         if mic.as_ref().is_some_and(|mic| mic.proved()) {

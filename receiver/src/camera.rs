@@ -98,7 +98,7 @@ impl Cameras {
     }
 
     /// Tells whether the phone is out, and returns the camera in use. With the
-    /// phone put away an app gets a plain picture.
+    /// phone put away the front one gives a plain picture.
     pub fn show(&self, visible: bool) -> Option<Lens> {
         self.shared.visible.store(visible, Ordering::Relaxed);
         self.shared.lens()
@@ -147,9 +147,10 @@ fn stream(shared: &Shared, feed: Feed) -> io::Result<()> {
     Ok(())
 }
 
-/// Looks at the game's window, only while a camera is open and the phone is out.
+/// Looks at the game's window, only while a camera is open. The back one shares the
+/// game also with the phone put away; the front one needs it in the character's hand.
 fn watch(shared: &Shared, window: &Window) {
-    let wanted = || shared.lens().filter(|_| shared.visible.load(Ordering::Relaxed) && !shared.stopped());
+    let wanted = || shared.lens().filter(|&lens| (lens == Lens::Back || shared.visible.load(Ordering::Relaxed)) && !shared.stopped());
     while !shared.stopped() {
         let Some(lens) = wanted() else {
             thread::sleep(Duration::from_millis(30));
@@ -158,7 +159,7 @@ fn watch(shared: &Shared, window: &Window) {
         // The mod needs a moment to point the game's camera.
         thread::sleep(Duration::from_millis(350));
         let mut count = 0u32;
-        let filmed = window.film(PICTURE, &mut |picture| {
+        let filmed = window.film(lens == Lens::Back, PICTURE, &mut |picture| {
             if let Some(picture) = picture {
                 count += 1;
                 *shared.picture.lock().unwrap() = Some((Instant::now(), Arc::new(picture.to_vec())));

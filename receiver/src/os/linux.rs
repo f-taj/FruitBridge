@@ -155,7 +155,7 @@ fn packet(bytes: &[u8; 16]) -> Packet {
 pub struct Window(PathBuf);
 
 impl Window {
-    pub fn film(&self, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
+    pub fn film(&self, _whole: bool, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
         let camera = Slots::open(&self.0, size, false)?;
         let (mut last, mut picture) = (0, vec![0; size]);
         camera.newer(&mut last, &mut picture); // An old one, from an earlier use.

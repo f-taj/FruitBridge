@@ -53,13 +53,13 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 | Volume and playback keys, also with the phone put away | Yes | Yes |
 | Sound on the PC | Yes | No, it stays on the phone |
 | Large window, keyboard and controller | Yes | No |
-| Cameras: the back one shows what is ahead of your character, the front one shows your character | Yes | No |
+| Cameras: the back one shares the game's picture, the front one shows your character | Yes | No |
 | PC microphone | Yes | No |
 | Copy and paste with the PC | Yes | No |
 | Android's notifications in the game | Yes | No |
 | Calls and texts that other VISE mods send to the in-game phone | Yes | No |
 
-**Cameras.** Open any camera or video call app. The game's camera turns by itself and Android moves to the right side of the screen. Look around with the mouse while the touch cursor is off. Leave the app to go back.
+**Cameras.** Open any camera or video call app. The back camera shares the game as you see it. With the front one, the game's camera turns to your character and Android moves to the right side of the screen. Leave the app to go back.
 
 **Microphone.** It is always off at the start. While it is on, **MIC ON** stays on the screen, also with the phone put away.
 

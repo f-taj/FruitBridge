@@ -6,7 +6,7 @@ A first version for Windows ports with VISE. The Linux version stays at 0.1.7.
 
 - Your phone over USB, or Virtual Android, on the 3D phone: picture, touch, volume and playback keys.
 - Large window (F12) for Virtual Android with keyboard, mouse and controller.
-- Cameras: the front one shows your character, the back one what is ahead. Look around with the mouse or the right stick.
+- Cameras: the front one shows your character, the back one shares the game's picture.
 - PC microphone (F5), off until you turn it on. The emulator cannot open it by itself.
 - New: copy and paste between the PC and Android.
 - New: Android's notifications show in the game while the phone is put away.

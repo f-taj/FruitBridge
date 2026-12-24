@@ -172,15 +172,17 @@ impl Window {
         search.1
     }
 
-    /// Hands over raw RGBA pictures of a part of the window, and of nothing in
-    /// front of it, until it is told to stop.
-    pub fn film(&self, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
+    /// Hands over raw RGBA pictures of the window, and of nothing in front of it,
+    /// until it is told to stop: the whole one with black bars, or the character.
+    pub fn film(&self, whole: bool, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
         let (window, across, down) = self.find().ok_or_else(|| io::Error::other("The game has no window"))?;
-        let ([x, y, w, h], (width, height)) = (crop(across, down), SHOWN);
+        let ([x, y, w, h], (width, height)) = (if whole { [0, 0, across, down] } else { crop(across, down, false) }, SHOWN);
+        // As large as fits. The picture's format wants even numbers.
+        let (wide, high) = if whole { (width.min(height * w / h) & !1, height.min(width * h / w) & !1) } else { (width, height) };
         let mut command = Command::new(FFMPEG);
         let source = format!(
             "gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=30:crop_left={x}:crop_top={y}:crop_right={}:crop_bottom={}\
-             :width={width}:height={height}:resize_mode=scale:scale_mode=bicubic,hwdownload,format=bgra,format=rgba",
+             :width={wide}:height={high}:resize_mode=scale:scale_mode=bicubic,hwdownload,format=bgra,format=rgba,pad={width}:{height}:-1:-1",
             across - x - w,
             down - y - h
         );

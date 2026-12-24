@@ -15,18 +15,26 @@ use crate::os::Family;
 const READ: &str = "dumpsys window displays | grep -m1 -oE 'mCurrentRotation=ROTATION_[0-9]+'";
 const RELEASE: &str = "cmd window fixed-to-user-rotation default; cmd window user-rotation free";
 
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Forced {
+    #[default]
+    No,
+    Player,
+    Camera,
+}
+
 pub struct Turn {
     adb: PathBuf,
     /// Quarter turns: 1 and 3 are landscape.
     now: AtomicU8,
-    /// Whether the player chose it, against the app.
-    forced: Mutex<bool>,
+    /// Who chose it, against the app.
+    forced: Mutex<Forced>,
     released: AtomicBool,
 }
 
 impl Turn {
     pub fn new(adb: PathBuf) -> Arc<Self> {
-        Arc::new(Self { adb, now: AtomicU8::new(0), forced: Mutex::new(false), released: AtomicBool::new(false) })
+        Arc::new(Self { adb, now: AtomicU8::new(0), forced: Mutex::default(), released: AtomicBool::new(false) })
     }
 
     pub fn now(&self) -> u8 {
@@ -53,14 +61,39 @@ impl Turn {
             let Ok(mut forced) = this.forced.try_lock() else { return };
             this.run(READ);
             let before = this.now() & 1;
-            if std::mem::take(&mut *forced) {
+            if std::mem::take(&mut *forced) != Forced::No {
                 this.run(&format!("{RELEASE}; sleep .7; {READ}"));
                 if this.now() & 1 != before {
                     return;
                 }
             }
-            *forced = true;
-            this.run(&format!("cmd window user-rotation lock {}; cmd window fixed-to-user-rotation enabled; sleep .2; {READ}", 1 - before));
+            *forced = Forced::Player;
+            this.force(1 - before);
+        });
+    }
+
+    fn force(&self, turn: u8) {
+        self.run(&format!("cmd window user-rotation lock {turn}; cmd window fixed-to-user-rotation enabled; sleep .2; {READ}"));
+    }
+
+    /// Landscape while an app uses the back camera, which shares the wide picture of
+    /// the game: tiny on an upright screen. The player can still turn it by hand.
+    pub fn camera(self: &Arc<Self>, open: bool) {
+        let this = Arc::clone(self);
+        thread::spawn(move || {
+            let mut forced = this.forced.lock().unwrap();
+            if !open {
+                if *forced == Forced::Camera {
+                    *forced = Forced::No;
+                    this.run(&format!("{RELEASE}; sleep .7; {READ}"));
+                }
+                return;
+            }
+            this.run(READ);
+            if *forced == Forced::No && this.now() & 1 == 0 {
+                *forced = Forced::Camera;
+                this.force(1);
+            }
         });
     }
 }

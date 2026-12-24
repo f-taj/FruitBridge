@@ -12,13 +12,15 @@ pub const SIZE: usize = WIDTH * HEIGHT * 4;
 /// shows its left 3:4 part. That part is all we fill.
 pub const SHOWN: (u32, u32) = (360, 480);
 
-/// The part of the game's picture that a camera films. The mod draws Android at
-/// the right edge meanwhile; this stays clear of it.
-pub fn crop(width: u32, height: u32) -> [u32; 4] {
+/// The part of the game's picture that the front camera films. The mod draws
+/// Android at the right edge meanwhile; this stays clear of it. `wide`: Android
+/// is in landscape. The back camera shares the whole picture.
+pub fn crop(width: u32, height: u32, wide: bool) -> [u32; 4] {
+    let shape = if wide { (SHOWN.1, SHOWN.0) } else { SHOWN };
     let android = height * 84 / 100 * WIDTH as u32 / HEIGHT as u32;
     let free = width.saturating_sub(android + height * 2 / 100).max(64);
-    let across = free.min(height * SHOWN.0 / SHOWN.1);
-    let down = (across * SHOWN.1 / SHOWN.0).min(height);
+    let across = free.min(height * shape.0 / shape.1);
+    let down = (across * shape.1 / shape.0).min(height);
     [((width - across.min(width)) / 2).min(free - across), (height - down) / 2, across, down]
 }
 
@@ -153,10 +155,12 @@ pub mod slots {
 #[test]
 fn the_picture_stays_clear_of_android() {
     for (width, height) in [(1920, 1080), (2560, 1440), (1920, 1200), (3440, 1440), (1280, 800), (1024, 768), (640, 480)] {
-        let [x, y, w, h] = crop(width, height);
         let android = height * 84 / 100 * 576 / 1024;
+        let [x, y, w, h] = crop(width, height, true);
+        assert!(x + w + android <= width && y + h <= height && (w as f32 * 0.75 / h as f32 - 1.0).abs() < 0.02, "{width}x{height}: {x} {y} {w} {h}");
+        let [x, y, w, h] = crop(width, height, false);
         assert!(x + w + android <= width && y + h <= height, "{width}x{height}: {x} {y} {w} {h}");
         assert!((w as f32 / h as f32 - 0.75).abs() < 0.02, "{width}x{height}: {w}x{h}");
     }
-    assert_eq!(crop(2560, 1440), [740, 0, 1080, 1440]); // The middle, when there is room.
+    assert_eq!(crop(2560, 1440, false), [740, 0, 1080, 1440]); // The middle, when there is room.
 }

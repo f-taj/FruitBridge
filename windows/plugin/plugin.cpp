@@ -32,7 +32,7 @@ static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's 
 vise_gameui_api_v1 ui;
 HANDLE quit;
 HANDLE notes = INVALID_HANDLE_VALUE; // Android's notifications arrive here.
-std::atomic<bool> filming{}; // An app uses a camera: Android is drawn on the game's own screen.
+std::atomic<bool> filming{}; // An app uses the front camera: Android is drawn on the game's own screen.
 std::thread receiver_thread, reader_thread;
 std::filesystem::path folder;
 
@@ -141,7 +141,6 @@ void supervise() {
             let_go = true;
             WaitForSingleObject(quit, 100); // Until the reader has noticed.
             switching = filming = false;
-            touch::look(false);
             retry = alive ? 0 : GetTickCount64() + (emulator ? 10000 : 3000);
         }
         switching = false;
@@ -306,8 +305,7 @@ void hear() {
         if (!wanted || !emulated) continue;
         // Which camera and whether the microphone is in use, again and again while one is.
         if (text[0] == 1 && size == 3 && text[1] >= '0' && text[1] <= '2' && text[2] >= '0' && text[2] <= '3') {
-            filming = text[1] != '0';
-            touch::look(text[1] == '1');
+            filming = text[1] == '2'; // The back one shares the game as it is.
             emit("fruitbridge.live", std::format("{{\"lens\":{},\"mic\":{}}}", text[1], text[2]));
             continue;
         }
@@ -320,8 +318,6 @@ void hear() {
 
 void VISE_CALL tick(void*, double) {
     hear();
-    if (const int x = touch::look_x.exchange(0), y = touch::look_y.exchange(0); x || y)
-        emit("fruitbridge.look", std::format("{{\"x\":{},\"y\":{}}}", x, y));
     if (static bool once; !once) {
         once = true;
         log(VISE_LOG_INFO, std::format("FruitBridge: mouse readers filtered: {}", touch::filter()));
@@ -381,7 +377,6 @@ void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
 }
 void VISE_CALL closed(void*, vise_str_view_t, vise_str_view_t) {
     visible = false;
-    touch::look(false);
     ResetEvent(shown_event);
     touch::set(false);
 }

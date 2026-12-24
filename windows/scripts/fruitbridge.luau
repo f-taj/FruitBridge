@@ -259,26 +259,20 @@ local function endFilm()
     vise.log("FruitBridge: camera closed")
 end
 -- Android stands at the right edge meanwhile. The receiver films the rest: both
--- must agree on this shape (camera.rs).
+-- must agree on this shape (`crop` in meeting.rs).
 local function filmPlace(w, h)
     local height = h * .84
     return w - height * 576 / 1024 - h * .012, h * .08, height * 576 / 1024, height
 end
-local function filmShift(w, h)
+local function filmShift(w, h, wide)
     local free = w - h * .84 * 576 / 1024 - h * .02
-    local across = math.min(free, h * 3 / 4)
+    local across = math.min(free, if wide then h * 4 / 3 else h * 3 / 4)
     local x = math.min((w - across) / 2, free - across)
     return (w / 2 - (x + across / 2)) / (h / 2)
 end
--- With the phone out the game does not look around: these come from the plugin.
-vise.events.on("fruitbridge.look", function(p)
-    if not film or film.lens ~= 1 or type(p) ~= "table" then return end
-    film.turn -= math.clamp(tonumber(p.x) or 0, -400, 400) * .0022
-    film.pitch = math.clamp(film.pitch - math.clamp(tonumber(p.y) or 0, -400, 400) * .0022, -1.2, 1.2)
-end)
+-- Only for the front camera. The back one shares the game as it is.
 local function updateFilm(s, lens, dt)
-    if film and film.lens ~= lens then endFilm() end
-    if lens == 0 then return end
+    if lens ~= 2 then endFilm(); return end
     local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
     if not ped or not vise.native.handle_valid(ped) then endFilm(); return end
     local rx, ry, rz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
@@ -287,19 +281,17 @@ local function updateFilm(s, lens, dt)
     local length = if fx then math.sqrt(fx*fx + fy*fy) else 0
     if not x or not rx or length < .1 then endFilm(); return end
     fx, fy = fx/length, fy/length
-    local front = lens == 2
-    local f = film or {lens=lens, ped=ped, pitch=0, turn=0, shift=0}
+    local f = film or {ped=ped, shift=0}
     if f.failed then return end
     -- Relative to the character: right, ahead and up. Only slow changes of
     -- posture are followed; the engine carries the camera along.
     local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz}
     f.at = f.at or now
     for key, value in now do f.at[key] += (value-f.at[key])*math.min(1, dt*2.5) end
-    local at, fov = f.at, if front then 40 else 50
-    local facing = if front then math.atan2(fx, -fy) else math.atan2(-fx, fy)
+    local at = f.at
     if not f.cam then
         local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
-            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*.54, y + fy*.54, z, 0, 0, facing, fov, true, 2)
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*.54, y + fy*.54, z, 0, 0, math.atan2(fx, -fy), 40, true, 2)
         film = f
         if not cam or cam == 0 or cam == -1 then
             f.failed = true
@@ -308,26 +300,14 @@ local function updateFilm(s, lens, dt)
         end
         f.cam = cam
     end
-    if front then
-        -- Nearer than this the lens can end up inside the head while walking.
-        -- Slightly above the eyes, the hand with the phone stays out of the picture.
-        local reach = .54
-        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, at.right - .04, at.ahead + reach, at.up + .07, true)
-        -- Aiming to the character's left moves the face left on the screen.
-        invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped,
-            at.right - f.shift*math.tan(math.rad(20))*reach, at.ahead, at.up, true)
-        lookAtLens(f, ped, at.right - .04, at.ahead + reach, at.up + .07)
-    else
-        -- The back camera looks around with the mouse or the right stick, unless
-        -- those belong to Android, and turns with the character.
-        if not s.large and vise.input.pad_connected() then
-            f.turn -= vise.input.pad_axis("RX") * dt * 2
-            f.pitch = math.clamp(f.pitch + vise.input.pad_axis("RY") * dt * 1.5, -1.2, 1.2)
-        end
-        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped,
-            at.right - math.sin(f.turn)*.5, at.ahead + math.cos(f.turn)*.5, at.up + .05, true)
-        invoke("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", f.cam, f.pitch, 0, facing + f.turn, 2, false)
-    end
+    -- Nearer than this the lens can end up inside the head while walking.
+    -- Slightly above the eyes, the hand with the phone stays out of the picture.
+    local reach = .54
+    invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, at.right - .04, at.ahead + reach, at.up + .07, true)
+    -- Aiming to the character's left moves the face left on the screen.
+    invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped,
+        at.right - f.shift*math.tan(math.rad(20))*reach, at.ahead, at.up, true)
+    lookAtLens(f, ped, at.right - .04, at.ahead + reach, at.up + .07)
     if not f.shown then
         invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", f.cam, true)
         invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
@@ -336,7 +316,7 @@ local function updateFilm(s, lens, dt)
             f.hidden = s.entity
             invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", f.hidden, false)
         end
-        vise.log("FruitBridge: " .. (if front then "front" else "back") .. " camera opened")
+        vise.log("FruitBridge: front camera opened")
     end
 end
 
@@ -428,7 +408,7 @@ end
 local function drawLarge(s)
     local w = screenSize()
     local wide = s.turn == 1 or s.turn == 3
-    if film then film.shift = filmShift(w, 1080) end
+    if film then film.shift = filmShift(w, 1080, wide) end
     local height = 1000
     local width = height * s.picture.width / s.picture.height
     local x, y = (w - width) / 2, 30

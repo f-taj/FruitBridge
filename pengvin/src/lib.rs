@@ -88,7 +88,6 @@ pub struct App {
     y: AtomicI32,
     /// Buttons of the mouse at the last look.
     buttons: AtomicU8,
-    look: [AtomicI32; 2],
     /// Presses that the game never saw: it must not see their ends either.
     kept: [AtomicBool; 256],
     pad: Mutex<[i32; 7]>,
@@ -164,9 +163,9 @@ impl App {
         self.turn() & 1 == 1 && !self.on(&self.turned)
     }
 
-    /// Android is on the game's own screen too: large, or beside what a camera films.
+    /// Android is on the game's own screen too: large, or beside the character for the front camera.
     fn own_window(&self) -> bool {
-        self.on(&self.large) || self.lens.load(Relaxed) != 0 || self.beside()
+        self.on(&self.large) || self.lens.load(Relaxed) == 2 || self.beside()
     }
 
     fn usable(&self) -> bool {
@@ -274,10 +273,6 @@ impl App {
             self.set_cursor(false);
         }
         let mut told = self.told.lock().unwrap();
-        let [x, y] = [&self.look[0], &self.look[1]].map(|look| look.swap(0, Relaxed));
-        if x != 0 || y != 0 {
-            emit(c"fruitbridge.look", &format!(r#"{{"x":{x},"y":{y}}}"#));
-        }
         let cursor = (self.on(&self.cursor), self.x.load(Relaxed), self.y.load(Relaxed), self.on(&self.held));
         if told.cursor.is_none_or(|old| old != cursor && (old.0 || cursor.0)) {
             told.cursor = Some(cursor);
@@ -552,7 +547,6 @@ impl NativeMod for FruitBridge {
             x: AtomicI32::new(WIDTH as i32 / 2),
             y: AtomicI32::new(HEIGHT as i32 / 2),
             buttons: AtomicU8::new(0),
-            look: [const { AtomicI32::new(0) }; 2],
             kept: [const { AtomicBool::new(false) }; 256],
             pad: Mutex::default(),
             told: Mutex::default(),
@@ -596,7 +590,10 @@ impl NativeMod for FruitBridge {
             app.host.input().block_title(BLOCK_KEYBOARD | BLOCK_MOUSE | BLOCK_ALL_PAD);
         }
         self.turn_phone();
-        self.film.lock().unwrap().tick(app.host, app.lens.load(Relaxed), &app.camera);
+        // The front camera needs the phone in the hand. The back one goes on sharing the game.
+        let lens = app.lens.load(Relaxed);
+        let lens = if lens == 2 && !app.on(&app.visible) { 0 } else { lens };
+        self.film.lock().unwrap().tick(app.host, lens, app.screen.turned(), &app.camera);
     }
 
     fn overlay(&self, surface: &Overlay) {
@@ -640,11 +637,6 @@ impl NativeMod for FruitBridge {
         let app = self.app;
         let before = app.buttons.swap(buttons, Relaxed);
         if !app.on(&app.cursor) {
-            // Android's back camera looks around with the mouse. The game may have it too.
-            if app.lens.load(Relaxed) == 1 && app.on(&app.visible) {
-                app.look[0].fetch_add(dx, Relaxed);
-                app.look[1].fetch_add(dy, Relaxed);
-            }
             return false;
         }
         // The cursor lives in the upright picture, but moves as the player sees it.

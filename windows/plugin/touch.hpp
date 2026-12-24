@@ -166,20 +166,7 @@ inline bool focused() {
     return pid == GetCurrentProcessId();
 }
 
-// While Android's back camera films, the mouse turns the game's camera: the game
-// does not read the mouse with the phone out. Nothing is taken from anybody.
-inline std::atomic<bool> looking{};
-inline std::atomic<int> look_x{}, look_y{};
-inline void look(bool value) {
-    if (looking.exchange(value) != value && changed) SetEvent(changed);
-}
-
 inline LRESULT CALLBACK hook(int code, WPARAM message, LPARAM data) {
-    if (code == HC_ACTION && looking && !on && message == WM_MOUSEMOVE) {
-        const auto& at = reinterpret_cast<const MSLLHOOKSTRUCT*>(data)->pt;
-        POINT was{};
-        if (focused() && GetCursorPos(&was)) { look_x += at.x - was.x; look_y += at.y - was.y; }
-    }
     if (code == HC_ACTION && on) {
         const auto& mouse = *reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
         POINT at{};
@@ -209,10 +196,10 @@ inline void listen() {
         if (result == WAIT_OBJECT_0) break;
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {}
-        if ((on || looking) && !installed) {
+        if (on && !installed) {
             installed = SetWindowsHookExW(WH_MOUSE_LL, hook, GetModuleHandleW(nullptr), 0);
-            if (!installed) on = looking = false;
-        } else if (!on && !looking && installed) {
+            if (!installed) on = false;
+        } else if (!on && installed) {
             UnhookWindowsHookEx(installed);
             installed = nullptr;
         }

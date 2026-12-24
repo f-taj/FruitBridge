@@ -53,13 +53,13 @@ Android en el teléfono del juego, en Windows. Usa tu propio teléfono por USB, 
 | Teclas de volumen y música, también con el teléfono guardado | Sí | Sí |
 | Sonido en el PC | Sí | No, suena en el teléfono |
 | Ventana grande, teclado y mando | Sí | No |
-| Cámaras: la trasera muestra lo que tu personaje tiene delante; la frontal, a tu personaje | Sí | No |
+| Cámaras: la trasera comparte la pantalla del juego; la frontal muestra a tu personaje | Sí | No |
 | Micrófono del PC | Sí | No |
 | Copiar y pegar con el PC | Sí | No |
 | Avisos de Android en el juego | Sí | No |
 | Llamadas y SMS que otros mods de VISE mandan al teléfono del juego | Sí | No |
 
-**Cámaras.** Abre cualquier app de cámara o videollamada. La cámara del juego gira sola y Android pasa al lado derecho de la pantalla. Mira alrededor con el ratón mientras el cursor táctil está apagado. Sal de la app para volver.
+**Cámaras.** Abre cualquier app de cámara o videollamada. La trasera comparte el juego tal como lo ves. Con la frontal, la cámara del juego gira hacia tu personaje y Android pasa al lado derecho de la pantalla. Sal de la app para volver.
 
 **Micrófono.** Siempre empieza apagado. Mientras está encendido, se ve **MIC ON** en la pantalla, también con el teléfono guardado.
 
