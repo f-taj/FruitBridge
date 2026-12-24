@@ -1,5 +1,6 @@
 //! Plays Android's sound on the PC's usual output. The emulator sends the
 //! sound over its local port and opens no audio device itself.
+use std::fmt;
 use std::io;
 use std::time::{Duration, Instant};
 
@@ -8,11 +9,16 @@ use crate::os::Speaker;
 
 pub const RATE: u32 = 48_000;
 pub const BYTES_PER_MS: usize = RATE as usize * 4 / 1000;
-/// Collected before playing, and kept, so a late packet is not heard.
-const START: usize = 80 * BYTES_PER_MS;
+/// Collected before playing, and kept, so a late packet is not heard. Each time
+/// that this was not enough it becomes more: how late packets are depends on the PC.
+const START: usize = 50 * BYTES_PER_MS;
+const MORE: usize = 20 * BYTES_PER_MS;
+const MOST: usize = 130 * BYTES_PER_MS;
+/// No packets for this long: Android was silent, and nothing was late.
+const PAUSE: Duration = Duration::from_millis(300);
 /// More than this waiting means that the sound is late: the newest is dropped
 /// until only the usual amount waits, so it is not late for long.
-const LATE: usize = 240 * BYTES_PER_MS;
+const LATE: usize = 260 * BYTES_PER_MS;
 
 /// Android's clock and the sound card's are never the same. This changes the
 /// speed by up to 1 % to keep the same amount of sound waiting. In use it is a
@@ -22,17 +28,19 @@ struct Pace {
     before: [[f32; 2]; 3],
     at: f64,
     waiting: f64,
+    /// The amount to keep.
+    keep: usize,
 }
 
 impl Pace {
     fn new() -> Self {
-        Self { before: [[0.0; 2]; 3], at: 0.0, waiting: START as f64 }
+        Self { before: [[0.0; 2]; 3], at: 0.0, waiting: START as f64, keep: START }
     }
 
     /// Takes 16 bit stereo, and how many bytes wait to be played.
     fn fit(&mut self, sound: &[u8], waiting: usize) -> Vec<u8> {
         self.waiting += (waiting as f64 - self.waiting) * 0.02;
-        let step = 1.0 + (self.waiting / START as f64 - 1.0).clamp(-1.0, 1.0) * 0.01;
+        let step = 1.0 + (self.waiting / self.keep as f64 - 1.0).clamp(-1.0, 1.0) * 0.01;
         let sample = |b: &[u8]| f32::from(i16::from_le_bytes([b[0], b[1]]));
         let mut frames = self.before.to_vec();
         frames.extend(sound.chunks_exact(4).map(|f| [sample(f), sample(&f[2..])]));
@@ -61,11 +69,11 @@ fn cuts(sound: &[u8]) -> u32 {
 }
 
 /// Whether sound is dropped now, for how much is waiting.
-fn catch_up(late: bool, waiting: usize) -> bool {
-    waiting > if late { START } else { LATE }
+fn catch_up(late: bool, waiting: usize, keep: usize) -> bool {
+    waiting > if late { keep } else { LATE }
 }
 
-struct Output {
+pub struct Output {
     speaker: Speaker,
     /// Collected here until there is enough to begin.
     first: Option<Vec<u8>>,
@@ -73,31 +81,51 @@ struct Output {
     late: bool,
     /// How often everything was played before more came.
     empty: u32,
+    /// When there was sound last, unless it was left out on purpose since.
+    last: Option<Instant>,
+}
+
+impl fmt::Display for Output {
+    fn fmt(&self, to: &mut fmt::Formatter) -> fmt::Result {
+        let ms = |bytes: f64| bytes / BYTES_PER_MS as f64;
+        write!(to, "ran empty {} times, {:.0} of {:.0} ms waiting", self.empty, ms(self.pace.waiting), ms(self.pace.keep as f64))
+    }
 }
 
 impl Output {
-    fn open() -> io::Result<Self> {
-        Ok(Self { speaker: Speaker::open()?, first: Some(Vec::new()), pace: Pace::new(), late: false, empty: 0 })
+    pub fn open() -> io::Result<Self> {
+        Ok(Self { speaker: Speaker::open()?, first: Some(Vec::new()), pace: Pace::new(), late: false, empty: 0, last: None })
+    }
+
+    /// What comes now is silence and is not played.
+    pub fn rest(&mut self) {
+        self.last = None;
     }
 
     /// Returns false for sound that was dropped because too much was waiting.
-    fn play(&mut self, sound: &[u8]) -> io::Result<bool> {
+    pub fn play(&mut self, sound: &[u8]) -> io::Result<bool> {
         let waiting = self.speaker.waiting();
         if self.first.is_none() && waiting == 0 {
-            self.empty += 1;
+            if self.last.is_some_and(|last| last.elapsed() < PAUSE) {
+                self.empty += 1;
+                self.pace.keep = (self.pace.keep + MORE).min(MOST);
+            }
+            self.pace.waiting = self.pace.keep as f64;
             self.first = Some(Vec::new());
         }
-        self.late = catch_up(self.late, waiting);
+        self.last = Some(Instant::now());
+        let keep = self.pace.keep;
+        self.late = catch_up(self.late, waiting, keep);
         if self.late {
-            self.pace.waiting = START as f64;
+            self.pace.waiting = keep as f64;
             return Ok(false);
         }
         // While it collects, there is nothing to adjust to.
-        let sound = self.pace.fit(sound, if self.first.is_some() { START } else { waiting });
+        let sound = self.pace.fit(sound, if self.first.is_some() { keep } else { waiting });
         let ready = match self.first.take() {
             Some(mut first) => {
                 first.extend(sound);
-                if first.len() < START {
+                if first.len() < keep {
                     self.first = Some(first);
                     return Ok(true);
                 }
@@ -147,9 +175,7 @@ pub fn start(port: u16, token: String) -> Subscription {
         }
         if packets % 2000 == 0 {
             println!(
-                "[Sound] {packets} packets, {dropped} dropped, ran empty {} times, {:.0} ms waiting, {cut} cuts by Android",
-                device.empty,
-                device.pace.waiting / BYTES_PER_MS as f64
+                "[Sound] {packets} packets, {dropped} dropped, {device}, {cut} cuts by Android"
             );
         }
     })
@@ -178,6 +204,6 @@ fn the_pace_changes_without_breaking_the_sound() {
 #[test]
 fn late_sound_catches_up_at_once() {
     let ms = |ms: usize| ms * BYTES_PER_MS;
-    assert!(!catch_up(false, ms(200)) && catch_up(false, ms(300)));
-    assert!(catch_up(true, ms(200)) && !catch_up(true, ms(70)));
+    assert!(!catch_up(false, ms(200), START) && catch_up(false, ms(300), START));
+    assert!(catch_up(true, ms(200), START) && !catch_up(true, ms(40), START));
 }

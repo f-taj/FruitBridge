@@ -96,6 +96,8 @@ if [ ! -e "$avd" ]; then
     done
 fi
 
+sh "$(dirname "$0")/setup-usb.sh" || echo "Sound will have more delay until setup-usb.sh has worked."
+
 for tool in ffmpeg parec pacat; do command -v $tool >/dev/null || echo "Missing: $tool. Sound, cameras or USB phones need it."; done
 command -v wl-copy >/dev/null || command -v xclip >/dev/null || echo "Missing: wl-clipboard (or xclip on X11). Copy and paste need it."
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then

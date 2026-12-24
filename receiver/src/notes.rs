@@ -2,7 +2,7 @@
 //! Android logs every new one. Its text is then read once: nothing is polled.
 //! The texts are private: they never go into our own log.
 use std::collections::HashSet;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
@@ -19,6 +19,17 @@ pub fn shell(adb: &Path, line: &str) -> Command {
     command.stdin(Stdio::null()).stderr(Stdio::null());
     os::quiet(&mut command);
     command
+}
+
+/// Anything else that ADB does with our Android. Returns what it answers.
+pub fn tool(adb: &Path, args: &[&str]) -> io::Result<String> {
+    let mut command = Command::new(adb);
+    command.args(["-s", "emulator-5584"]).args(args).envs(os::PRIVATE_ADB).stdin(Stdio::null());
+    let output = os::quiet(&mut command).output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]

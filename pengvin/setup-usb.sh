@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Prepares the USB mode of FruitBridge on Linux: ADB and scrcpy's server, from
-# scrcpy's official release. What FruitBridge 0.1 had is used again, and never changed.
+# Gets ADB and scrcpy's server, from scrcpy's official release. A phone on USB needs
+# both. Virtual Android needs the server for sound with less delay. What FruitBridge 0.1 had is used again, and never changed.
 #   setup-usb.sh [scrcpy-linux-x86_64-v5.1.tar.gz]
 set -eu
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -14,7 +14,7 @@ fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || fail "Run this as your usual user, not as root."
 [ "$(uname -m)" = x86_64 ] || fail "This is only for an x86_64 PC."
 command -v ffmpeg >/dev/null || echo "Install ffmpeg too: the USB mode needs it."
-if [ -x "$to/adb" ] && [ -f "$to/scrcpy-server" ]; then echo "The USB mode is ready."; exit; fi
+if [ -x "$to/adb" ] && [ -f "$to/scrcpy-server" ]; then echo "The tools of scrcpy are ready."; exit; fi
 
 umask 077
 mkdir -p "$own/tools"
@@ -43,4 +43,4 @@ cp -L "$from/adb" "$from/scrcpy-server" "$work/scrcpy/"
 chmod 755 "$work/scrcpy/adb"
 rm -rf "$to"
 mv "$work/scrcpy" "$to"
-echo "The USB mode is ready."
+echo "The tools of scrcpy are ready."

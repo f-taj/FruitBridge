@@ -13,9 +13,9 @@ use crate::pictures::{self, Newest, SIZE};
 use crate::{pause, stopping};
 
 /// Must be the version of the server in the package: it accepts no other.
-const VERSION: &str = "5.1";
-const SERVER: &str = "tools/scrcpy/scrcpy-server";
-const ON_PHONE: &str = "/data/local/tmp/fruitbridge-server.jar";
+pub const VERSION: &str = "5.1";
+pub const SERVER: &str = "tools/scrcpy/scrcpy-server";
+pub const ON_PHONE: &str = "/data/local/tmp/fruitbridge-server.jar";
 
 /// Connects again and again until the game ends.
 pub fn run(game: &Game) -> io::Result<()> {
@@ -156,9 +156,9 @@ impl Drop for Phone {
 
 /// ADB accepts at once, also before the server listens. The server's first byte
 /// says that it is there.
-fn connect(port: u16, server: &mut Child) -> io::Result<(TcpStream, TcpStream)> {
+pub fn answer(port: u16, server: &mut Child, stopping: impl Fn() -> bool) -> io::Result<TcpStream> {
     let end = Instant::now() + Duration::from_secs(10);
-    let video = loop {
+    loop {
         let mut first = [1];
         let attempt = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).and_then(|mut socket| {
             socket.set_read_timeout(Some(Duration::from_secs(5)))?;
@@ -167,7 +167,7 @@ fn connect(port: u16, server: &mut Child) -> io::Result<(TcpStream, TcpStream)> 
             Ok(socket)
         });
         match attempt {
-            Ok(socket) if first == [0] => break socket,
+            Ok(socket) if first == [0] => return Ok(socket),
             Ok(_) => return Err(io::Error::other("Unexpected answer from the phone")),
             Err(error) if stopping() || Instant::now() > end => return Err(error),
             Err(_) => {}
@@ -176,7 +176,11 @@ fn connect(port: u16, server: &mut Child) -> io::Result<(TcpStream, TcpStream)> 
             return Err(io::Error::other(format!("The phone's server ended: {status}")));
         }
         thread::sleep(Duration::from_millis(50));
-    };
+    }
+}
+
+fn connect(port: u16, server: &mut Child) -> io::Result<(TcpStream, TcpStream)> {
+    let video = answer(port, server, stopping)?;
     let control = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
     control.set_nodelay(true)?;
     control.set_write_timeout(Some(Duration::from_secs(2)))?;

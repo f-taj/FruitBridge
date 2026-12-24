@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use crate::camera::Cameras;
 use crate::games::Games;
 use crate::grpc::{self, Client, Subscription};
+use crate::inner::Inner;
 use crate::input::{Android, Button, Input, Message, Touch};
 use crate::mic::Mic;
 use crate::turn::{Turn, Watch};
@@ -245,6 +246,13 @@ fn adb(sdk: &Path) -> PathBuf {
     sdk.join(format!("platform-tools/adb{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// The emulator's Vulkan without a graphics card. Its Linux version has two:
+/// Minecraft did not stay open with the second one.
+fn software(sdk: &Path) -> PathBuf {
+    let [mesa, other] = ["lvp_icd.json", "vk_swiftshader_icd.json"].map(|name| sdk.join("emulator/lib64/vulkan").join(name));
+    if mesa.exists() { mesa } else { other }
+}
+
 impl Emulator {
     fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>, mic: Option<&Mic>) -> io::Result<Self> {
         prepare(home)?;
@@ -276,6 +284,9 @@ impl Emulator {
             .env("ANDROID_AVD_HOME", home.join("avd"))
             .envs(os::PRIVATE_ADB)
             .envs(os::graphics())
+            // Without any Vulkan, apps that ask for it hang. The emulator brings one that
+            // needs no graphics card, for a PC whose driver has none.
+            .env("VK_ADD_DRIVER_FILES", software(sdk))
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log);
@@ -407,7 +418,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         caller: String::new(),
     })?;
     crate::mic::forget(&adb);
-    let _notes = game.teller().map(|tell| Notes::start(adb, tell));
+    let _notes = game.teller().map(|tell| Notes::start(adb.clone(), tell));
     // What is copied in Android can be pasted on the PC. The first is old.
     let mut first = true;
     let _clips = Subscription::start(GRPC_PORT, token.into(), "streamClipboard", Vec::new(), move |clip| {
@@ -417,6 +428,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         }
     });
     let _sound = sound::start(GRPC_PORT, token.into());
+    let _inner = Inner::start(adb, mic.clone());
     let mut client = Client::connect(GRPC_PORT, token)?;
     let newest = Newest::default();
     let (mut source, mut watch) = (None, None);

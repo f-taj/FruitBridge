@@ -7,6 +7,7 @@ mod emulator;
 mod games;
 mod grpc;
 mod h264;
+mod inner;
 mod input;
 mod meeting;
 mod mic;
