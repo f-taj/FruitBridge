@@ -10,7 +10,8 @@ pub const RATE: u32 = 48_000;
 pub const BYTES_PER_MS: usize = RATE as usize * 4 / 1000;
 /// Collected before playing, and kept, so a late packet is not heard.
 const START: usize = 80 * BYTES_PER_MS;
-/// More than this waiting means that the sound is late: the newest is dropped.
+/// More than this waiting means that the sound is late: the newest is dropped
+/// until only the usual amount waits, so it is not late for long.
 const LATE: usize = 240 * BYTES_PER_MS;
 
 /// Android's clock and the sound card's are never the same. This changes the
@@ -59,18 +60,24 @@ fn cuts(sound: &[u8]) -> u32 {
     left.windows(20).filter(|w| w[0].abs() > 100 && w[4..].iter().all(|v| v.abs() < 5)).count().min(1) as u32
 }
 
+/// Whether sound is dropped now, for how much is waiting.
+fn catch_up(late: bool, waiting: usize) -> bool {
+    waiting > if late { START } else { LATE }
+}
+
 struct Output {
     speaker: Speaker,
     /// Collected here until there is enough to begin.
     first: Option<Vec<u8>>,
     pace: Pace,
+    late: bool,
     /// How often everything was played before more came.
     empty: u32,
 }
 
 impl Output {
     fn open() -> io::Result<Self> {
-        Ok(Self { speaker: Speaker::open()?, first: Some(Vec::new()), pace: Pace::new(), empty: 0 })
+        Ok(Self { speaker: Speaker::open()?, first: Some(Vec::new()), pace: Pace::new(), late: false, empty: 0 })
     }
 
     /// Returns false for sound that was dropped because too much was waiting.
@@ -80,7 +87,9 @@ impl Output {
             self.empty += 1;
             self.first = Some(Vec::new());
         }
-        if waiting > LATE {
+        self.late = catch_up(self.late, waiting);
+        if self.late {
+            self.pace.waiting = START as f64;
             return Ok(false);
         }
         // While it collects, there is nothing to adjust to.
@@ -164,4 +173,11 @@ fn the_pace_changes_without_breaking_the_sound() {
     }
     let hole: Vec<u8> = (0..400).flat_map(|i| (if i < 200 { 900i16 } else { 1 }).to_le_bytes().repeat(2)).collect();
     assert_eq!((cuts(&hole), cuts(&[0; 1600])), (1, 0));
+}
+
+#[test]
+fn late_sound_catches_up_at_once() {
+    let ms = |ms: usize| ms * BYTES_PER_MS;
+    assert!(!catch_up(false, ms(200)) && catch_up(false, ms(300)));
+    assert!(catch_up(true, ms(200)) && !catch_up(true, ms(70)));
 }
