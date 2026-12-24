@@ -263,10 +263,12 @@ local function filmShift(w, h)
     local x = math.min((w - across) / 2, free - across)
     return (w / 2 - (x + across / 2)) / (h / 2)
 end
-local function lookInput(name)
-    local value = invoke("PAD::GET_CONTROL_UNBOUND_NORMAL", "i32,u32->f32", 0, vise.joaat(name))
-    return if type(value) == "number" and value == value then math.clamp(value, -8, 8) else 0
-end
+-- With the phone out the game does not look around: these come from the plugin.
+vise.events.on("fruitbridge.look", function(p)
+    if not film or film.lens ~= 1 or type(p) ~= "table" then return end
+    film.turn -= math.clamp(tonumber(p.x) or 0, -400, 400) * .0022
+    film.pitch = math.clamp(film.pitch - math.clamp(tonumber(p.y) or 0, -400, 400) * .0022, -1.2, 1.2)
+end)
 local function updateFilm(s, lens, dt)
     if film and film.lens ~= lens then endFilm() end
     if lens == 0 then return end
@@ -311,9 +313,9 @@ local function updateFilm(s, lens, dt)
     else
         -- The back camera looks around with the mouse or the right stick, unless
         -- those belong to Android, and turns with the character.
-        if not s.cursor and not s.large then
-            f.turn -= lookInput("INPUT_LOOK_LR") * dt * 2
-            f.pitch = math.clamp(f.pitch - lookInput("INPUT_LOOK_UD") * dt * 1.5, -1.2, 1.2)
+        if not s.large and vise.input.pad_connected() then
+            f.turn -= vise.input.pad_axis("RX") * dt * 2
+            f.pitch = math.clamp(f.pitch + vise.input.pad_axis("RY") * dt * 1.5, -1.2, 1.2)
         end
         invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped,
             at.right - math.sin(f.turn)*.5, at.ahead + math.cos(f.turn)*.5, at.up + .05, true)

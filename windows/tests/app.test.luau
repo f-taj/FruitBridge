@@ -134,6 +134,11 @@ T.test("waits, shows Android, exits cleanly", function()
     T.logged("FruitBridge: back camera opened")
     local turned = T.calls("CAMERA::SET_CAM_ROT", "i32,v3,i32,b")
     T.near(turned[#turned][2].z, 0, .001) -- North, as the character looks.
+    vise.events.emit("fruitbridge.look", {x=100, y=-50})
+    T.wait(100)
+    turned = T.calls("CAMERA::SET_CAM_ROT", "i32,v3,i32,b")
+    T.near(turned[#turned][2].z, -.22, .001) -- To the right, and up.
+    T.near(turned[#turned][2].x, .11, .001)
     T.wait(2200)
     T.equal(T.log_count("FruitBridge: camera closed"), 2)
     T.equal(#T.calls("CAMERA::DESTROY_CAM", "i32,b"), 2)

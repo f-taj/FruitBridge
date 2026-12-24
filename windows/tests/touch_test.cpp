@@ -52,6 +52,10 @@ int main() {
     const auto first = got;
     game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header);
     check(r.data.mouse.lLastX == 40, "the game gets its mouse back");
+    looking = true;
+    game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header);
+    check(r.data.mouse.lLastX == 40, "looking around with a camera takes nothing from the game");
+    looking = false;
     // The large window, straight into the filter: the real keyboard is not read.
     Sleep(50);
     got.clear();
