@@ -51,6 +51,34 @@ pub trait Android: Send + 'static {
     }
     /// A field of the controller and its value, or None: it goes away.
     fn pad(&mut self, _change: Option<(usize, i32)>) {}
+    /// Ctrl+V comes next: bring what the PC has copied.
+    fn paste(&mut self) {}
+    /// Something from the game's own phone.
+    fn message(&mut self, _message: Message) {}
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Message {
+    Text { from: String, text: String },
+    Call { from: String },
+    HangUp,
+}
+
+/// Longer texts are cut: nobody sends them.
+const TEXT: usize = 1024;
+
+impl Message {
+    /// `code` says what the collected text is.
+    fn new(code: i32, text: &[u8]) -> Option<Self> {
+        let end = text.iter().rposition(|&byte| byte != 0).map_or(0, |at| at + 1);
+        let text = String::from_utf8_lossy(&text[..end]);
+        match code {
+            1 => text.split_once('\n').map(|(from, text)| Self::Text { from: from.into(), text: text.into() }),
+            2 => Some(Self::Call { from: text.into() }),
+            3 => Some(Self::HangUp),
+            _ => None,
+        }
+    }
 }
 
 /// From the upright picture to Android's own. A finger that is already down may
@@ -73,11 +101,13 @@ struct Hands<A> {
     android: A,
     finger: Option<(i32, i32)>,
     keys: Vec<u32>,
+    /// A text on its way, eight bytes at a time.
+    text: Vec<u8>,
 }
 
 impl<A: Android> Hands<A> {
     fn new(android: A) -> Self {
-        Self { android, finger: None, keys: Vec::new() }
+        Self { android, finger: None, keys: Vec::new(), text: Vec::new() }
     }
 
     fn lift(&mut self) -> io::Result<()> {
@@ -90,6 +120,7 @@ impl<A: Android> Hands<A> {
             self.android.key(code, false)?;
         }
         self.android.pad(None);
+        self.text.clear();
         Ok(())
     }
 
@@ -115,8 +146,14 @@ impl<A: Android> Hands<A> {
                 }
                 return Ok(());
             }
-            6 => return self.lift(),
+            6 => {
+                self.text.clear();
+                return self.lift();
+            }
             12 if (1..128).contains(&x) && !self.keys.contains(&(x as u32)) => {
+                if x == 47 && self.keys.iter().any(|&code| matches!(code, 29 | 97)) {
+                    self.android.paste();
+                }
                 self.keys.push(x as u32);
                 return self.android.key(x as u32, true);
             }
@@ -132,6 +169,18 @@ impl<A: Android> Hands<A> {
             }
             15 => {
                 self.android.pad(None);
+                return Ok(());
+            }
+            16 => {
+                if self.text.len() < TEXT {
+                    self.text.extend([x.to_le_bytes(), y.to_le_bytes()].concat());
+                }
+                return Ok(());
+            }
+            17 => {
+                if let Some(message) = Message::new(x, &std::mem::take(&mut self.text)) {
+                    self.android.message(message);
+                }
                 return Ok(());
             }
             4 => Button::Back,
@@ -240,4 +289,12 @@ fn nothing_stays_pressed() {
         "17 true", "30 true", "17 false", "Down 5 6", "Move 7 8", "Up 7 8", "Back",
         "Down 5 6", "Up 9 9", "VolumeUp", "Down 2 2", "Up 2 2", "30 false",
     ]);
+}
+
+#[test]
+fn texts_arrive_whole() {
+    assert_eq!(Message::new(1, "Ana\nHola ñ\0\0".as_bytes()), Some(Message::Text { from: "Ana".into(), text: "Hola ñ".into() }));
+    assert_eq!(Message::new(2, b"Ana\0"), Some(Message::Call { from: "Ana".into() }));
+    assert_eq!(Message::new(1, b"no text"), None);
+    assert_eq!(Message::new(3, b""), Some(Message::HangUp));
 }

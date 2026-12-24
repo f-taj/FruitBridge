@@ -14,6 +14,7 @@ local VERSION = "Windows preview 1"
 local options = {
     {name="Physical Android", note="USB device", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
+    {name="Call me", note="Virtual Android rings in 10 seconds", call=true},
 }
 local selected = 1
 local provider = nil -- Kept while the phone is stowed. Android goes on running.
@@ -24,6 +25,7 @@ local hints = {
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
     "5 Previous   6 Play/pause   7 Next",
+    "Ctrl+V   Paste from the PC, in the large window",
 }
 local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
 local function invoke(name, signature, ...)
@@ -152,6 +154,36 @@ local function report(s)
     s.stats = newStats()
 end
 
+-- Texts travel in hexadecimal to the plugin and back: nothing to escape.
+local function send(what, text)
+    vise.events.emit("fruitbridge.text", {s=what .. string.gsub(text, ".", function(c) return string.format("%02x", string.byte(c)) end)})
+end
+-- What the game's own phone gets from other scripts, Virtual Android gets too.
+local mirrored = {} -- The game has shown these already.
+local ringing = nil -- Seconds until the call that the user asked for.
+vise.events.on("vise.phone.sms_received", function(p)
+    if provider ~= "virtual" or type(p) ~= "table" or type(p.body) ~= "string" then return end
+    mirrored[p.body] = 20
+    send("1", tostring(p.name or "") .. "\n" .. p.body)
+end)
+vise.events.on("vise.phone.call_started", function(p)
+    if provider ~= "virtual" or type(p) ~= "table" or p.direction ~= "in" then return end
+    mirrored["Incoming call"] = 20
+    send("2", tostring(p.name or ""))
+end)
+vise.events.on("vise.phone.call_ended", function(p)
+    if provider == "virtual" and type(p) == "table" and p.direction == "in" then send("3", "") end
+end)
+vise.events.on("fruitbridge.note", function(p)
+    if type(p) ~= "table" or type(p.s) ~= "string" or (session and session.showing) then return end
+    local text = string.gsub(p.s, "%x%x", function(pair) return string.char(tonumber(pair, 16)) end)
+    local title, body = string.match(text, "^([^\n]*)\n(.*)$")
+    if not title or mirrored[body] then return end
+    if title == "" then title = "Android" end
+    local shown, why = vise.gameui.notice("toast", title, body, icon, 5)
+    if not shown then vise.log("FruitBridge: notice refused: " .. tostring(why)) end -- Never the text itself.
+end)
+
 local function current(entity) return invoke("0x05DB53CE80F94EE6", "h,i32->i32", entity, 0) end
 local function handset()
     local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
@@ -200,16 +232,17 @@ local function drawMenu(w, brightness)
     Draw.rect(left, 82, 44, 4, tone({196,96,76,1}, brightness))
     Draw.text("FruitBridge", left, 112, {size=48, face="bold", color=ink, max_width=width})
     for i, option in options do
-        local y = 222 + (i - 1) * 126
+        local y = 200 + (i - 1) * 108
         local on = i == selected
-        Draw.round_rect(left, y, width, 110, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
-        if on then Draw.rect(left + 12, y + 22, 5, 66, ink) end
-        Draw.text(option.name, left + 30, y + 18, {size=33, face=if on then "bold" else nil, color=if option.provider then ink else muted, max_width=width - 50})
-        Draw.text(option.note, left + 30, y + 65, {size=22, color=muted, max_width=width - 50})
+        local ready = option.provider or provider == "virtual"
+        Draw.round_rect(left, y, width, 98, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
+        if on then Draw.rect(left + 12, y + 18, 5, 62, ink) end
+        Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=if ready then ink else muted, max_width=width - 50})
+        Draw.text(if option.call and ringing then "Put the phone away, or wait here" elseif ready then option.note else "Start Virtual Android first", left + 30, y + 59, {size=22, color=muted, max_width=width - 50})
     end
-    Draw.text("Default controls", left, 520, {size=29, face="bold", color=ink, max_width=width})
+    Draw.text("Default controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
-        Draw.text(line, left, 532 + i * 48, {size=23, color=ink, max_width=width})
+        Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end
     Draw.text("Vibe coded by ftaj", left, 962, {size=21, color=muted, max_width=width})
     Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
@@ -289,6 +322,16 @@ vise.on_tick(function(dt)
         if tile then vise.log("FruitBridge: phone tile registered") end
         return
     end
+    for text, left in mirrored do
+        mirrored[text] = if left > dt then left - dt else nil
+    end
+    if ringing then
+        ringing -= dt
+        if ringing <= 0 then
+            ringing = nil
+            if provider == "virtual" then send("2", "FruitBridge") end
+        end
+    end
     if provider then
         for key, name in mediaKeys do
             if vise.input.just_pressed(key) then vise.events.emit("fruitbridge.media", {key=name}) end
@@ -338,6 +381,8 @@ vise.on_tick(function(dt)
         elseif pressed.accept and options[selected].provider then
             provider = options[selected].provider
             show(s)
+        elseif pressed.accept and options[selected].call and provider == "virtual" then
+            ringing = ringing or 10
         end
     end
     s.elapsed += dt

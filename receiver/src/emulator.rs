@@ -1,17 +1,20 @@
 //! Virtual Android: our own Android Emulator, started for the game and powered
-//! off after it. Everything goes through the emulator's authenticated local
-//! port. ADB is not used, because a second ADB server could take the phone
-//! that the user has connected with USB.
+//! off after it. Almost everything goes through the emulator's authenticated
+//! local port. Only the controller and the notifications need ADB, on a server
+//! apart, because a second one could take the phone connected with USB.
 use std::fs;
 use std::io;
 use std::net::{Ipv4Addr, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::grpc::{self, Client, Subscription};
-use crate::input::{Android, Button, Input, Touch};
+use crate::input::{Android, Button, Input, Message, Touch};
+use crate::notes::{self, Notes};
 use crate::os::{self, Family, Game};
 use crate::pad::Pad;
 use crate::pictures::{self, HEIGHT, Newest, WIDTH};
@@ -48,12 +51,47 @@ fn key_event(key: &str) -> Vec<u8> {
 }
 
 /// Touches and keys, on a connection of their own.
-struct Control(Client, Pad);
+struct Control {
+    client: Client,
+    pad: Pad,
+    token: String,
+    adb: PathBuf,
+    /// Counts the calls, so that only the newest is ended.
+    calls: Arc<AtomicU32>,
+    /// Who called last.
+    caller: String,
+}
+
+/// The most that fits in one message to the emulator.
+const COPIED: usize = 16_000;
+
+/// Android's name for a sender: a real network allows 11 plain characters.
+fn sender(name: &str) -> String {
+    let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ').take(11).collect();
+    if name.trim().is_empty() { "Unknown".into() } else { name.trim().into() }
+}
+
+/// Calls need a number. These are reserved for fiction, always the same for a name.
+fn number(name: &str) -> String {
+    if name.len() >= 3 && name.bytes().all(|byte| byte.is_ascii_digit()) {
+        return name.into();
+    }
+    format!("55501{:02}", name.bytes().fold(7u32, |sum, byte| sum.wrapping_mul(31).wrapping_add(byte.into())) % 100)
+}
+
+fn phone(operation: u64, number: &str) -> Vec<u8> {
+    let mut call = Vec::new();
+    grpc::number(&mut call, 1, operation);
+    grpc::bytes(&mut call, 2, number.as_bytes());
+    call
+}
+const CALL: u64 = 0;
+const HANG_UP: u64 = 4;
 
 impl Control {
     /// One lost touch is no reason to power Android off.
     fn send(&mut self, method: &str, message: &[u8]) -> io::Result<()> {
-        if let Err(error) = self.0.call(method, message) {
+        if let Err(error) = self.client.call(method, message) {
             println!("[Input] {error}");
         }
         Ok(())
@@ -98,7 +136,53 @@ impl Android for Control {
     }
 
     fn pad(&mut self, change: Option<(usize, i32)>) {
-        self.1.change(change);
+        self.pad.change(change);
+    }
+
+    /// Only now, so that nothing copied on the PC reaches Android unasked.
+    fn paste(&mut self) {
+        let Some(copied) = os::copied().filter(|text| !text.is_empty() && text.len() <= COPIED) else { return };
+        let there = self.client.call("getClipboard", &[]).ok();
+        if there.as_deref().and_then(|there| grpc::find_bytes(there, 1)) == Some(copied.as_bytes()) {
+            return;
+        }
+        let mut clip = Vec::new();
+        grpc::bytes(&mut clip, 1, copied.as_bytes());
+        let _ = self.send("setClipboard", &clip);
+        thread::sleep(Duration::from_millis(150)); // Android takes it a little later.
+    }
+
+    fn message(&mut self, message: Message) {
+        let _ = match message {
+            Message::Text { from, text } => {
+                let mut sms = Vec::new();
+                grpc::bytes(&mut sms, 1, sender(&from).as_bytes());
+                grpc::bytes(&mut sms, 2, text.as_bytes());
+                self.send("sendSms", &sms)
+            }
+            Message::HangUp => {
+                self.calls.fetch_add(1, Ordering::Relaxed);
+                let end = phone(HANG_UP, &self.caller);
+                self.send("sendPhone", &end)
+            }
+            Message::Call { from } => {
+                let number = number(&from);
+                self.caller = number.clone();
+                let this = self.calls.fetch_add(1, Ordering::Relaxed) + 1;
+                let (calls, adb, token) = (Arc::clone(&self.calls), self.adb.clone(), self.token.clone());
+                let result = self.send("sendPhone", &phone(CALL, &number));
+                // Without a network nobody else ends a call that is not answered.
+                thread::spawn(move || {
+                    thread::sleep(Duration::from_secs(30));
+                    let state = notes::shell(&adb, "dumpsys telephony.registry").output();
+                    let ringing = state.is_ok_and(|state| String::from_utf8_lossy(&state.stdout).contains("mCallState=1"));
+                    if ringing && calls.load(Ordering::Relaxed) == this {
+                        let _ = Client::connect(GRPC_PORT, &token).and_then(|mut client| client.call("sendPhone", &phone(HANG_UP, &number)));
+                    }
+                });
+                result
+            }
+        };
     }
 }
 
@@ -128,11 +212,23 @@ fn prepare(home: &Path) -> io::Result<()> {
     )
 }
 
-struct Emulator(Family);
+/// The emulator, and the ADB server that it reports to. Ours starts first and ends
+/// last: one that a client starts would end with that client.
+struct Emulator(Family, #[allow(dead_code)] Option<Family>);
+
+/// The one of the emulator's own tools: two versions end each other's server.
+fn adb(sdk: &Path) -> PathBuf {
+    sdk.join(format!("platform-tools/adb{}", std::env::consts::EXE_SUFFIX))
+}
 
 impl Emulator {
     fn start(sdk: &Path, home: &Path) -> io::Result<Self> {
         prepare(home)?;
+        let mut server = Command::new(adb(sdk));
+        server.args(["nodaemon", "server"]).envs(os::PRIVATE_ADB);
+        server.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        // Android works without it, only the controller and the notifications do not.
+        let server = Family::start(&mut server).inspect_err(|error| println!("[Virtual] ADB: {error}")).ok();
         // The log of the last run is kept, in case it ended badly.
         let _ = fs::rename(home.join("emulator.log"), home.join("emulator.previous.log"));
         let log = fs::File::create(home.join("emulator.log"))?;
@@ -149,13 +245,12 @@ impl Emulator {
             .env("ANDROID_USER_HOME", home)
             .env("ANDROID_EMULATOR_HOME", home)
             .env("ANDROID_AVD_HOME", home.join("avd"))
-            // The emulator starts an ADB server of its own.
             .envs(os::PRIVATE_ADB)
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log);
         // Whatever happens to this program, the emulator never outlives it.
-        Family::start(&mut command).map(Self)
+        Family::start(&mut command).map(|emulator| Self(emulator, server))
     }
 
     fn running(&mut self) -> bool {
@@ -254,9 +349,24 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
 
 fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
-    // The one the emulator starts: two versions of ADB end each other's server.
-    let adb = sdk.join(format!("platform-tools/adb{}", std::env::consts::EXE_SUFFIX));
-    let input = Input::start(game, Control(Client::connect(GRPC_PORT, token)?, Pad::new(adb)))?;
+    let adb = adb(sdk);
+    let input = Input::start(game, Control {
+        client: Client::connect(GRPC_PORT, token)?,
+        pad: Pad::new(adb.clone()),
+        token: token.into(),
+        adb: adb.clone(),
+        calls: Arc::default(),
+        caller: String::new(),
+    })?;
+    let _notes = game.teller().map(|tell| Notes::start(adb, tell));
+    // What is copied in Android can be pasted on the PC. The first is old.
+    let mut first = true;
+    let _clips = Subscription::start(GRPC_PORT, token.into(), "streamClipboard", Vec::new(), move |clip| {
+        let text = grpc::find_bytes(&clip, 1).and_then(|text| std::str::from_utf8(text).ok()).unwrap_or("");
+        if !std::mem::take(&mut first) && !text.is_empty() && os::copied().as_deref() != Some(text) {
+            os::copy(text);
+        }
+    });
     let _sound = sound::start(GRPC_PORT, token.into());
     let mut client = Client::connect(GRPC_PORT, token)?;
     let newest = Newest::default();
@@ -277,4 +387,13 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str) -> io::
         }
         Ok(input.working())
     })
+}
+
+#[test]
+fn callers_have_a_name_and_a_number() {
+    assert_eq!(sender("Manny O'Neill (work)"), "Manny ONeil");
+    assert_eq!(sender("ñ"), "Unknown");
+    assert_eq!(number("5550123"), "5550123");
+    assert_eq!(number("Manny"), number("Manny"));
+    assert!(number("Manny").starts_with("55501") && number("Manny").len() == 7);
 }

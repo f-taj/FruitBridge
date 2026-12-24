@@ -12,7 +12,7 @@ __declspec(dllimport) int VISE_CALL vise_core_get_gameui_api(void*, uint32_t);
 }
 static vise_tick_fn tick;
 static std::map<std::string, vise_event_fn> events;
-static std::string states;
+static std::string states, note;
 static unsigned frames;
 static int failed;
 static void check(bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); failed += !ok; }
@@ -31,6 +31,7 @@ int main() {
     h.emit_event = [](void*, vise_str_view_t n, vise_str_view_t j, uint32_t) {
         const std::string name(n.data, n.len), json(j.data, j.len);
         if (name == "fruitbridge.frame") { if (!frames++) printf("frame %s\n", json.c_str()); }
+        else if (name == "fruitbridge.note") note += json;
         else states += json;
         return VISE_OK;
     };
@@ -83,6 +84,15 @@ int main() {
     check((last_pixel >> 8 & 0xFF) > 110 && (last_pixel & 0xFF) < 25, "Virtual Android shows");
     send("fruitbridge.screen.close");
     check(WaitForSingleObject(visible, 0) == WAIT_TIMEOUT, "the visible event is off while stowed");
+    // A notification from Android, and a text to it.
+    const auto slot = CreateFileW((L"\\\\.\\mailslot\\FruitBridge_Notes_" + std::to_wstring(GetCurrentProcessId())).c_str(),
+        GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    DWORD wrote{};
+    WriteFile(slot, "A\nB\"", 4, &wrote, nullptr);
+    CloseHandle(slot);
+    note.clear();
+    run(400);
+    check(note == R"({"s":"410a4222"})", note.c_str());
     send("fruitbridge.screen.open", R"({"provider":"physical"})");
     run(2500);
     check((last_pixel >> 16 & 0xFF) > 110 && (last_pixel >> 8 & 0xFF) < 25, "the USB phone comes back");

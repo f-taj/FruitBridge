@@ -28,6 +28,11 @@ const FOREVER: u32 = u32::MAX;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
+    fn GlobalAlloc(flags: u32, bytes: usize) -> isize;
+    fn GlobalLock(memory: isize) -> *mut c_void;
+    fn GlobalUnlock(memory: isize) -> i32;
+    fn GlobalSize(memory: isize) -> usize;
+    fn GlobalFree(memory: isize) -> isize;
     fn CreateFileMappingW(file: isize, security: *const c_void, protect: u32, high: u32, low: u32, name: *const u16) -> isize;
     fn MapViewOfFile(mapping: isize, access: u32, high: u32, low: u32, bytes: usize) -> *mut c_void;
     fn UnmapViewOfFile(address: *const c_void) -> i32;
@@ -92,6 +97,7 @@ fn when_any(handles: [Handle; 2], then: impl FnOnce() + Send + 'static) {
 
 /// The game that started this program.
 pub struct Game {
+    pid: u32,
     visible: Handle,
 }
 
@@ -104,12 +110,91 @@ impl Game {
         let game = Handle::new(unsafe { OpenProcess(SYNCHRONIZE, 0, pid) })?;
         let visible = open(format!("Local\\FruitBridge_Visible_{pid}"))?;
         when_any([stop, game], || STOP.store(true, Ordering::Release));
-        Ok(Self { visible })
+        Ok(Self { pid, visible })
     }
 
     /// Whether the phone is out and shows Android. Waits this long for it.
     pub fn shown(&self, wait: Duration) -> bool {
         unsafe { WaitForSingleObject(self.visible.0, wait.as_millis() as u32) == 0 }
+    }
+
+    /// Brings the mod short texts. Without a mod that takes them, nothing happens.
+    pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
+        let slot = format!(r"\\.\mailslot\FruitBridge_Notes_{}", self.pid);
+        Some(move |text: &str| {
+            let end = (0..=text.len().min(1000)).rev().find(|&end| text.is_char_boundary(end)).unwrap_or(0);
+            if let Ok(mut slot) = std::fs::OpenOptions::new().write(true).open(&slot) {
+                let _ = std::io::Write::write_all(&mut slot, text[..end].as_bytes());
+            }
+        })
+    }
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn OpenClipboard(window: isize) -> i32;
+    fn CloseClipboard() -> i32;
+    fn EmptyClipboard() -> i32;
+    fn GetClipboardData(format: u32) -> isize;
+    fn SetClipboardData(format: u32, data: isize) -> isize;
+}
+
+/// The PC's clipboard, open for as long as this exists.
+struct Clipboard;
+
+impl Clipboard {
+    const TEXT: u32 = 13; // UTF-16.
+
+    /// Another program may be using it for a moment.
+    fn open() -> Option<Self> {
+        (0..10).find_map(|_| {
+            let open = unsafe { OpenClipboard(0) } != 0;
+            if !open {
+                thread::sleep(Duration::from_millis(5));
+            }
+            open.then_some(Self)
+        })
+    }
+}
+
+impl Drop for Clipboard {
+    fn drop(&mut self) {
+        unsafe { CloseClipboard() };
+    }
+}
+
+/// The text that the PC has copied.
+pub fn copied() -> Option<String> {
+    let _open = Clipboard::open()?;
+    unsafe {
+        let data = GetClipboardData(Clipboard::TEXT);
+        let text = GlobalLock(data).cast::<u16>();
+        if text.is_null() {
+            return None;
+        }
+        let room = GlobalSize(data) / 2;
+        let length = (0..room).find(|&at| *text.add(at) == 0).unwrap_or(room);
+        let copy = String::from_utf16_lossy(std::slice::from_raw_parts(text, length));
+        GlobalUnlock(data);
+        Some(copy)
+    }
+}
+
+pub fn copy(text: &str) {
+    let text = wide(text);
+    let Some(_open) = Clipboard::open() else { return };
+    unsafe {
+        EmptyClipboard();
+        let data = GlobalAlloc(2, text.len() * 2); // Movable, as the clipboard wants it.
+        let room = GlobalLock(data).cast::<u16>();
+        if room.is_null() {
+            return;
+        }
+        room.copy_from_nonoverlapping(text.as_ptr(), text.len());
+        GlobalUnlock(data);
+        if SetClipboardData(Clipboard::TEXT, data) == 0 {
+            GlobalFree(data);
+        }
     }
 }
 

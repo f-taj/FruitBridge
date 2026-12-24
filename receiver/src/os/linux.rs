@@ -147,7 +147,19 @@ impl Game {
     pub fn shown(&self, wait: Duration) -> bool {
         self.link.get(wait).is_some()
     }
+
+    /// The mod for Linux cannot show texts yet.
+    pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
+        None::<fn(&str)>
+    }
 }
+
+/// The clipboard belongs to the desktop, and every desktop has its own way.
+pub fn copied() -> Option<String> {
+    None
+}
+
+pub fn copy(_text: &str) {}
 
 /// Pictures go to the game as they are, one after the other.
 pub struct Screen(Arc<Link>);

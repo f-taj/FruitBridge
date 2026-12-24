@@ -6,6 +6,7 @@ mod emulator;
 mod grpc;
 mod h264;
 mod input;
+mod notes;
 mod os;
 mod pad;
 mod pictures;

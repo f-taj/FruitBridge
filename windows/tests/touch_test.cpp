@@ -74,6 +74,7 @@ int main() {
     check(!large && !on, "leaving the game closes everything");
     Sleep(50);
     const Packet expected[]{{KeyDown, 17}, {KeyDown, 103}, {KeyUp, 17}, {KeyUp, 103}};
+    std::erase_if(got, [](const Packet& packet) { return packet.kind == PadOff; }); // One per closed window.
     bool typed = got.size() == 4;
     for (size_t i = 0; typed && i < 4; ++i) typed = got[i].kind == expected[i].kind && got[i].x == expected[i].x;
     check(typed, "Android gets each key once and none stays down");

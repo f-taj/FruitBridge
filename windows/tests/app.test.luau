@@ -128,6 +128,18 @@ T.test("waits, shows Android, exits cleanly", function()
     T.press("6") -- Stowed: playback keys still work.
     T.wait(100)
     T.equal(#T.events("fruitbridge.media"), 1)
+    -- What the game's phone gets reaches Android, and is not announced twice.
+    vise.events.emit("vise.phone.sms_received", {name="Manny", body="Hi"})
+    vise.events.emit("vise.phone.call_started", {name="Manny", direction="out"})
+    T.wait(100)
+    local texts = T.events("fruitbridge.text")
+    T.equal(#texts, 1)
+    T.equal(texts[1].payload.s, "14d616e6e790a4869")
+    vise.events.emit("fruitbridge.note", {s="4d616e6e790a4869"})
+    vise.events.emit("fruitbridge.note", {s="416e610a486f6c61"})
+    T.wait(100)
+    T.equal(#T.events("test.notice"), 1) -- A stand-in for the game's own notice.
+    T.equal(T.events("test.notice")[1].payload.t, "Ana|Hola")
     vise.events.emit("test.launch") -- Goes straight back to Android.
     T.wait(1000)
     T.equal(#T.events("fruitbridge.screen.open"), 5)

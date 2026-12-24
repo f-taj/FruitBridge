@@ -13,6 +13,7 @@
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -22,7 +23,7 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
@@ -44,6 +45,21 @@ inline void push(Kind kind, int code = -1, int value = 0) {
         if (kind == Move && !queue.empty() && queue.back().kind == Move) queue.back() = packet;
         else if (queue.size() < 128) queue.push_back(packet);
         else { queue.clear(); queue.push_back({Cancel}); }
+    }
+    wake.notify_one();
+}
+
+// A text for Android, eight bytes at a time. `what`: 1 a message, 2 a call, 3 hang up.
+inline void push_text(std::string_view text, int what) {
+    {
+        std::lock_guard guard(lock);
+        if (queue.size() + text.size() / 8 + 2 > 128) return;
+        for (; !text.empty(); text.remove_prefix((std::min)(text.size(), size_t{8}))) {
+            Packet packet{TextPart};
+            std::memcpy(&packet.x, text.data(), (std::min)(text.size(), size_t{8}));
+            queue.push_back(packet);
+        }
+        queue.push_back({TextEnd, what});
     }
     wake.notify_one();
 }

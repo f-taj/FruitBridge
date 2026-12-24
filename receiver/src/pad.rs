@@ -2,13 +2,14 @@
 //! and it goes away with that tool. It has a thread of its own, because ADB can
 //! take a second and touches must not wait for it.
 use std::io::Write;
-use std::path::PathBuf;
-use std::process::{ChildStdin, Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{ChildStdin, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::os::{self, Family};
+use crate::notes::shell;
+use crate::os::Family;
 
 /// Buttons as bits, two sticks (down and right are positive) and two triggers.
 pub const FIELDS: usize = 7;
@@ -66,12 +67,8 @@ struct Device {
 }
 
 impl Device {
-    fn new(adb: &PathBuf) -> std::io::Result<Self> {
-        let mut command = Command::new(adb);
-        // The emulator's own ADB server, never the one of the user's phone.
-        command.args(["-s", "emulator-5584", "shell", "-T", "uinput -"]).envs(os::PRIVATE_ADB);
-        command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
-        let mut tool = Family::start(&mut command)?;
+    fn new(adb: &Path) -> std::io::Result<Self> {
+        let mut tool = Family::start(shell(adb, "uinput -").stdin(Stdio::piped()).stdout(Stdio::null()))?;
         let mut input = tool.child.stdin.take().unwrap();
         writeln!(input, "{}", device())?;
         Ok(Self { tool, input, ready: Instant::now() + Duration::from_millis(1500) })

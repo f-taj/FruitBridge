@@ -27,10 +27,11 @@ constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
-vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle, large_handle, pad_handle;
+vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle, large_handle, pad_handle, text_handle;
 static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's size.
 vise_gameui_api_v1 ui;
 HANDLE quit;
+HANDLE notes = INVALID_HANDLE_VALUE; // Android's notifications arrive here.
 std::thread receiver_thread, reader_thread;
 std::filesystem::path folder;
 
@@ -292,7 +293,22 @@ bool bridge() {
     return ui.picture_rgba;
 }
 
+// Texts travel in hexadecimal between here and the script: nothing to escape.
+void hear() {
+    static ULONGLONG checked;
+    if (notes == INVALID_HANDLE_VALUE || GetTickCount64() - checked < 200) return;
+    checked = GetTickCount64();
+    char text[1024];
+    DWORD size{};
+    if (!ReadFile(notes, text, sizeof text, &size, nullptr) || !size) return;
+    if (!wanted || !emulated || !GetPrivateProfileIntW(L"Virtual", L"Notifications", 1, (folder / L"FruitBridge.ini").c_str())) return;
+    std::string json = "{\"s\":\"";
+    for (DWORD i = 0; i < size; ++i) json += std::format("{:02x}", uint8_t(text[i]));
+    emit("fruitbridge.note", json + "\"}");
+}
+
 void VISE_CALL tick(void*, double) {
+    hear();
     if (static bool once; !once) {
         once = true;
         log(VISE_LOG_INFO, std::format("FruitBridge: mouse readers filtered: {}", touch::filter()));
@@ -374,6 +390,23 @@ void VISE_CALL padded(void*, vise_str_view_t, vise_str_view_t json) {
             &now[0], &now[1], &now[2], &now[3], &now[4], &now[5], &now[6]) == 7) touch::pad(now);
 }
 
+// From the game's own phone to Virtual Android: what it is, and the text.
+void VISE_CALL texted(void*, vise_str_view_t, vise_str_view_t json) {
+    if (!wanted || !emulated || !json.data) return;
+    const std::string_view all(json.data, json.len);
+    const auto at = all.find(":\"");
+    if (at == all.npos || at + 2 >= all.size()) return;
+    const int what = all[at + 2] - '0';
+    const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; };
+    std::string text;
+    for (auto i = at + 3; i + 1 < all.size() && text.size() < 900; i += 2) {
+        const int high = digit(all[i]), low = digit(all[i + 1]);
+        if (high < 0 || low < 0) break;
+        text += char(high << 4 | low);
+    }
+    if (what >= 1 && what <= 3) touch::push_text(text, what);
+}
+
 // Volume and playback, also while the phone is stowed. The payload names the key.
 void VISE_CALL media(void*, vise_str_view_t, vise_str_view_t json) {
     static constexpr std::pair<std::string_view, touch::Kind> keys[]{{"\"volume_up\"", touch::VolumeUp},
@@ -391,6 +424,7 @@ void stop() {
     if (receiver_thread.joinable()) receiver_thread.join();
     if (quit) CloseHandle(quit);
     if (shown_event) CloseHandle(shown_event);
+    if (notes != INVALID_HANDLE_VALUE) CloseHandle(std::exchange(notes, INVALID_HANDLE_VALUE));
     quit = shown_event = nullptr;
 }
 }
@@ -414,7 +448,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->author = {"ftaj", 4};
     constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24},
         toggle{"fruitbridge.touch.toggle", 24}, keys{"fruitbridge.media", 17},
-        window{"fruitbridge.large.toggle", 24}, controller{"fruitbridge.pad", 15};
+        window{"fruitbridge.large.toggle", 24}, controller{"fruitbridge.pad", 15},
+        text{"fruitbridge.text", 16};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, open, opened, nullptr, &open_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, close, closed, nullptr, &close_handle);
@@ -422,7 +457,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, keys, media, nullptr, &media_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, window, enlarged, nullptr, &large_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, controller, padded, nullptr, &pad_handle);
+    if (status == VISE_OK) status = host->subscribe_event(host->ctx, text, texted, nullptr, &text_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    notes = CreateMailslotW(std::format(L"\\\\.\\mailslot\\FruitBridge_Notes_{}", GetCurrentProcessId()).c_str(), 1024, 0, nullptr);
     shown_event = CreateEventW(nullptr, TRUE, FALSE, std::format(L"Local\\FruitBridge_Visible_{}", GetCurrentProcessId()).c_str());
     if (status == VISE_OK && (!quit || !shown_event)) status = VISE_ERR_INTERNAL;
     if (status == VISE_OK) {
@@ -446,6 +483,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unsubscribe_event(host->ctx, media_handle);
     host->unsubscribe_event(host->ctx, large_handle);
     host->unsubscribe_event(host->ctx, pad_handle);
+    host->unsubscribe_event(host->ctx, text_handle);
     stop();
     if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
         HMODULE self{};
