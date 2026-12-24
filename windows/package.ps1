@@ -10,7 +10,7 @@ $parts = [ordered]@{
     'plugins\FruitBridge\fruitbridge.exe' = $Receiver
     'plugins\FruitBridge\ffmpeg.exe' = "$Tools\ffmpeg.exe"
     'scripts\fruitbridge.luau' = "$PSScriptRoot\scripts\fruitbridge.luau"
-    'scripts\lib\fruitbridge-icon.png' = "$root\assets\fruitbridge-icon.png"
+    'scripts\lib\fruitbridge-icon.png' = "$root\assets\fruitbridge-icon-256.png"
 }
 # Only ADB and the program for the phone are used, not scrcpy's own window.
 foreach ($name in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'scrcpy-server', 'LICENSE.txt') {
