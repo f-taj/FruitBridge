@@ -588,7 +588,7 @@ impl NativeMod for Probe {
         if let Some(id) = config.register_int(
             "android_brightness",
             "Android screen brightness (%)",
-            "Adjust the physical and virtual Android image on the iFruit display.",
+            "Adjust the physical and virtual Android image on the in-game phone display.",
             live::DEFAULT_BRIGHTNESS, 35, 100, 5, Some(change_brightness), 0,
         ) {
             live::set_brightness(config.get_int(id));

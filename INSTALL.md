@@ -2,7 +2,7 @@
 
 [Español](INSTALL.es.md) · [Project overview](https://github.com/f-taj/FruitBridge)
 
-FruitBridge puts Android on the **3D iFruit phone inside PengVIn**. This guide sets up **Virtual Android with Google Play**. You do not need a physical phone, root access to Android, or a Google login to check that the screen and touch work.
+FruitBridge puts Android on the **3D phone inside PengVIn**. This guide sets up **Virtual Android with Google Play**. You do not need a physical phone, root access to Android, or a Google login to check that the screen and touch work.
 
 
 ## Start here
@@ -200,12 +200,12 @@ Expect **Setup complete. Enable FruitBridge, FruitBridge Supervisor and VISE. La
 
 1. Open PengVIn's launcher and enable **FruitBridge**, **FruitBridge Supervisor** and **VISE** in Mods.
 2. Start the game from the normal launcher. The supervisor uses PengVIn's program helper with network permission for Android.
-3. Load a playable scene and open the character's iFruit phone using your usual game control. Open **FruitBridge**, highlight **Virtual Android** with the arrow keys or D-pad, and confirm with **Enter** or the bottom face button. **Starting Virtual Android** / **Waiting for first frame** can appear during the first boot.
+3. Load a playable scene and open the character's phone using your usual game control. Open **FruitBridge**, highlight **Virtual Android** with the arrow keys or D-pad, and confirm with **Enter** or the bottom face button. **Starting Virtual Android** / **Waiting for first frame** can appear during the first boot.
 4. When Android appears on the 3D handset, press **8 on the top number row** to enable the touch cursor. Move the mouse and left-click a harmless Android icon. If the app opens, both the picture and touch work. Press **8** again to release the cursor; **Tab** or **D-pad up** returns to the FruitBridge mode menu. You can stop here without signing in to Google.
 
 ## Physical Android: use your own phone
 
-This mode shows the **live screen of your USB-connected Android phone** inside iFruit. Tapping an app on the in-game handset opens it on your real phone. Your accounts, apps, files and changes stay on that device. Keep this in mind when sharing your screen. Physical-only mode needs no ROM, Google Play installation on the PC, KVM or emulator.
+This mode shows the **live screen of your USB-connected Android phone** inside the in-game phone. Tapping an app on the in-game handset opens it on your real phone. Your accounts, apps, files and changes stay on that device. Keep this in mind when sharing your screen. Physical-only mode needs no ROM, Google Play installation on the PC, KVM or emulator.
 
 1. **Install the USB tools.** For a fresh install, close PengVIn and open a terminal in the `install.py` folder from step 5. For **physical only**, run `python3 install.py install`. For **both modes**, prepare the virtual profile first and use the step 8 command without `--skip-physical`. When offered scrcpy 5.1, review the source and type `DOWNLOAD` if you agree. The installer verifies the archive and installs the tools for your user. If you already installed virtual-only mode, follow this guide's uninstall instructions before reinstalling both modes; keep your Android profile.
 2. **Authorize your phone.** Enable Developer options in Android Settings (on many phones, tap **Build number** seven times). Enable **USB debugging** in Developer options. Unlock your phone, connect a data-capable USB cable and accept **Allow USB debugging** if you recognize the PC.
@@ -220,13 +220,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fruitbridge"
 
 **USB audio:** on Android 11 or newer, FruitBridge forwards audio with scrcpy’s whole-output capture. The PC plays the phone’s audio and local handset playback is redirected during capture. Music can continue when the phone is stowed. Android may restrict capture of particular apps or calls. The phone supplies its own microphone.
 
-4. **Open your phone in iFruit.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **iFruit → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
+4. **Open your phone in the in-game phone.** Enable FruitBridge, FruitBridge Supervisor and VISE, launch PengVIn normally and choose **the in-game phone → FruitBridge → Physical Android**. Press **8** on the top number row, click Settings and check that it opens on your real phone too. Press **8** again to release the cursor.
 
 ## Optional: access Android through ADB
 
 Virtual Android starts a separate ADB server on a private loopback port. Physical Android first checks for an existing compatible local ADB server and reuses it, including when the phone is already attached. If none is available, FruitBridge starts its own USB server. The USB detection command uses the same rules. FruitBridge closes only servers it starts; an external server keeps running.
 
-For advanced troubleshooting while FruitBridge is running, open Android in iFruit, then open a Linux terminal and run:
+For advanced troubleshooting while FruitBridge is running, open Android in the in-game phone, then open a Linux terminal and run:
 
 ```bash
 ps -u "$(id -un)" -o pid,args | grep '[a]db -L tcp:.*nodaemon server'
@@ -292,7 +292,7 @@ Virtual Android can detect a physical keyboard. If a small toolbar appears inste
 | Android appears but clicks affect the game | Focus the game window, wait for a live Android frame and toggle the cursor with the top-row **8**. |
 | The image is rejected | Obtain the original revision 7 ZIP. Renaming, unpacking or recompressing another image cannot make it compatible. |
 | No microphone in Virtual Android | Select the correct PC recording input in FruitBridge’s Microphone menu, return to Android and use the microphone hotkey. Allow microphone permission in the Android app. Check the supervisor log for route errors. |
-| Fluxer microphone cuts out | In Fluxer web, open **Voice & video → Voice processing → Direct input**. This was confirmed to keep microphone audio continuous. Keep Chrome in the foreground inside Android; you can stow iFruit and keep the call running. Switching to another Android app can interrupt Chrome microphone capture. [Fluxer voice settings](https://fluxer.com/help/noise-suppression). |
+| Fluxer microphone cuts out | In Fluxer web, open **Voice & video → Voice processing → Direct input**. This was confirmed to keep microphone audio continuous. Keep Chrome in the foreground inside Android; you can stow the in-game phone and keep the call running. Switching to another Android app can interrupt Chrome microphone capture. [Fluxer voice settings](https://fluxer.com/help/noise-suppression). |
 | Calls sound poor in the native Fluxer app | Its emulator-specific 8 kHz audio path can reduce quality. Use the confirmed web configuration. |
 | Spotify rejects sign-in in Virtual Android | The native app did not work on the emulator profiles tested. Open Chrome **inside Android** and use the [Spotify web player](https://open.spotify.com/). This worked in the owner’s tests. |
 

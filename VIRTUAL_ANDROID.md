@@ -23,4 +23,4 @@ Keep the guest data private. Sign-in takes place inside Android, and the guest s
 
 ## Validation
 
-A fresh unrooted API 36 guest opened inside iFruit and responded to touch. Play Store and Play services were present. The account-add flow opened, without entering credentials. Authenticated sign-in, Play downloads and app-specific compatibility have not been fully validated. See [PENGVIN-ACCEPTANCE.md](https://github.com/f-taj/FruitBridge/blob/main/PENGVIN-ACCEPTANCE.md) for recorded results.
+A fresh unrooted API 36 guest opened inside the in-game phone and responded to touch. Play Store and Play services were present. The account-add flow opened, without entering credentials. Authenticated sign-in, Play downloads and app-specific compatibility have not been fully validated. See [PENGVIN-ACCEPTANCE.md](https://github.com/f-taj/FruitBridge/blob/main/PENGVIN-ACCEPTANCE.md) for recorded results.
