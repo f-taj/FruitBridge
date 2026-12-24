@@ -22,6 +22,7 @@ pub const EMULATOR: &str = "emulator/emulator";
 pub const ADB: &str = "tools/scrcpy/adb";
 /// Any installed one.
 pub const FFMPEG: &str = "ffmpeg";
+pub const NOWHERE: &str = "/dev/null";
 /// What the package itself must bring.
 pub const TOOLS: &[&str] = &[ADB];
 
@@ -180,8 +181,18 @@ impl Feed {
         Err(io::ErrorKind::Unsupported.into())
     }
 
-    pub fn wait(&self) -> bool {
+    pub fn reader(&self) -> bool {
         false
+    }
+
+    pub fn stays(&self) -> bool {
+        false
+    }
+}
+
+impl From<Feed> for File {
+    fn from(feed: Feed) -> Self {
+        feed.0
     }
 }
 

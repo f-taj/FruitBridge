@@ -1,5 +1,6 @@
 //! Windows: shared memory, named pipes, job objects, `waveOut` and `waveIn`.
 use std::ffi::c_void;
+use std::fs::File;
 use std::io;
 use std::mem::size_of;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -14,12 +15,13 @@ use std::time::Duration;
 
 use crate::input::{Packet, Wait};
 use crate::pictures::{HEIGHT, SIZE, WIDTH};
-use crate::{STOP, mic, sound, stopping};
+use crate::{STOP, mic, sound};
 
 pub const EMULATOR: &str = "emulator/emulator.exe";
 pub const ADB: &str = "tools/scrcpy/adb.exe";
 /// Beside this program.
 pub const FFMPEG: &str = "ffmpeg.exe";
+pub const NOWHERE: &str = "NUL";
 /// What the package itself must bring.
 pub const TOOLS: &[&str] = &[ADB, FFMPEG];
 
@@ -195,18 +197,28 @@ impl Feed {
     pub fn new(name: &str) -> io::Result<Self> {
         // Both ways, only to notice a reader that leaves. Little room: a full
         // pipe would be a delay. Only for this PC.
-        let pipe = Handle::new(unsafe { CreateNamedPipeW(wide(name).as_ptr(), 3, 8, 16, 1 << 14, 0, 0, ptr::null()) })?;
+        let pipe = Handle::new(unsafe { CreateNamedPipeW(wide(name).as_ptr(), 3, 8, 16, 1 << 13, 0, 0, ptr::null()) })?;
         let raw = pipe.0;
         std::mem::forget(pipe);
         Ok(Self(unsafe { OwnedHandle::from_raw_handle(raw as _) }))
     }
 
-    /// Waits for a reader. False: it only looked whether there is something.
-    pub fn wait(&self) -> bool {
-        let pipe = self.0.as_raw_handle() as isize;
-        let came = unsafe { ConnectNamedPipe(pipe, ptr::null_mut()) } != 0 || unsafe { GetLastError() } == 535;
+    /// Waits for a reader.
+    pub fn reader(&self) -> bool {
+        unsafe { ConnectNamedPipe(self.0.as_raw_handle() as isize, ptr::null_mut()) != 0 || GetLastError() == 535 }
+    }
+
+    /// False: it only looked whether there is something.
+    pub fn stays(&self) -> bool {
         thread::sleep(Duration::from_millis(60));
-        came && !stopping() && unsafe { PeekNamedPipe(pipe, ptr::null_mut(), 0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) } != 0
+        let pipe = self.0.as_raw_handle() as isize;
+        unsafe { PeekNamedPipe(pipe, ptr::null_mut(), 0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) != 0 }
+    }
+}
+
+impl From<Feed> for File {
+    fn from(feed: Feed) -> Self {
+        feed.0.into()
     }
 }
 

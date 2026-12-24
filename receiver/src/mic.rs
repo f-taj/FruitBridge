@@ -1,18 +1,25 @@
 //! The PC's microphone for Android's apps. It is closed until the player turns
-//! it on, and the emulator itself never opens it. Nothing is kept.
-use std::io::{BufRead, BufReader};
+//! it on. The emulator reads a pipe instead of a sound card, so it cannot open
+//! the microphone by itself: it gets silence until then. Nothing is kept.
+use std::collections::VecDeque;
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::grpc::{self, Upload};
 use crate::notes::shell;
-use crate::os::{Family, Recorder};
+use crate::os::{self, Family, Feed, Recorder};
 
 pub const RATE: u32 = 48_000;
+/// 10 ms of what the emulator reads: 16 bit stereo.
+const PIECE: usize = RATE as usize * 4 / 100;
+/// More than this waiting means that the sound is late: the oldest is dropped.
+const LATE: usize = 15 * PIECE;
+const KEPT: usize = 5 * PIECE;
 
 /// What the player sees.
 pub const OFF: u8 = 0;
@@ -21,45 +28,78 @@ pub const ON: u8 = 1;
 pub const SILENT: u8 = 2;
 pub const FAILED: u8 = 3;
 
-pub struct Mic {
-    port: u16,
-    token: String,
-    adb: PathBuf,
-    state: Arc<AtomicU8>,
-    running: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
-}
+type Waiting = Arc<Mutex<VecDeque<u8>>>;
 
-/// One packet for the emulator: 16 bit mono.
-pub fn packet(sound: &[u8]) -> Vec<u8> {
-    let mut format = Vec::new();
-    grpc::number(&mut format, 1, RATE.into());
-    grpc::number(&mut format, 3, 1); // Signed 16 bit.
-    grpc::number(&mut format, 4, 1); // In real time: what is late is dropped.
-    let mut packet = Vec::new();
-    grpc::bytes(&mut packet, 1, &format);
-    grpc::bytes(&mut packet, 3, sound);
-    packet
+pub struct Mic {
+    name: String,
+    waiting: Waiting,
+    state: Arc<AtomicU8>,
+    /// An app records, and the emulator reads our pipe for it.
+    read: Arc<AtomicBool>,
+    running: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>>,
+    stop: Arc<AtomicBool>,
+    servers: Vec<JoinHandle<()>>,
 }
 
 impl Mic {
-    pub fn new(port: u16, token: String, adb: PathBuf) -> Self {
-        Self { port, token, adb, state: Arc::default(), running: None }
+    /// Must exist before the emulator starts. None: this system cannot do it yet.
+    pub fn new() -> Option<Self> {
+        let name = os::feed("Microphone");
+        let (waiting, stop) = (Waiting::default(), Arc::new(AtomicBool::new(false)));
+        let read = Arc::new(AtomicBool::new(false));
+        let mut servers = Vec::new();
+        // One more is ready when an app stops and another one starts.
+        for _ in 0..2 {
+            let first = Feed::new(&name).ok()?;
+            let (name, waiting, stop, read) = (name.clone(), Arc::clone(&waiting), Arc::clone(&stop), Arc::clone(&read));
+            servers.push(thread::spawn(move || {
+                let mut feed = Ok(first);
+                while let Ok(open) = feed {
+                    let came = open.reader();
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if came {
+                        read.store(true, Ordering::Relaxed);
+                        serve(&mut open.into(), &waiting, &stop);
+                    }
+                    feed = Feed::new(&name);
+                }
+            }));
+        }
+        Some(Self { name, waiting, state: Arc::default(), read, running: Mutex::default(), stop, servers })
     }
 
-    pub fn state(&self) -> Arc<AtomicU8> {
-        Arc::clone(&self.state)
+    /// The emulator's settings: it plays into nothing and records from our pipe.
+    /// Its own `-audio` option knows only "none", and would leave it the PC's
+    /// microphone.
+    pub fn settings(&self) -> [(&str, &str); 5] {
+        [("QEMU_AUDIO_DRV", "wav"), ("QEMU_WAV_IN_PATH", &self.name), ("QEMU_WAV_PATH", os::NOWHERE), ("QEMU_WAV_FREQUENCY", "48000"), ("QEMU_WAV_DAC_FIXED_CHANNELS", "2")]
     }
 
-    pub fn toggle(&mut self) {
-        if self.stop() {
+    /// Once: the emulator has just shown that it records from our pipe, and from
+    /// nothing else. Only then may its sound reach Android.
+    pub fn proved(&self) -> bool {
+        self.read.swap(false, Ordering::Relaxed)
+    }
+
+    pub fn state(&self) -> u8 {
+        self.state.load(Ordering::Relaxed)
+    }
+
+    pub fn toggle(&self, adb: PathBuf) {
+        if self.close() {
             return;
         }
         let stop = Arc::new(AtomicBool::new(false));
-        let (ended, state) = (Arc::clone(&stop), Arc::clone(&self.state));
-        let (port, token, adb) = (self.port, self.token.clone(), self.adb.clone());
+        let (ended, state, waiting) = (Arc::clone(&stop), Arc::clone(&self.state), Arc::clone(&self.waiting));
         let worker = thread::spawn(move || {
-            let repair = Repair::start(adb);
-            if let Err(error) = listen(port, &token, &state, &ended) {
+            let result = Recorder::open().and_then(|recorder| {
+                state.store(ON, Ordering::Relaxed);
+                let _repair = Repair::start(adb);
+                listen(recorder, &waiting, &state, &ended)
+            });
+            if let Err(error) = result {
                 println!("[Microphone] {error}");
                 state.store(FAILED, Ordering::Relaxed);
                 let until = Instant::now() + Duration::from_secs(4);
@@ -67,47 +107,81 @@ impl Mic {
                     thread::sleep(Duration::from_millis(50));
                 }
             }
-            drop(repair);
             state.store(OFF, Ordering::Relaxed);
         });
-        self.running = Some((stop, worker));
+        *self.running.lock().unwrap() = Some((stop, worker));
     }
 
     /// Returns whether it was on.
-    fn stop(&mut self) -> bool {
-        let Some((stop, worker)) = self.running.take() else { return false };
+    pub fn close(&self) -> bool {
+        let Some((stop, worker)) = self.running.lock().unwrap().take() else { return false };
         let on = !worker.is_finished();
         stop.store(true, Ordering::Relaxed);
         let _ = worker.join();
+        self.waiting.lock().unwrap().clear();
         on
     }
 }
 
 impl Drop for Mic {
     fn drop(&mut self) {
-        self.stop();
+        self.close();
+        self.stop.store(true, Ordering::Relaxed);
+        // One that waits for its reader gets one, and sees that it is over.
+        while self.servers.iter().any(|server| !server.is_finished()) {
+            drop(std::fs::OpenOptions::new().read(true).open(&self.name));
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
-fn listen(port: u16, token: &str, state: &AtomicU8, stop: &AtomicBool) -> std::io::Result<()> {
-    let mut recorder = Recorder::open()?;
-    let upload = Upload::start(port, token, "injectAudio")?;
-    state.store(ON, Ordering::Relaxed);
+/// While an app records. The emulator stands still when it finds nothing to read,
+/// so there is always something: silence fills every gap. A full pipe sets the pace.
+fn serve(to: &mut File, waiting: &Mutex<VecDeque<u8>>, stop: &AtomicBool) {
+    while !stop.load(Ordering::Relaxed) {
+        let piece: Vec<u8> = {
+            let mut waiting = waiting.lock().unwrap();
+            if waiting.len() < PIECE { vec![0; PIECE] } else { waiting.drain(..PIECE).collect() }
+        };
+        if to.write_all(&piece).is_err() {
+            break;
+        }
+    }
+}
+
+fn listen(mut recorder: Recorder, waiting: &Mutex<VecDeque<u8>>, state: &AtomicU8, stop: &AtomicBool) -> io::Result<()> {
     println!("[Microphone] On");
     let mut heard = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         let sound = recorder.read()?;
-        let loud = sound.chunks_exact(2).any(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs() > 100);
-        if loud {
+        if sound.chunks_exact(2).any(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs() > 100) {
             heard = Instant::now();
         }
         state.store(if heard.elapsed() < Duration::from_secs(5) { ON } else { SILENT }, Ordering::Relaxed);
-        if !sound.is_empty() {
-            upload.send(&packet(&sound))?;
-        }
+        add(&mut waiting.lock().unwrap(), &sound);
     }
     println!("[Microphone] Off");
     Ok(())
+}
+
+/// From one channel to two, and never more than what is still worth hearing.
+fn add(waiting: &mut VecDeque<u8>, mono: &[u8]) {
+    waiting.extend(mono.chunks_exact(2).flat_map(|s| [s[0], s[1], s[0], s[1]]));
+    if waiting.len() > LATE {
+        let late = waiting.len() - KEPT;
+        waiting.drain(..late);
+    }
+}
+
+#[test]
+fn late_sound_is_dropped() {
+    let mut waiting = VecDeque::new();
+    add(&mut waiting, &[1, 2, 3, 4]);
+    assert_eq!(waiting, [1, 2, 1, 2, 3, 4, 3, 4]);
+    for _ in 0..200 {
+        add(&mut waiting, &[7; PIECE]);
+        assert!(waiting.len() <= LATE && waiting.len() % 4 == 0);
+    }
 }
 
 /// A pause of about 0.15 s in the emulator can stall Android's recording: it

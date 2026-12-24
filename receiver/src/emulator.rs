@@ -56,7 +56,7 @@ fn key_event(key: &str) -> Vec<u8> {
 struct Control {
     client: Client,
     pad: Pad,
-    mic: Mic,
+    mic: Option<Arc<Mic>>,
     token: String,
     adb: PathBuf,
     /// Counts the calls, so that only the newest is ended.
@@ -156,7 +156,9 @@ impl Android for Control {
     }
 
     fn microphone(&mut self) {
-        self.mic.toggle();
+        if let Some(mic) = &self.mic {
+            mic.toggle(self.adb.clone());
+        }
     }
 
     fn message(&mut self, message: Message) {
@@ -195,8 +197,8 @@ impl Android for Control {
 
 /// Writes the settings of our Android. Its data stays in this folder.
 /// `hw.keyboard` lets Home, Back, volume and playback keys through. Android still
-/// shows its own keyboard for typing. With `-no-audio` the emulator never opens the
-/// PC's microphone or its output: see `mic` and `sound`.
+/// shows its own keyboard for typing. The emulator never opens the PC's microphone or
+/// its output: see `mic` and `sound`.
 fn prepare(home: &Path) -> io::Result<()> {
     let devices = home.join("avd");
     let data = devices.join(format!("{NAME}.avd"));
@@ -229,7 +231,7 @@ fn adb(sdk: &Path) -> PathBuf {
 }
 
 impl Emulator {
-    fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>) -> io::Result<Self> {
+    fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>, mic: Option<&Mic>) -> io::Result<Self> {
         prepare(home)?;
         let mut server = Command::new(adb(sdk));
         server.args(["nodaemon", "server"]).envs(os::PRIVATE_ADB);
@@ -241,13 +243,15 @@ impl Emulator {
         let log = fs::File::create(home.join("emulator.log"))?;
         let mut command = Command::new(sdk.join(os::EMULATOR));
         command
-            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-audio", "-no-metrics"])
+            .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-metrics"])
             .args(["-no-snapshot", "-no-boot-anim", "-gpu", "host", "-accel", "on"])
             .args(["-netdelay", "none", "-netspeed", "full"])
             .args(["-grpc", &GRPC_PORT.to_string(), "-grpc-use-token"])
             // Emulator 37.3.10 can lose the order of Android's Vulkan commands.
             .args(["-feature", "-VulkanQueueSubmitWithCommands"])
             .args(cameras.map(Cameras::arguments).into_iter().flatten())
+            .args(if mic.is_some() { None } else { Some("-no-audio") })
+            .envs(mic.map(Mic::settings).into_iter().flatten())
             .env("ANDROID_HOME", sdk)
             .env("ANDROID_SDK_ROOT", sdk)
             .env("ANDROID_USER_HOME", home)
@@ -348,24 +352,26 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
     println!("[Virtual] Starting Android...");
     // They must outlive the emulator that reads them.
     let cameras = Cameras::new(game.window());
-    let mut emulator = Emulator::start(sdk, home, cameras.as_ref())?;
-    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token, cameras.as_ref())));
+    let mic = Mic::new().map(Arc::new);
+    let mut emulator = Emulator::start(sdk, home, cameras.as_ref(), mic.as_deref())?;
+    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token, cameras.as_ref(), mic.clone())));
     if let Err(error) = &result {
         println!("[Virtual] Error: {error}");
+    }
+    if let Some(mic) = &mic {
+        mic.close();
     }
     emulator.stop();
     result
 }
 
-fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras: Option<&Cameras>) -> io::Result<()> {
+fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras: Option<&Cameras>, mic: Option<Arc<Mic>>) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
-    let mic = Mic::new(GRPC_PORT, token.into(), adb.clone());
-    let listening = mic.state();
     let input = Input::start(game, Control {
         client: Client::connect(GRPC_PORT, token)?,
         pad: Pad::new(adb.clone()),
-        mic,
+        mic: mic.clone(),
         token: token.into(),
         adb: adb.clone(),
         calls: Arc::default(),
@@ -392,11 +398,19 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         if !emulator.running() {
             return Err(io::Error::other("The emulator stopped. See emulator.log"));
         }
-        let now = [cameras.and_then(|cameras| cameras.show(visible)).map_or(0, |lens| lens as u8 + 1), listening.load(Ordering::Relaxed)];
+        let now = [cameras.and_then(|cameras| cameras.show(visible)).map_or(0, |lens| lens as u8 + 1), mic.as_ref().map_or(0, |mic| mic.state())];
         if now != told || (now != [0; 2] && at.elapsed() >= Duration::from_millis(500)) {
             (told, at) = (now, Instant::now());
             if let Some(tell) = &tell {
                 tell(&format!("\u{1}{}{}", now[0], now[1]));
+            }
+        }
+        // Until now Android only got silence, whatever the emulator recorded.
+        if mic.as_ref().is_some_and(|mic| mic.proved()) {
+            let mut allow = Vec::new();
+            grpc::number(&mut allow, 1, 1);
+            if let Err(error) = client.call("setMicrophoneState", &allow) {
+                println!("[Microphone] {error}");
             }
         }
         // Android goes on running with the phone put away, but costs no pictures.

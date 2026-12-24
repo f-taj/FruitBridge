@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::os::{self, Family};
 
@@ -111,7 +111,10 @@ impl Notes {
                     // before on a busy PC: look again a little later. A download
                     // reports all the time, so new lines alone cause no reading.
                     for wait in [300, 1000, 2500] {
-                        thread::sleep(Duration::from_millis(wait));
+                        let end = Instant::now() + Duration::from_millis(wait);
+                        while Instant::now() < end && shared.lock().unwrap().1 {
+                            thread::sleep(Duration::from_millis(50));
+                        }
                         if wait < 2500 {
                             arrived.try_iter().for_each(drop);
                         }

@@ -82,7 +82,7 @@ impl Cameras {
                 workers.push(thread::spawn(move || {
                     let mut feed = Ok(first);
                     while let Ok(open) = feed {
-                        let read = open.wait() && !shared.stopped();
+                        let read = open.reader() && !shared.stopped() && open.stays();
                         if shared.stopped() {
                             break;
                         }
