@@ -16,6 +16,8 @@ One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT,
 | Car radio when getting in while Android plays | Goes off |
 | Text message from another mod, shown as a card | Works |
 | Minecraft in the large window | Playable |
+| USB mode with a stand-in phone: picture on the 3D phone, large window, typing | Works |
+| The Supervisor of 0.1 left installed and on | Starts its idle helper and disturbs nothing |
 
 ## Without the game
 
