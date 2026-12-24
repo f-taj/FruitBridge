@@ -7,7 +7,6 @@ sdk=$(cd "$1" && pwd)
 mkdir -p "$2/crate"
 work=$(cd "$2" && pwd)
 ln -sfn "$here/src" "$work/crate/src"
-ln -sfn "$here/include" "$work/crate/include"
 ln -sfn "$here/../receiver" "$work/receiver"
 ln -sfn "$sdk/vise-bridge" "$work/vise-bridge"
 cp "$here/build.rs" "$work/crate/"

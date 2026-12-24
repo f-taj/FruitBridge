@@ -226,7 +226,7 @@ fn prepare(home: &Path) -> io::Result<()> {
 
 /// The emulator, and the ADB server that it reports to. Ours starts first and ends
 /// last: one that a client starts would end with that client.
-struct Emulator(Family, #[allow(dead_code)] Option<Family>);
+struct Emulator(Family, #[allow(dead_code)] Option<Family>, PathBuf);
 
 /// The one of the emulator's own tools: two versions end each other's server.
 fn adb(sdk: &Path) -> PathBuf {
@@ -243,7 +243,8 @@ impl Emulator {
         let server = Family::start(&mut server).inspect_err(|error| println!("[Virtual] ADB: {error}")).ok();
         // The log of the last run is kept, in case it ended badly.
         let _ = fs::rename(home.join("emulator.log"), home.join("emulator.previous.log"));
-        let log = fs::File::create(home.join("emulator.log"))?;
+        let path = home.join("emulator.log");
+        let log = fs::File::create(&path)?;
         let mut command = Command::new(sdk.join(os::EMULATOR));
         command
             .args(["-avd", NAME, "-port", &PORT.to_string(), "-no-window", "-no-metrics"])
@@ -266,7 +267,7 @@ impl Emulator {
             .stdout(log.try_clone()?)
             .stderr(log);
         // Whatever happens to this program, the emulator never outlives it.
-        Family::start(&mut command).map(|emulator| Self(emulator, server))
+        Family::start(&mut command).map(|emulator| Self(emulator, server, path))
     }
 
     fn running(&mut self) -> bool {
@@ -300,6 +301,12 @@ impl Emulator {
         while !stopping() {
             if !self.running() {
                 return Err(io::Error::other("The emulator stopped. See emulator.log"));
+            }
+            // Without graphics it stays there, but does nothing and cannot be powered off.
+            if fs::read_to_string(&self.2).is_ok_and(|log| log.contains("Could not start renderer")) {
+                let _ = self.0.child.kill();
+                let _ = self.0.child.wait();
+                return Err(io::Error::other("The emulator has no graphics. See emulator.log"));
             }
             if start.elapsed() > Duration::from_secs(240) {
                 return Err(io::Error::other("Android did not start in time"));

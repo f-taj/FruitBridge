@@ -9,6 +9,8 @@ local homeActions = {
     0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, 0x65F9EC5B, 0x82A9B758, 0xDEB34313,
     0x43DBF61F, 0x37933367, 0xC7B5340A,
 }
+-- PengVIn paints Android itself, over the screen that shows these in the middle.
+local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
 local VERSION = "Windows preview 1"
 local options = {
@@ -143,6 +145,7 @@ end
 vise.events.on("fruitbridge.frame", function(p)
     local s = session
     if not s or not s.showing or type(p) ~= "table" then return end
+    -- Without a key the mod paints it, not this script.
     s.picture = {key=p.key, name=p.name, width=p.w, height=p.h}
     s.stats.pictures += 1
 end)
@@ -426,8 +429,14 @@ local function drawLarge(s)
     local x, y = (w - width) / 2, 30
     if film then x, y, width, height = filmPlace(w, 1080) end
     Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
-    Draw.image(s.picture, x, y, width, height)
-    drawCursor(s, x, y, width, height, .8)
+    if s.picture.key then
+        Draw.image(s.picture, x, y, width, height)
+        drawCursor(s, x, y, width, height, .8)
+    else
+        local place = string.format("%.1f,%.1f,%.1f,%.1f", x, y, width, height)
+        if place ~= s.place then vise.events.emit("fruitbridge.place", {s=place}) end
+        s.place = place
+    end
     if film then
         Draw.text("Leave the camera app to close", x, y + height + 18, {size=20, color={255,255,255,1}})
     else
@@ -457,6 +466,9 @@ local function draw(s, dt)
         local p = s.picture
         if not s.showing then
             drawMenu(w, s.brightness)
+        elseif s.state == "live" and p and not p.key then
+            Draw.rect(0, 0, w, 1080, {0,0,0,1})
+            for i, color in markColors do Draw.rect(w * (i - 1) / #markColors, 530, w / #markColors, 20, color) end
         elseif s.state == "live" and p then
             -- The large window's picture is not prepared for the phone: far too bright there.
             Draw.image(p, 0, 0, w, 1080, if s.large or film then {70,70,70,1} else nil)

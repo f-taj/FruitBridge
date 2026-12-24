@@ -2,24 +2,27 @@
 //! FruitBridge for PengVIn. Copyright (c) 2026 ftaj.
 //! Joins the game to what every version shares: the script `fruitbridge.luau` and
 //! the receiver. It does what `windows/plugin` does there, with PengVIn's own
-//! functions: it hands Android's picture to VISE, lets Android have the mouse,
+//! functions: it paints Android's picture on the phone, lets Android have the mouse,
 //! keyboard and controller, and gives the game's picture to Android's cameras.
 mod film;
 mod keys;
 #[path = "../../receiver/src/meeting.rs"]
 mod meeting;
+mod paint;
 mod receiver;
 mod tone;
 
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use meeting::{HEIGHT, SIZE, WIDTH, slots::Slots};
 use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE};
+use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel, NativeMod};
+use paint::{Fit, Painter};
 use receiver::{Input, Kind, Places};
 use tone::Tone;
 use vise_bridge::ViseBridgeMod;
@@ -27,19 +30,13 @@ use vise_bridge::ViseBridgeMod;
 unsafe extern "C" {
     fn vise_plugin_init(host: *const c_void, info: *mut c_void) -> i32;
     fn vise_plugin_shutdown(host: *const c_void);
-    fn fruitbridge_vise() -> i32;
-    fn fruitbridge_picture(name: *const c_char, width: u32, height: u32, rgba: *const u8, key: *mut u64) -> i32;
     fn fruitbridge_emit(name: *const c_char, json: *const c_char);
 }
 
 pub const WAITING: u8 = 0;
 pub const LIVE: u8 = 1;
 pub const MISSING: u8 = 2;
-const OLD: u8 = 3;
-const STATES: [&str; 4] = ["waiting", "live", "missing", "old"];
-/// A replaced picture is freed at once. Rotating means that the one freed was
-/// last drawn several uploads earlier.
-const RING: u64 = 8;
+const STATES: [&str; 3] = ["waiting", "live", "missing"];
 
 fn emit(name: &CStr, json: &str) {
     if let Ok(json) = CString::new(json) {
@@ -64,8 +61,14 @@ pub struct App {
     let_go: AtomicBool,
     state: AtomicU8,
     brightness: AtomicU32,
-    /// A converted picture that the script thread has not taken yet.
+    /// The newest picture for the phone, and whether it is not painted yet.
     ready: Mutex<(Vec<u8>, bool)>,
+    painter: Mutex<Painter>,
+    refused: AtomicBool,
+    /// The newest picture for the game's own screen, and its number.
+    sharp: Mutex<(Vec<u8>, u32)>,
+    /// Where the script wants that one: left, top, width and height, for a screen 1080 high.
+    place: Mutex<[f32; 4]>,
     /// The camera that an app uses: 0 none, 1 back, 2 front.
     lens: AtomicU8,
     cursor: AtomicBool,
@@ -80,7 +83,6 @@ pub struct App {
     /// Presses that the game never saw: it must not see their ends either.
     kept: [AtomicBool; 256],
     pad: Mutex<[i32; 7]>,
-    ring: AtomicU64,
     told: Mutex<Told>,
 }
 
@@ -141,6 +143,11 @@ impl App {
         }
     }
 
+    /// Android is on the game's own screen too: large, or beside what a camera films.
+    fn own_window(&self) -> bool {
+        self.on(&self.large) || self.lens.load(Relaxed) != 0
+    }
+
     fn usable(&self) -> bool {
         self.on(&self.visible) && self.state.load(Relaxed) == LIVE && self.host.input().window_focused()
     }
@@ -154,7 +161,10 @@ impl App {
                 if self.emulated.swap(emulator, Relaxed) != emulator {
                     self.switching.store(true, Relaxed);
                 }
-                self.ready.lock().unwrap().1 = false;
+                *self.ready.lock().unwrap() = Default::default();
+                if !self.painter.lock().unwrap().open(self.host) {
+                    self.host.log(LogLevel::Warn, "FruitBridge: this PengVIn cannot paint the phone's screen. Update it");
+                }
                 self.state.store(WAITING, Relaxed);
                 self.told.lock().unwrap().status = None;
                 self.wanted.store(true, Relaxed);
@@ -165,6 +175,13 @@ impl App {
                 self.visible.store(false, Relaxed);
                 self.screen.show(false);
                 self.set_cursor(false);
+                self.painter.lock().unwrap().close(self.host);
+            }
+            "fruitbridge.place" => {
+                let place: Vec<f32> = value.split(',').filter_map(|number| number.parse().ok()).collect();
+                if let Ok(place) = place.try_into() {
+                    *self.place.lock().unwrap() = place;
+                }
             }
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
             "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.on(&self.emulated) && self.usable()),
@@ -204,6 +221,7 @@ impl App {
                 self.visible.store(false, Relaxed);
                 self.screen.show(false);
                 self.set_cursor(false);
+                self.painter.lock().unwrap().close(self.host);
                 self.wanted.store(false, Relaxed);
             }
             _ => {}
@@ -249,43 +267,34 @@ impl App {
         if !self.on(&self.visible) {
             return;
         }
-        let vise = unsafe { fruitbridge_vise() };
-        if vise == 0 {
-            return;
-        }
-        let state = if vise == 2 { OLD } else { self.state.load(Relaxed) };
+        let state = self.state.load(Relaxed);
         let status = (state, self.brightness.load(Relaxed));
         if told.status.replace(status) != Some(status) {
             emit(c"fruitbridge.status", &format!(r#"{{"state":"{}","brightness":{}}}"#, STATES[usize::from(state)], status.1));
         }
         drop(told);
-        if state == OLD {
-            return;
-        }
         let Ok(mut ready) = self.ready.try_lock() else { return };
-        if !std::mem::take(&mut ready.1) {
+        let mut painter = self.painter.lock().unwrap();
+        if ready.0.is_empty() || !(ready.1 || painter.waits()) {
             return;
         }
-        let number = self.ring.load(Relaxed);
-        let name = format!("fruitbridge_android_{}", number % RING);
-        let (text, mut key) = (CString::new(name.as_str()).unwrap(), 0u64);
-        let status = unsafe { fruitbridge_picture(text.as_ptr(), WIDTH as u32, HEIGHT as u32, ready.0.as_ptr(), &mut key) };
-        drop(ready);
-        if status != 0 {
-            if number < 5 {
-                self.host.log(LogLevel::Warn, &format!("FruitBridge: picture refused ({status})"));
-                self.ring.store(number + 1, Relaxed);
-            }
-            return;
+        if !painter.paint(self.host, &ready.0) && !self.refused.swap(true, Relaxed) {
+            self.host.log(LogLevel::Warn, "FruitBridge: PengVIn refused a picture");
         }
-        self.ring.store(number + 1, Relaxed);
-        emit(c"fruitbridge.frame", &format!(r#"{{"key":"0x{key:016X}","name":"{name}","w":{WIDTH},"h":{HEIGHT}}}"#));
+        let new = std::mem::take(&mut ready.1);
+        drop((ready, painter));
+        // Without a key: the script leaves the picture to us.
+        if new {
+            emit(c"fruitbridge.frame", &format!(r#"{{"w":{WIDTH},"h":{HEIGHT}}}"#));
+        }
     }
 
     /// Prepares the pictures, off the game's threads.
     fn read(&self) {
         let (mut last, mut seen, mut raw, mut work) = (0, Instant::now(), vec![0; SIZE], vec![0; SIZE]);
-        let (mut tone, mut have) = (Tone::default(), false);
+        let (mut tone, mut plain, mut have, mut sharp) = (Tone::default(), Tone::default(), false, false);
+        let (fit, mut fitted, mut painted, mut pointed) = (Fit::default(), Vec::new(), Vec::new(), None);
+        plain.set(100, true);
         while !self.on(&self.quit) {
             let visible = self.on(&self.visible) && !self.on(&self.switching);
             if self.let_go.swap(false, Relaxed) || !visible {
@@ -296,15 +305,33 @@ impl App {
                 }
             }
             let new = self.screen.newer(&mut last, &mut raw);
-            let plain = self.on(&self.large) || self.lens.load(Relaxed) != 0;
-            let other = tone.set(self.brightness.load(Relaxed), plain);
+            let other = tone.set(self.brightness.load(Relaxed), false);
             if new {
                 (have, seen) = (true, Instant::now());
             }
-            if new || (other && have) {
+            let own = self.own_window();
+            if own && have && (new || !sharp) {
+                plain.convert(&raw, &mut work, WIDTH);
+                let mut to = self.sharp.lock().unwrap();
+                std::mem::swap(&mut to.0, &mut work);
+                work.resize(SIZE, 0);
+                to.1 = to.1.wrapping_add(1).max(1);
+            }
+            sharp = own && have;
+            let cursor = (self.on(&self.cursor) && !own).then(|| (self.x.load(Relaxed), self.y.load(Relaxed), self.on(&self.held)));
+            let fresh = new || (other && have);
+            if fresh {
                 tone.convert(&raw, &mut work, WIDTH);
+                fit.convert(&work, &mut fitted);
+            }
+            if fresh || (have && cursor != pointed) {
+                pointed = cursor;
+                painted.clone_from(&fitted);
+                if let Some((x, y, down)) = cursor {
+                    paint::cursor(&mut painted, x, y, down);
+                }
                 let mut ready = self.ready.lock().unwrap();
-                std::mem::swap(&mut ready.0, &mut work);
+                std::mem::swap(&mut ready.0, &mut painted);
                 ready.1 = true;
                 self.state.store(LIVE, Relaxed);
             } else if seen.elapsed() > Duration::from_secs(2) && self.state.load(Relaxed) == LIVE {
@@ -335,6 +362,8 @@ struct FruitBridge {
     bridge: ViseBridgeMod,
     app: &'static App,
     film: Mutex<film::Film>,
+    /// The picture on the game's own screen: PengVIn's number for it, and ours.
+    canvas: Mutex<(Option<u32>, u32)>,
     threads: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -345,6 +374,7 @@ unsafe extern "C" fn change_brightness(_: usize, _: pengvin_mod::config::ConfigI
 }
 
 impl NativeMod for FruitBridge {
+    const HAS_OVERLAY: bool = true;
     const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
 
@@ -366,7 +396,11 @@ impl NativeMod for FruitBridge {
             let_go: AtomicBool::new(false),
             state: AtomicU8::new(WAITING),
             brightness: AtomicU32::new(75),
-            ready: Mutex::new((vec![0; SIZE], false)),
+            ready: Mutex::default(),
+            painter: Mutex::default(),
+            refused: AtomicBool::new(false),
+            sharp: Mutex::default(),
+            place: Mutex::default(),
             lens: AtomicU8::new(0),
             cursor: AtomicBool::new(false),
             cursor_before: AtomicBool::new(false),
@@ -378,14 +412,13 @@ impl NativeMod for FruitBridge {
             look: [const { AtomicI32::new(0) }; 2],
             kept: [const { AtomicBool::new(false) }; 256],
             pad: Mutex::default(),
-            ring: AtomicU64::new(0),
             told: Mutex::default(),
         };
         APP.set(app).map_err(|_| "FruitBridge is loaded twice")?;
         let app = APP.get().unwrap();
         let bridge = ViseBridgeMod::build(host, "fruitbridge", Some(vise_plugin_init), Some(vise_plugin_shutdown), Some("scripts"), None);
         let threads = vec![thread::spawn(|| APP.get().unwrap().read()), thread::spawn(move || receiver::supervise(host, APP.get().unwrap()))];
-        Ok(Self { bridge, app, film: Mutex::default(), threads: Mutex::new(threads) })
+        Ok(Self { bridge, app, film: Mutex::default(), canvas: Mutex::default(), threads: Mutex::new(threads) })
     }
 
     fn register(&self, host: Host) -> Result<(), String> {
@@ -410,6 +443,33 @@ impl NativeMod for FruitBridge {
         self.film.lock().unwrap().tick(app.host, app.lens.load(Relaxed), &app.camera);
     }
 
+    fn overlay(&self, surface: &Overlay) {
+        let app = self.app;
+        let mut canvas = self.canvas.lock().unwrap();
+        let [x, y, w, h] = app.place.lock().unwrap().map(|part| part * surface.height / 1080.0);
+        if !app.own_window() || !app.on(&app.visible) || app.state.load(Relaxed) != LIVE || w <= 0.0 {
+            if let (Some(id), _) = std::mem::take(&mut *canvas) {
+                surface.canvas_destroy(id);
+            }
+            return;
+        }
+        if let Ok(sharp) = app.sharp.try_lock() && sharp.1 != canvas.1 && sharp.0.len() == SIZE {
+            canvas.0 = canvas.0.or_else(|| surface.canvas_create(WIDTH as u32, HEIGHT as u32));
+            if canvas.0.is_some_and(|id| surface.canvas_update(id, &sharp.0, WIDTH as u32 * 4)) {
+                canvas.1 = sharp.1;
+            }
+        }
+        let (Some(id), 1..) = *canvas else { return };
+        surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
+        if app.on(&app.cursor) {
+            let (cx, cy) = (x + w * app.x.load(Relaxed) as f32 / WIDTH as f32, y + h * app.y.load(Relaxed) as f32 / HEIGHT as f32);
+            let (radius, colour) = if app.on(&app.held) { (12.0, [1.0, 0.8, 0.24, 1.0]) } else { (8.8, [0.78, 0.78, 0.78, 0.85]) };
+            let unit = surface.height / 1080.0;
+            surface.circle(cx, cy, (radius + 3.0) * unit, [0.0, 0.0, 0.0, 0.8], 0.0);
+            surface.circle(cx, cy, radius * unit, colour, 0.0);
+        }
+    }
+
     fn on_key(&self, vk: u8, down: bool, _: u16, _: u8) -> bool {
         let app = self.app;
         let kept = &app.kept[usize::from(vk)];
@@ -432,10 +492,7 @@ impl NativeMod for FruitBridge {
         }
         kept.store(true, Relaxed);
         match vk {
-            0x7B => {
-                kept.store(true, Relaxed);
-                app.set_large(false);
-            }
+            0x7B => app.set_large(false),
             0x74 => app.input.send(Kind::Microphone, 0, 0),
             _ => app.input.send(Kind::KeyDown, code.unwrap().into(), 0),
         }

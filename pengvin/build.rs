@@ -2,7 +2,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     let object = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("vise.o");
-    for changed in ["src/vise.cpp", "include", "../vise-bridge/sdk/include"] {
+    for changed in ["src/vise.cpp", "../vise-bridge/sdk/include"] {
         println!("cargo:rerun-if-changed={changed}");
     }
     println!("cargo:rerun-if-env-changed=CXX");
@@ -10,7 +10,7 @@ fn main() {
     let mut words = compiler.split_whitespace();
     let status = Command::new(words.next().expect("empty CXX"))
         .args(words)
-        .args(["-std=c++20", "-O2", "-fPIC", "-Wall", "-Wextra", "-I", "../vise-bridge/sdk/include", "-I", "include"])
+        .args(["-std=c++20", "-O2", "-fPIC", "-Wall", "-Wextra", "-I", "../vise-bridge/sdk/include"])
         .args(["-c", "src/vise.cpp", "-o"])
         .arg(&object)
         .status()
