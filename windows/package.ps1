@@ -21,5 +21,5 @@ foreach ($part in $parts.GetEnumerator()) {
     New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
     Copy-Item -LiteralPath $part.Value $to
 }
-Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\FruitBridge.ini", "$root\LICENSE" $Out
+Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\setup-android.ps1", "$PSScriptRoot\FruitBridge.ini", "$PSScriptRoot\README.md", "$PSScriptRoot\LEEME.md", "$PSScriptRoot\NOTICES.md", "$root\LICENSE" $Out
 $parts.Keys | Set-Content (Join-Path $Out 'files.txt')
