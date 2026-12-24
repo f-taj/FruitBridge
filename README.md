@@ -13,7 +13,8 @@ Real Android on the 3D phone in the game: your own phone over USB, or an Android
 I wrote the Linux version again so that it shares most of its code with the Windows one. Both now look and work nearly the same.
 
 - **One mod instead of two.** FruitBridge Supervisor is gone. Python, the helper packages and Android Studio are not needed any more: one script prepares Android.
-- **Copy and paste** between the PC and Virtual Android.
+- **Copy and paste** between the PC and Android.
+- **Your phone over USB has the large window too**, with your PC's keyboard, mouse and controller. Tried with a second Android in place of a phone, not with a real one yet.
 - **Android's notifications** show as cards in the game while the phone is put away.
 - **Calls and texts from other mods** reach Virtual Android. **Call me** in the menu asks for a call.
 - **The back camera shares the game's screen, the front one shows your character.** Look around with the mouse or the right stick while a camera is open.
