@@ -154,6 +154,55 @@ impl Game {
     }
 }
 
+/// The mod for Linux still brings its own cameras and microphone.
+pub struct Window;
+
+impl Game {
+    pub fn window(&self) -> Window {
+        Window
+    }
+}
+
+impl Window {
+    pub fn command(&self, _size: (u32, u32), _crop: fn(u32, u32) -> [u32; 4]) -> io::Result<Command> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+pub fn feed(lens: &str) -> String {
+    lens.into()
+}
+
+pub struct Feed(File);
+
+impl Feed {
+    pub fn new(_name: &str) -> io::Result<Self> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub fn wait(&self) -> bool {
+        false
+    }
+}
+
+impl From<Feed> for Stdio {
+    fn from(feed: Feed) -> Self {
+        feed.0.into()
+    }
+}
+
+pub struct Recorder;
+
+impl Recorder {
+    pub fn open() -> io::Result<Self> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub fn read(&mut self) -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
 /// The clipboard belongs to the desktop, and every desktop has its own way.
 pub fn copied() -> Option<String> {
     None

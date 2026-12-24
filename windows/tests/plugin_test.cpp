@@ -93,6 +93,13 @@ int main() {
     note.clear();
     run(400);
     check(note == R"({"s":"410a4222"})", note.c_str());
+    const auto live = CreateFileW((L"\\\\.\\mailslot\\FruitBridge_Notes_" + std::to_wstring(GetCurrentProcessId())).c_str(),
+        GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    WriteFile(live, "\x01" "21", 3, &wrote, nullptr);
+    CloseHandle(live);
+    states.clear();
+    run(200);
+    check(states == R"({"lens":2,"mic":1})", states.c_str());
     send("fruitbridge.screen.open", R"({"provider":"physical"})");
     run(2500);
     check((last_pixel >> 16 & 0xFF) > 110 && (last_pixel >> 8 & 0xFF) < 25, "the USB phone comes back");

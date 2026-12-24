@@ -130,6 +130,15 @@ impl Client {
         self.answer.clear();
         self.reason.clear();
         self.ended = false;
+        let mut body = vec![0];
+        body.extend((message.len() as u32).to_be_bytes());
+        body.extend(message);
+        let mut request = self.headers(method);
+        request.extend(frame(DATA, 1, stream, &body));
+        self.socket.write_all(&request)
+    }
+
+    fn headers(&self, method: &str) -> Vec<u8> {
         let mut headers = Vec::new();
         header(&mut headers, ":method", "POST");
         header(&mut headers, ":scheme", "http");
@@ -138,12 +147,7 @@ impl Client {
         header(&mut headers, "te", "trailers");
         header(&mut headers, "content-type", "application/grpc");
         header(&mut headers, "authorization", &format!("Bearer {}", self.token));
-        let mut body = vec![0];
-        body.extend((message.len() as u32).to_be_bytes());
-        body.extend(message);
-        let mut request = frame(HEADERS, 4, stream, &headers);
-        request.extend(frame(DATA, 1, stream, &body));
-        self.socket.write_all(&request)
+        frame(HEADERS, 4, self.stream, &headers)
     }
 
     /// The next message of the open method. None: it has ended.
@@ -223,6 +227,103 @@ impl Client {
             self.ended = true;
         }
         Ok(())
+    }
+}
+
+/// Sends one message after the other to a single method, on its own connection.
+pub struct Upload {
+    out: Arc<Mutex<TcpStream>>,
+    stream: u32,
+    /// Bytes that the emulator still takes: in all, and for this method.
+    room: Arc<Mutex<[i64; 2]>>,
+    reader: Option<JoinHandle<String>>,
+}
+
+impl Upload {
+    pub fn start(port: u16, token: &str, method: &str) -> io::Result<Self> {
+        let mut client = Client::connect(port, token)?;
+        client.stream = 1;
+        client.socket.write_all(&client.headers(method))?;
+        client.socket.set_read_timeout(None)?;
+        let mut from = client.socket.try_clone()?;
+        let out = Arc::new(Mutex::new(client.socket));
+        let room = Arc::new(Mutex::new([65_535i64; 2]));
+        let (answers, space) = (Arc::clone(&out), Arc::clone(&room));
+        // Ends with the reason why the emulator ended it, or with the connection.
+        let reader = thread::spawn(move || {
+            let mut reason = String::new();
+            loop {
+                let mut head = [0u8; 9];
+                if from.read_exact(&mut head).is_err() {
+                    return reason;
+                }
+                let length = u32::from_be_bytes([0, head[0], head[1], head[2]]) as usize;
+                let mut payload = vec![0; length.min(MAX_FRAME)];
+                if length > MAX_FRAME || from.read_exact(&mut payload).is_err() {
+                    return reason;
+                }
+                let number = |at: usize| payload.get(at..at + 4).map_or(0, |b| i64::from(u32::from_be_bytes(b.try_into().unwrap())));
+                let acknowledge = |payload: &[u8]| answers.lock().unwrap().write_all(&frame(head[3], 1, 0, payload)).is_ok();
+                let (flags, ours) = (head[4], head[5..9] != [0; 4]);
+                let fine = match head[3] {
+                    SETTINGS if flags & 1 == 0 => {
+                        for at in (0..length).step_by(6).filter(|&at| payload.get(at..at + 2) == Some(&[0, 4])) {
+                            space.lock().unwrap()[1] += number(at + 2) - 65_535;
+                        }
+                        acknowledge(&[])
+                    }
+                    PING if flags & 1 == 0 => acknowledge(&payload),
+                    WINDOW_UPDATE => {
+                        space.lock().unwrap()[usize::from(ours)] += number(0);
+                        true
+                    }
+                    HEADERS => {
+                        let text = payload.iter().map(|&b| if b.is_ascii_graphic() { b as char } else { ' ' });
+                        reason = text.collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+                        flags & 1 == 0
+                    }
+                    RST_STREAM | GOAWAY => false,
+                    _ => true,
+                };
+                if !fine {
+                    return reason;
+                }
+            }
+        });
+        Ok(Self { out, stream: 1, room, reader: Some(reader) })
+    }
+
+    /// False: the emulator has not taken the last ones yet, and this one is dropped.
+    pub fn send(&self, message: &[u8]) -> io::Result<bool> {
+        if self.reader.as_ref().is_some_and(JoinHandle::is_finished) {
+            return Err(io::Error::other("The emulator ended the connection"));
+        }
+        let mut body = vec![0];
+        body.extend((message.len() as u32).to_be_bytes());
+        body.extend(message);
+        {
+            let mut room = self.room.lock().unwrap();
+            if room.iter().any(|&room| room < body.len() as i64) {
+                return Ok(false);
+            }
+            room.iter_mut().for_each(|room| *room -= body.len() as i64);
+        }
+        self.out.lock().unwrap().write_all(&frame(DATA, 0, self.stream, &body))?;
+        Ok(true)
+    }
+}
+
+impl Drop for Upload {
+    fn drop(&mut self) {
+        {
+            let mut out = self.out.lock().unwrap();
+            let _ = out.write_all(&frame(DATA, 1, self.stream, &[]));
+            thread::sleep(Duration::from_millis(50));
+            let _ = out.shutdown(Shutdown::Both);
+        }
+        if let Some(reason) = self.reader.take().and_then(|reader| reader.join().ok()).filter(|reason| !reason.is_empty()) {
+            println!("[Upload] {reason}");
+        }
     }
 }
 

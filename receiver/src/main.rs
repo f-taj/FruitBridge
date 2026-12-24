@@ -2,10 +2,12 @@
 //! Brings Android to the game: a phone on USB, or our own Android on this PC.
 //! The mod starts one of these for its game and reads the pictures from it.
 //! Everything that depends on the operating system is in `os`.
+mod camera;
 mod emulator;
 mod grpc;
 mod h264;
 mod input;
+mod mic;
 mod notes;
 mod os;
 mod pad;

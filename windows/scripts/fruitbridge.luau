@@ -25,7 +25,7 @@ local hints = {
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
     "5 Previous   6 Play/pause   7 Next",
-    "Ctrl+V   Paste from the PC, in the large window",
+    "F5   Microphone on or off     Ctrl+V   Paste from the PC",
 }
 local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
 local function invoke(name, signature, ...)
@@ -191,6 +191,146 @@ vise.events.on("fruitbridge.note", function(p)
     if not shown then vise.log("FruitBridge: notice refused: " .. tostring(why)) end -- Never the text itself.
 end)
 
+-- What Android's apps use now: the camera (1 back, 2 front) and the microphone.
+-- The receiver repeats it, so nothing stays on without one.
+local live = {lens=0, mic=0, age=0}
+vise.events.on("fruitbridge.live", function(p)
+    if type(p) ~= "table" then return end
+    live.lens, live.mic, live.age = tonumber(p.lens) or 0, tonumber(p.mic) or 0, 0
+end)
+
+-- ---- The game's camera while an app films. Only the game's own functions.
+local function vector(name, signature, ...)
+    local ok, x, y, z = pcall(vise.native.call, name, signature, ...)
+    if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then return x, y, z end
+    return nil
+end
+local function facePosition(ped)
+    for _, name in {"SKEL_Head", "FACIAL_L_EyelidUpper", "FACIAL_L_LipCorner"} do
+        local hash = vise.joaat(string.lower(name))
+        if hash >= 0x80000000 then hash -= 0x100000000 end
+        local bone = invoke("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,i32->i32", ped, hash)
+        if bone and bone >= 0 then
+            local x, y, z = vector("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", ped, bone)
+            if x and (x ~= 0 or y ~= 0) then return x, y, z + (if name == "SKEL_Head" then .06 else 0) end
+        end
+    end
+    return vector("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", ped, 0, 0, .68)
+end
+-- Holding the phone makes the character look down at it. For the front camera, ask
+-- the game to turn the eyes and head to the lens. The point follows the character.
+local function lookAtLens(film, ped, right, ahead, up)
+    local look = film.look
+    if look and math.abs(look.right-right) + math.abs(look.ahead-ahead) + math.abs(look.up-up) < .06 then return end
+    local target = buffer.create(0x80)
+    buffer.writef32(target, 0x00, right)
+    buffer.writef32(target, 0x04, ahead)
+    buffer.writef32(target, 0x08, up)
+    buffer.writestring(target, 0x10, ped)
+    buffer.writei32(target, 0x20, -1) -- No bone: the whole character is the origin.
+    buffer.writei32(target, 0x2C, -1) -- Until cleared.
+    -- The game's own default limits. Anything else selects another code path.
+    for offset, value in {[0x34]=1, [0x38]=1, [0x3C]=1, [0x44]=3, [0x48]=2, [0x4C]=2, [0x5C]=3, [0x60]=2, [0x64]=3, [0x68]=3} do
+        buffer.writei32(target, offset, value)
+    end
+    local ok, problem = pcall(vise.native.call, "TASK::TASK_LOOK_AT_ENTITY", "h,buf,u64,i32,b,i32->", ped, target, 0, 71, false, 0)
+    if not ok and not look then vise.log("FruitBridge: gaze unavailable: " .. tostring(problem)) end
+    film.look = {right=right, ahead=ahead, up=up}
+end
+local film = nil
+local function endFilm()
+    local f = film
+    film = nil
+    if not f then return end
+    if f.look and vise.native.handle_valid(f.ped) then invoke("TASK::TASK_CLEAR_LOOK_AT", "h->", f.ped) end
+    if f.hidden and vise.native.handle_valid(f.hidden) then invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", f.hidden, true) end
+    if f.cam then
+        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
+        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", f.cam, false)
+        invoke("CAMERA::DESTROY_CAM", "i32,b->", f.cam, false)
+    end
+    vise.log("FruitBridge: camera closed")
+end
+-- Android stands at the right edge meanwhile. The receiver films the rest: both
+-- must agree on this shape (camera.rs).
+local function filmPlace(w, h)
+    local height = h * .84
+    return w - height * 576 / 1024 - h * .012, h * .08, height * 576 / 1024, height
+end
+local function filmShift(w, h)
+    local free = w - h * .84 * 576 / 1024 - h * .02
+    local across = math.min(free, h * 3 / 4)
+    local x = math.min((w - across) / 2, free - across)
+    return (w / 2 - (x + across / 2)) / (h / 2)
+end
+local function lookInput(name)
+    local value = invoke("PAD::GET_CONTROL_UNBOUND_NORMAL", "i32,u32->f32", 0, vise.joaat(name))
+    return if type(value) == "number" and value == value then math.clamp(value, -8, 8) else 0
+end
+local function updateFilm(s, lens, dt)
+    if film and film.lens ~= lens then endFilm() end
+    if lens == 0 then return end
+    local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+    if not ped or not vise.native.handle_valid(ped) then endFilm(); return end
+    local rx, ry, rz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+    local x, y, z = facePosition(ped)
+    local fx, fy = vector("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ped)
+    local length = if fx then math.sqrt(fx*fx + fy*fy) else 0
+    if not x or not rx or length < .1 then endFilm(); return end
+    fx, fy = fx/length, fy/length
+    local front = lens == 2
+    local f = film or {lens=lens, ped=ped, pitch=0, turn=0, shift=0}
+    if f.failed then return end
+    -- Relative to the character: right, ahead and up. Only slow changes of
+    -- posture are followed; the engine carries the camera along.
+    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz}
+    f.at = f.at or now
+    for key, value in now do f.at[key] += (value-f.at[key])*math.min(1, dt*2.5) end
+    local at, fov = f.at, if front then 40 else 50
+    local facing = if front then math.atan2(fx, -fy) else math.atan2(-fx, fy)
+    if not f.cam then
+        local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*.54, y + fy*.54, z, 0, 0, facing, fov, true, 2)
+        film = f
+        if not cam or cam == 0 or cam == -1 then
+            f.failed = true
+            vise.log("FruitBridge: game camera unavailable")
+            return
+        end
+        f.cam = cam
+    end
+    if front then
+        -- Nearer than this the lens can end up inside the head while walking.
+        -- Slightly above the eyes, the hand with the phone stays out of the picture.
+        local reach = .54
+        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, at.right - .04, at.ahead + reach, at.up + .07, true)
+        -- Aiming to the character's left moves the face left on the screen.
+        invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped,
+            at.right - f.shift*math.tan(math.rad(20))*reach, at.ahead, at.up, true)
+        lookAtLens(f, ped, at.right - .04, at.ahead + reach, at.up + .07)
+    else
+        -- The back camera looks around with the mouse or the right stick, unless
+        -- those belong to Android, and turns with the character.
+        if not s.cursor and not s.large then
+            f.turn -= lookInput("INPUT_LOOK_LR") * dt * 2
+            f.pitch = math.clamp(f.pitch - lookInput("INPUT_LOOK_UD") * dt * 1.5, -1.2, 1.2)
+        end
+        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped,
+            at.right - math.sin(f.turn)*.5, at.ahead + math.cos(f.turn)*.5, at.up + .05, true)
+        invoke("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", f.cam, f.pitch, 0, facing + f.turn, 2, false)
+    end
+    if not f.shown then
+        invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", f.cam, true)
+        invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
+        f.shown = true
+        if s.entity and vise.native.handle_valid(s.entity) then
+            f.hidden = s.entity
+            invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", f.hidden, false)
+        end
+        vise.log("FruitBridge: " .. (if front then "front" else "back") .. " camera opened")
+    end
+end
+
 local function current(entity) return invoke("0x05DB53CE80F94EE6", "h,i32->i32", entity, 0) end
 local function handset()
     local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
@@ -206,6 +346,7 @@ end
 local function close(reason)
     local s = session
     session = nil
+    endFilm()
     if not s then return end
     if s.showing then vise.events.emit("fruitbridge.screen.close", {}) end
     if s.stats.time > 1 then report(s) end
@@ -264,19 +405,41 @@ local function drawCursor(s, x, y, width, height, scale)
     Draw.round_rect(cx - r - 3, cy - r - 3, r * 2 + 6, r * 2 + 6, r + 3, {0,0,0,.8})
     Draw.round_rect(cx - r, cy - r, r * 2, r * 2, r, if c.down then (if s.large then down else tone(down, 100)) else {200,200,200,.85})
 end
--- The large window: on the game's screen, above everything else.
-local function drawLarge(s)
+local function screenSize()
     local bw, bh = buffer.create(8), buffer.create(8)
     local ok = pcall(vise.native.call, "GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION", "buf,buf->", bw, bh)
     local w, h = buffer.readi32(bw, 0), buffer.readi32(bh, 0)
-    if ok and w > 0 and h > 0 then Draw.set_screen(w, h) else Draw.set_screen(1920, 1080) end
+    if not ok or w <= 0 or h <= 0 then w, h = 1920, 1080 end
+    Draw.set_screen(w, h)
+    return w * 1080 / h
+end
+-- Android on the game's own screen, above everything else: large in the middle,
+-- or beside the picture that a camera films.
+local function drawLarge(s)
+    local w = screenSize()
+    if film then film.shift = filmShift(w, 1080) end
     local height = 1000
     local width = height * s.picture.width / s.picture.height
-    local x, y = (Draw.width() - width) / 2, 30
+    local x, y = (w - width) / 2, 30
+    if film then x, y, width, height = filmPlace(w, 1080) end
     Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
     Draw.image(s.picture, x, y, width, height)
     drawCursor(s, x, y, width, height, .8)
-    Draw.text("F12 / hold L3+R3   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
+    if film then
+        Draw.text("Leave the camera app to close", x, y + height + 18, {size=20, color={255,255,255,1}})
+    else
+        Draw.text("F12 / hold L3+R3   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
+    end
+end
+-- Always visible while the PC's microphone is open, also with the phone away.
+local micTexts = {"MIC ON", "MIC ON - NO SOUND", "NO MICROPHONE"}
+local function drawMicrophone()
+    local w = screenSize()
+    local text = micTexts[live.mic]
+    local width = 60 + #text * 12
+    Draw.round_rect(w / 2 - width / 2, 14, width, 38, 19, {10,13,10,.85})
+    if live.mic < 3 then Draw.round_rect(w / 2 - width / 2 + 16, 27, 12, 12, 6, {225,60,50,1}) end
+    Draw.text(text, w / 2 - width / 2 + 38, 23, {size=20, face="bold", color={255,255,255,1}})
 end
 
 local function draw(s, dt)
@@ -293,8 +456,8 @@ local function draw(s, dt)
             drawMenu(w, s.brightness)
         elseif s.state == "live" and p then
             -- The large window's picture is not prepared for the phone: far too bright there.
-            Draw.image(p, 0, 0, w, 1080, if s.large then {70,70,70,1} else nil)
-            if not s.large then drawCursor(s, 0, 0, w, 1080, 1) end
+            Draw.image(p, 0, 0, w, 1080, if s.large or film then {70,70,70,1} else nil)
+            if not s.large and not film then drawCursor(s, 0, 0, w, 1080, 1) end
         else
             local text = if s.state == "old" then oldVise else messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
@@ -308,7 +471,8 @@ local function draw(s, dt)
         end
     end)
     vise.native.call(set, "i32->", default)
-    if ok and s.large and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
+    if ok and (s.large or film) and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
+    if ok and live.mic > 0 then pcall(drawMicrophone) end
     Draw.end_frame()
     return ok
 end
@@ -331,6 +495,14 @@ vise.on_tick(function(dt)
     end
     for text, left in mirrored do
         mirrored[text] = if left > dt then left - dt else nil
+    end
+    live.age += dt
+    if live.age > 2 then live.lens, live.mic = 0, 0 end
+    if provider == "virtual" and vise.input.just_pressed("F5") then vise.events.emit("fruitbridge.microphone", {}) end
+    if live.mic > 0 and not session then
+        Draw.begin_frame(dt)
+        pcall(drawMicrophone)
+        Draw.end_frame()
     end
     if ringing then
         ringing -= dt
@@ -411,6 +583,7 @@ vise.on_tick(function(dt)
         close("handset changed")
         return
     end
+    updateFilm(s, if s.showing and s.state == "live" and s.attached then live.lens else 0, dt)
     if not draw(s, dt) then close("draw failed"); return end
     s.frames += 1
     if s.frames == 3 then

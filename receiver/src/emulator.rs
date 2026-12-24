@@ -12,8 +12,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::camera::Cameras;
 use crate::grpc::{self, Client, Subscription};
 use crate::input::{Android, Button, Input, Message, Touch};
+use crate::mic::Mic;
 use crate::notes::{self, Notes};
 use crate::os::{self, Family, Game};
 use crate::pad::Pad;
@@ -54,6 +56,7 @@ fn key_event(key: &str) -> Vec<u8> {
 struct Control {
     client: Client,
     pad: Pad,
+    mic: Mic,
     token: String,
     adb: PathBuf,
     /// Counts the calls, so that only the newest is ended.
@@ -152,6 +155,10 @@ impl Android for Control {
         thread::sleep(Duration::from_millis(150)); // Android takes it a little later.
     }
 
+    fn microphone(&mut self) {
+        self.mic.toggle();
+    }
+
     fn message(&mut self, message: Message) {
         let _ = match message {
             Message::Text { from, text } => {
@@ -188,8 +195,8 @@ impl Android for Control {
 
 /// Writes the settings of our Android. Its data stays in this folder.
 /// `hw.keyboard` lets Home, Back, volume and playback keys through. Android still
-/// shows its own keyboard for typing. Without `hw.audioInput` the emulator never
-/// opens the PC's microphone. It opens no output either: see `sound`.
+/// shows its own keyboard for typing. With `-no-audio` the emulator never opens the
+/// PC's microphone or its output: see `mic` and `sound`.
 fn prepare(home: &Path) -> io::Result<()> {
     let devices = home.join("avd");
     let data = devices.join(format!("{NAME}.avd"));
@@ -200,7 +207,7 @@ fn prepare(home: &Path) -> io::Result<()> {
          abi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore=4\nhw.ramSize=3072\nvm.heapSize=256\n\
          image.sysdir.1={IMAGE}\ntag.id=google_apis_playstore\ntag.display=Google Play\ntarget=android-36\n\
          hw.lcd.width={WIDTH}\nhw.lcd.height={HEIGHT}\nhw.lcd.density=240\ndisk.dataPartition.size=16G\n\
-         hw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\nhw.audioInput=no\nhw.audioOutput=yes\nhw.camera.back=none\nhw.camera.front=none\n\
+         hw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\nhw.audioInput=yes\nhw.audioOutput=yes\nhw.camera.back=none\nhw.camera.front=none\n\
          showDeviceFrame=no\nskin.dynamic=yes\nskin.name={WIDTH}x{HEIGHT}\nskin.path=_no_skin\n\
          fastboot.forceColdBoot=yes\n"
     );
@@ -222,7 +229,7 @@ fn adb(sdk: &Path) -> PathBuf {
 }
 
 impl Emulator {
-    fn start(sdk: &Path, home: &Path) -> io::Result<Self> {
+    fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>) -> io::Result<Self> {
         prepare(home)?;
         let mut server = Command::new(adb(sdk));
         server.args(["nodaemon", "server"]).envs(os::PRIVATE_ADB);
@@ -240,6 +247,7 @@ impl Emulator {
             .args(["-grpc", &GRPC_PORT.to_string(), "-grpc-use-token"])
             // Emulator 37.3.10 can lose the order of Android's Vulkan commands.
             .args(["-feature", "-VulkanQueueSubmitWithCommands"])
+            .args(cameras.map(Cameras::arguments).into_iter().flatten())
             .env("ANDROID_HOME", sdk)
             .env("ANDROID_SDK_ROOT", sdk)
             .env("ANDROID_USER_HOME", home)
@@ -338,8 +346,10 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
         return Err(io::Error::other("Another emulator is using our ports"));
     }
     println!("[Virtual] Starting Android...");
-    let mut emulator = Emulator::start(sdk, home)?;
-    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token)));
+    // They must outlive the emulator that reads them.
+    let cameras = Cameras::new(game.window());
+    let mut emulator = Emulator::start(sdk, home, cameras.as_ref())?;
+    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token, cameras.as_ref())));
     if let Err(error) = &result {
         println!("[Virtual] Error: {error}");
     }
@@ -347,12 +357,15 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
     result
 }
 
-fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str) -> io::Result<()> {
+fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras: Option<&Cameras>) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
+    let mic = Mic::new(GRPC_PORT, token.into(), adb.clone());
+    let listening = mic.state();
     let input = Input::start(game, Control {
         client: Client::connect(GRPC_PORT, token)?,
         pad: Pad::new(adb.clone()),
+        mic,
         token: token.into(),
         adb: adb.clone(),
         calls: Arc::default(),
@@ -371,9 +384,20 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str) -> io::
     let mut client = Client::connect(GRPC_PORT, token)?;
     let newest = Newest::default();
     let mut source = None;
+    // The mod turns the game's camera and shows when the microphone is on. It is
+    // told again and again, so that nothing stays on after this program.
+    let tell = game.teller();
+    let (mut told, mut at) = ([0; 2], Instant::now());
     pictures::show(game, &mut screen, &newest, |message| grpc::find_bytes(message, 4), |visible| {
         if !emulator.running() {
             return Err(io::Error::other("The emulator stopped. See emulator.log"));
+        }
+        let now = [cameras.and_then(|cameras| cameras.show(visible)).map_or(0, |lens| lens as u8 + 1), listening.load(Ordering::Relaxed)];
+        if now != told || (now != [0; 2] && at.elapsed() >= Duration::from_millis(500)) {
+            (told, at) = (now, Instant::now());
+            if let Some(tell) = &tell {
+                tell(&format!("\u{1}{}{}", now[0], now[1]));
+            }
         }
         // Android goes on running with the phone put away, but costs no pictures.
         if !visible {

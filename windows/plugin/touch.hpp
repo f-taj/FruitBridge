@@ -23,7 +23,7 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd, Microphone };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
@@ -131,10 +131,11 @@ inline bool press(DWORD vk, DWORD scan, bool extended, bool down, bool alt) {
     // Alt+Tab, the Windows key and the PC's own volume keys go on working.
     if (!large || alt || vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU ||
         (vk >= VK_BROWSER_BACK && vk <= VK_LAUNCH_APP2)) return false;
-    if (vk != VK_F12 && !code) return false;
+    if (vk != VK_F12 && vk != VK_F5 && !code) return false;
     kept[vk] = true;
     ++keeping;
     if (vk == VK_F12) set_large(false);
+    else if (vk == VK_F5) push(Microphone, 0);
     else if (!keys[code].exchange(true)) push(KeyDown, code);
     return true;
 }

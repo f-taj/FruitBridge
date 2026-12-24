@@ -1,11 +1,11 @@
-//! Windows: shared memory, a named pipe, job objects and `waveOut`.
+//! Windows: shared memory, named pipes, job objects, `waveOut` and `waveIn`.
 use std::ffi::c_void;
 use std::io;
 use std::mem::size_of;
-use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::ptr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use crate::input::{Packet, Wait};
 use crate::pictures::{HEIGHT, SIZE, WIDTH};
-use crate::{STOP, sound};
+use crate::{STOP, mic, sound, stopping};
 
 pub const EMULATOR: &str = "emulator/emulator.exe";
 pub const ADB: &str = "tools/scrcpy/adb.exe";
@@ -52,6 +52,7 @@ unsafe extern "system" {
     fn IsProcessInJob(process: isize, job: isize, result: *mut i32) -> i32;
     fn CreateNamedPipeW(name: *const u16, open: u32, mode: u32, instances: u32, out: u32, input: u32, timeout: u32, security: *const c_void) -> isize;
     fn ConnectNamedPipe(pipe: isize, overlapped: *mut Overlapped) -> i32;
+    fn PeekNamedPipe(pipe: isize, buffer: *mut u8, bytes: u32, read: *mut u32, waiting: *mut u32, left: *mut u32) -> i32;
     fn DisconnectNamedPipe(pipe: isize) -> i32;
     fn ReadFile(file: isize, buffer: *mut u8, bytes: u32, read: *mut u32, overlapped: *mut Overlapped) -> i32;
     fn GetOverlappedResult(file: isize, overlapped: *mut Overlapped, bytes: *mut u32, wait: i32) -> i32;
@@ -130,8 +131,98 @@ impl Game {
     }
 }
 
+/// The game's window, for its picture.
+pub struct Window(u32);
+
+impl Game {
+    pub fn window(&self) -> Window {
+        Window(self.pid)
+    }
+}
+
+impl Window {
+    /// The game's largest window, and its size in real pixels.
+    fn find(&self) -> Option<(isize, u32, u32)> {
+        struct Search(u32, Option<(isize, u32, u32)>);
+        unsafe extern "system" fn each(window: isize, search: isize) -> i32 {
+            unsafe {
+                let search = &mut *(search as *mut Search);
+                let (mut pid, mut area) = (0, [0i32; 4]);
+                GetWindowThreadProcessId(window, &mut pid);
+                if pid == search.0 && IsWindowVisible(window) != 0 && GetClientRect(window, &mut area) != 0 {
+                    let [_, _, width, height] = area.map(|side| side.max(0) as u32);
+                    if width >= 320 && height >= 240 && search.1.is_none_or(|(_, w, h)| width * height > w * h) {
+                        search.1 = Some((window, width, height));
+                    }
+                }
+            }
+            1
+        }
+        let mut search = Search(self.0, None);
+        unsafe {
+            SetThreadDpiAwarenessContext(-4); // Real pixels, on every screen.
+            EnumWindows(each, &raw mut search as isize);
+        }
+        search.1
+    }
+
+    /// Raw RGBA pictures of a part of the window, and of nothing in front of it.
+    pub fn command(&self, (width, height): (u32, u32), crop: fn(u32, u32) -> [u32; 4]) -> io::Result<Command> {
+        let (window, across, down) = self.find().ok_or_else(|| io::Error::other("The game has no window"))?;
+        let [x, y, w, h] = crop(across, down);
+        let mut command = Command::new(FFMPEG);
+        let source = format!(
+            "gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=30:crop_left={x}:crop_top={y}:crop_right={}:crop_bottom={}\
+             :width={width}:height={height}:resize_mode=scale:scale_mode=bicubic,hwdownload,format=bgra,format=rgba",
+            across - x - w,
+            down - y - h
+        );
+        command.args(["-loglevel", "error", "-f", "lavfi", "-i", &source, "-f", "rawvideo", "-"]);
+        command.stdin(Stdio::null()).stderr(Stdio::null());
+        Ok(command)
+    }
+}
+
+/// Where a camera's video can be read.
+pub fn feed(lens: &str) -> String {
+    format!(r"\\.\pipe\FruitBridge_Camera_{lens}_{}", std::process::id())
+}
+
+/// A camera's video for one reader.
+pub struct Feed(OwnedHandle);
+
+impl Feed {
+    pub fn new(name: &str) -> io::Result<Self> {
+        // Both ways, only to notice a reader that leaves. Little room: a full
+        // pipe would be a delay. Only for this PC.
+        let pipe = Handle::new(unsafe { CreateNamedPipeW(wide(name).as_ptr(), 3, 8, 16, 1 << 14, 0, 0, ptr::null()) })?;
+        let raw = pipe.0;
+        std::mem::forget(pipe);
+        Ok(Self(unsafe { OwnedHandle::from_raw_handle(raw as _) }))
+    }
+
+    /// Waits for a reader. False: it only looked whether there is something.
+    pub fn wait(&self) -> bool {
+        let pipe = self.0.as_raw_handle() as isize;
+        let came = unsafe { ConnectNamedPipe(pipe, ptr::null_mut()) } != 0 || unsafe { GetLastError() } == 535;
+        thread::sleep(Duration::from_millis(60));
+        came && !stopping() && unsafe { PeekNamedPipe(pipe, ptr::null_mut(), 0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) } != 0
+    }
+}
+
+impl From<Feed> for Stdio {
+    fn from(feed: Feed) -> Self {
+        feed.0.into()
+    }
+}
+
 #[link(name = "user32")]
 unsafe extern "system" {
+    fn EnumWindows(each: unsafe extern "system" fn(isize, isize) -> i32, data: isize) -> i32;
+    fn GetWindowThreadProcessId(window: isize, pid: *mut u32) -> u32;
+    fn IsWindowVisible(window: isize) -> i32;
+    fn GetClientRect(window: isize, area: *mut [i32; 4]) -> i32;
+    fn SetThreadDpiAwarenessContext(context: isize) -> isize;
     fn OpenClipboard(window: isize) -> i32;
     fn CloseClipboard() -> i32;
     fn EmptyClipboard() -> i32;
@@ -467,6 +558,13 @@ const HEADER_SIZE: u32 = size_of::<Header>() as u32;
 #[link(name = "winmm")]
 unsafe extern "system" {
     fn waveOutOpen(out: *mut isize, device: u32, format: *const Format, callback: usize, user: usize, flags: u32) -> u32;
+    fn waveInOpen(device: *mut isize, which: u32, format: *const Format, callback: isize, user: usize, flags: u32) -> u32;
+    fn waveInPrepareHeader(device: isize, header: *mut Header, size: u32) -> u32;
+    fn waveInUnprepareHeader(device: isize, header: *mut Header, size: u32) -> u32;
+    fn waveInAddBuffer(device: isize, header: *mut Header, size: u32) -> u32;
+    fn waveInStart(device: isize) -> u32;
+    fn waveInReset(device: isize) -> u32;
+    fn waveInClose(device: isize) -> u32;
     fn waveOutPrepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
     fn waveOutUnprepareHeader(out: isize, header: *mut Header, size: u32) -> u32;
     fn waveOutWrite(out: isize, header: *mut Header, size: u32) -> u32;
@@ -541,6 +639,67 @@ impl Drop for Speaker {
                 waveOutUnprepareHeader(self.device, &mut **header, HEADER_SIZE);
             }
             waveOutClose(self.device);
+        }
+    }
+}
+
+/// The PC's usual microphone, 16 bit mono.
+pub struct Recorder {
+    device: isize,
+    arrived: Handle,
+    /// Filled in turn. They stay at their address until it is closed.
+    buffers: Vec<(Box<Header>, Vec<u8>)>,
+    next: usize,
+}
+
+impl Recorder {
+    const PIECE: usize = mic::RATE as usize * 2 / 50; // 20 ms.
+
+    pub fn open() -> io::Result<Self> {
+        let rate = mic::RATE;
+        let format = Format { tag: 1, channels: 1, rate, bytes_per_second: rate * 2, block: 2, bits: 16, extra: 0 };
+        let arrived = Handle::new(unsafe { CreateEventW(ptr::null(), 0, 0, ptr::null()) })?;
+        let mut device = 0;
+        check(unsafe { waveInOpen(&mut device, u32::MAX, &format, arrived.0, 0, 0x5_0000) })
+            .map_err(|_| io::Error::other("No microphone, or Windows does not allow its use"))?;
+        let mut recorder = Self { device, arrived, buffers: Vec::new(), next: 0 };
+        for _ in 0..10 {
+            let mut sound = vec![0u8; Self::PIECE];
+            let (data, length) = (sound.as_mut_ptr(), sound.len() as u32);
+            let header = Header { data, length, recorded: 0, user: 0, flags: 0, loops: 0, next: ptr::null_mut(), reserved: 0 };
+            recorder.buffers.push((Box::new(header), sound));
+            let header = &mut *recorder.buffers.last_mut().unwrap().0;
+            check(unsafe { waveInPrepareHeader(device, header, HEADER_SIZE) })?;
+            check(unsafe { waveInAddBuffer(device, header, HEADER_SIZE) })?;
+        }
+        check(unsafe { waveInStart(device) })?;
+        Ok(recorder)
+    }
+
+    /// The next 20 ms. Empty: nothing came for a while.
+    pub fn read(&mut self) -> io::Result<Vec<u8>> {
+        let (header, sound) = &mut self.buffers[self.next];
+        for wait in [300, 0] {
+            if unsafe { (&raw const header.flags).read_volatile() } & 1 != 0 {
+                let copy = sound[..(header.recorded as usize).min(Self::PIECE)].to_vec();
+                check(unsafe { waveInAddBuffer(self.device, &mut **header, HEADER_SIZE) })?;
+                self.next = (self.next + 1) % self.buffers.len();
+                return Ok(copy);
+            }
+            unsafe { WaitForSingleObject(self.arrived.0, wait) };
+        }
+        Ok(Vec::new())
+    }
+}
+
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        unsafe {
+            waveInReset(self.device);
+            for (header, _) in &mut self.buffers {
+                waveInUnprepareHeader(self.device, &mut **header, HEADER_SIZE);
+            }
+            waveInClose(self.device);
         }
     }
 }

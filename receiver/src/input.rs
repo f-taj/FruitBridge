@@ -55,6 +55,8 @@ pub trait Android: Send + 'static {
     fn paste(&mut self) {}
     /// Something from the game's own phone.
     fn message(&mut self, _message: Message) {}
+    /// Turns the microphone on or off.
+    fn microphone(&mut self) {}
 }
 
 #[derive(Debug, PartialEq)]
@@ -181,6 +183,10 @@ impl<A: Android> Hands<A> {
                 if let Some(message) = Message::new(x, &std::mem::take(&mut self.text)) {
                     self.android.message(message);
                 }
+                return Ok(());
+            }
+            18 => {
+                self.android.microphone();
                 return Ok(());
             }
             4 => Button::Back,
