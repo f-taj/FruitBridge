@@ -2,6 +2,15 @@
 //! Brings Android to the game: a phone on USB, or our own Android on this PC.
 //! The mod starts one of these for its game and reads the pictures from it.
 //! Everything that depends on the operating system is in `os`.
+/// The usual one ends this program when nobody listens any more. The game may be
+/// gone already while Android still has to power off.
+macro_rules! println {
+    ($($text:tt)*) => {{
+        use std::io::Write as _;
+        let _ = std::writeln!(std::io::stdout(), $($text)*);
+    }};
+}
+
 mod camera;
 mod emulator;
 mod games;

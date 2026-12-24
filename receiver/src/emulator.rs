@@ -260,7 +260,9 @@ impl Emulator {
         server.args(["nodaemon", "server"]).envs(os::PRIVATE_ADB);
         server.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         // Android works without it, only the controller and the notifications do not.
-        let server = Family::start(&mut server).inspect_err(|error| println!("[Virtual] ADB: {error}")).ok();
+        // One that is there already will do.
+        let server = free(os::PRIVATE_ADB[0].1.parse().unwrap_or(0))
+            .then(|| Family::start(&mut server).inspect_err(|error| println!("[Virtual] ADB: {error}")).ok()).flatten();
         // The log of the last run is kept, in case it ended badly.
         let _ = fs::rename(home.join("emulator.log"), home.join("emulator.previous.log"));
         let path = home.join("emulator.log");
