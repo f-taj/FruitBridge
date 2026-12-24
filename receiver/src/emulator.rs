@@ -417,7 +417,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         calls: Arc::default(),
         caller: String::new(),
     })?;
-    crate::mic::forget(&adb);
+    let _calls = mic.as_ref().map(|mic| mic.calls(adb.clone()));
     let _notes = game.teller().map(|tell| Notes::start(adb.clone(), tell));
     // What is copied in Android can be pasted on the PC. The first is old.
     let mut first = true;

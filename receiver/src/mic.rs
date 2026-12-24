@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -36,6 +36,8 @@ pub struct Mic {
     state: Arc<AtomicU8>,
     /// An app records, and the emulator reads our pipe for it.
     read: Arc<AtomicBool>,
+    /// How many of our pipes are read now.
+    busy: Arc<AtomicU8>,
     running: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>>,
     stop: Arc<AtomicBool>,
     servers: Vec<JoinHandle<()>>,
@@ -46,12 +48,12 @@ impl Mic {
     pub fn new() -> Option<Self> {
         let name = os::feed("Microphone");
         let (waiting, stop) = (Waiting::default(), Arc::new(AtomicBool::new(false)));
-        let read = Arc::new(AtomicBool::new(false));
+        let (read, busy) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU8::new(0)));
         let mut servers = Vec::new();
         // One more is ready when an app stops and another one starts.
         for _ in 0..os::FEEDS.min(2) {
             let first = Feed::new(&name).ok()?;
-            let (name, waiting, stop, read) = (name.clone(), Arc::clone(&waiting), Arc::clone(&stop), Arc::clone(&read));
+            let (name, waiting, stop, read, busy) = (name.clone(), Arc::clone(&waiting), Arc::clone(&stop), Arc::clone(&read), Arc::clone(&busy));
             servers.push(thread::spawn(move || {
                 let mut feed = Ok(first);
                 while let Ok(open) = feed {
@@ -61,13 +63,15 @@ impl Mic {
                     }
                     if came {
                         read.store(true, Ordering::Relaxed);
+                        busy.fetch_add(1, Ordering::Relaxed);
                         serve(&mut open.into(), &waiting, &stop);
+                        busy.fetch_sub(1, Ordering::Relaxed);
                     }
                     feed = Feed::new(&name);
                 }
             }));
         }
-        Some(Self { name, waiting, state: Arc::default(), read, running: Mutex::default(), stop, servers })
+        Some(Self { name, waiting, state: Arc::default(), read, busy, running: Mutex::default(), stop, servers })
     }
 
     /// The emulator's settings: it plays into nothing and records from our pipe.
@@ -87,6 +91,11 @@ impl Mic {
         self.state.load(Ordering::Relaxed)
     }
 
+    /// While the result exists, a call goes on after the player leaves its app.
+    pub fn calls(&self, adb: PathBuf) -> impl Drop + use<> {
+        Calls::start(adb, Arc::clone(&self.busy))
+    }
+
     pub fn toggle(&self, adb: PathBuf) {
         if self.close() {
             return;
@@ -96,7 +105,6 @@ impl Mic {
         let worker = thread::spawn(move || {
             let result = Recorder::open().and_then(|recorder| {
                 state.store(ON, Ordering::Relaxed);
-                let _calls = Calls::start(adb.clone());
                 let _repair = Repair::start(adb);
                 listen(recorder, &waiting, &state, &ended)
             });
@@ -240,33 +248,51 @@ impl Drop for Repair {
 }
 
 /// Lets a call go on when the player leaves its app. Android silences an app a
-/// few seconds after that, a browser above all, and freezes it later. Only while
-/// the microphone is on, which the game always shows, and undone with it.
+/// few seconds after that, a browser above all, and freezes it later. What it has
+/// silenced stays silent, so this cannot wait until the microphone is on: a call
+/// may have left the front before. Until then all apps only hear silence from us.
 struct Calls {
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
 
 impl Calls {
-    fn start(adb: PathBuf) -> Self {
+    /// A call that connects again records nothing for a moment.
+    const AFTER: Duration = Duration::from_secs(20);
+
+    fn start(adb: PathBuf, busy: Arc<AtomicU8>) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let over = Arc::clone(&stop);
         let worker = thread::spawn(move || {
             let run = |line: &str| shell(&adb, line).output().map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default();
             // How long an app keeps what it may do in front: four hours.
             run("settings put global app_ops_constants top_state_settle_time=14400000,fg_service_state_settle_time=14400000,bg_state_settle_time=14400000");
-            let mut kept = Vec::new();
+            let keep = |app: &str, what: &str| run(&format!("cmd activity set-foreground-service-delegate --user 0 {app} {what}"));
+            // The apps, and when each was last seen to record.
+            let mut kept = Vec::<(String, Instant)>::new();
             while !over.load(Ordering::Relaxed) {
-                for app in recording(&run("dumpsys audio")) {
-                    if !kept.contains(&app) {
-                        run(&format!("cmd activity set-foreground-service-delegate --user 0 {app} start"));
-                        kept.push(app);
+                // Android is asked only while something records.
+                if busy.load(Ordering::Relaxed) != 0 {
+                    for app in recording(&run("dumpsys audio")) {
+                        if let Some(known) = kept.iter_mut().find(|known| known.0 == app) {
+                            known.1 = Instant::now();
+                        } else {
+                            keep(&app, "start");
+                            kept.push((app, Instant::now()));
+                        }
                     }
                 }
-                thread::park_timeout(Duration::from_secs(2));
+                kept.retain(|(app, last)| {
+                    let stays = last.elapsed() < Self::AFTER;
+                    if !stays {
+                        keep(app, "stop");
+                    }
+                    stays
+                });
+                thread::park_timeout(Duration::from_secs(if kept.is_empty() { 1 } else { 2 }));
             }
-            for app in kept {
-                run(&format!("cmd activity set-foreground-service-delegate --user 0 {app} stop"));
+            for (app, _) in kept {
+                keep(&app, "stop");
             }
             run(FORGET);
         });
@@ -285,11 +311,6 @@ impl Drop for Calls {
 }
 
 const FORGET: &str = "settings delete global app_ops_constants";
-
-/// Undoes what a session that ended suddenly has left in Android.
-pub fn forget(adb: &Path) {
-    let _ = shell(adb, FORGET).stdout(Stdio::null()).spawn().map(|mut child| thread::spawn(move || child.wait()));
-}
 
 /// The apps that record now, from `dumpsys audio`.
 fn recording(list: &str) -> Vec<String> {
