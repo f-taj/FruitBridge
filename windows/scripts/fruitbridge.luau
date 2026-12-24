@@ -428,20 +428,19 @@ local function drawLarge(s)
     local width = height * s.picture.width / s.picture.height
     local x, y = (w - width) / 2, 30
     if film then x, y, width, height = filmPlace(w, 1080) end
-    Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
-    if s.picture.key then
-        Draw.image(s.picture, x, y, width, height)
-        drawCursor(s, x, y, width, height, .8)
-    else
-        local place = string.format("%.1f,%.1f,%.1f,%.1f", x, y, width, height)
+    local hint, hx, hy = "F12 / hold L3+R3   Close", x + width + 24, y + height - 24
+    if film then hint, hx, hy = "Leave the camera app to close", x, y + height + 18 end
+    if not s.picture.key then
+        -- The mod draws all of it: what a script draws can be missing for a frame, and would blink.
+        local place = string.format("%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%s", x, y, width, height, w, hx, hy, hint)
         if place ~= s.place then vise.events.emit("fruitbridge.place", {s=place}) end
         s.place = place
+        return
     end
-    if film then
-        Draw.text("Leave the camera app to close", x, y + height + 18, {size=20, color={255,255,255,1}})
-    else
-        Draw.text("F12 / hold L3+R3   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
-    end
+    Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
+    Draw.image(s.picture, x, y, width, height)
+    drawCursor(s, x, y, width, height, .8)
+    Draw.text(hint, hx, hy, {size=20, color={255,255,255,1}})
 end
 -- Always visible while the PC's microphone is open, also with the phone away.
 local micTexts = {"MIC ON", "MIC ON - NO SOUND", "NO MICROPHONE"}
@@ -526,7 +525,8 @@ vise.on_tick(function(dt)
             if provider == "virtual" then send("2", "FruitBridge") end
         end
     end
-    if provider then
+    -- In the large window they are typed into Android. PengVIn's VISE sees them all the same.
+    if provider and not (session and session.large) then
         for key, name in mediaKeys do
             if vise.input.just_pressed(key) then vise.events.emit("fruitbridge.media", {key=name}) end
         end
@@ -564,7 +564,7 @@ vise.on_tick(function(dt)
     if s.attached and s.showing then
         if pressed.menu then
             menu(s)
-        elseif vise.input.just_pressed("8") then
+        elseif not s.large and vise.input.just_pressed("8") then
             vise.events.emit("fruitbridge.touch.toggle", {})
         elseif provider == "virtual" and vise.input.just_pressed("F12") then
             vise.events.emit("fruitbridge.large.toggle", {})

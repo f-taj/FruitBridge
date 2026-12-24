@@ -67,8 +67,11 @@ pub struct App {
     refused: AtomicBool,
     /// The newest picture for the game's own screen, and its number.
     sharp: Mutex<(Vec<u8>, u32)>,
-    /// Where the script wants that one: left, top, width and height, for a screen 1080 high.
-    place: Mutex<[f32; 4]>,
+    /// Where the script wants that one: left, top, width and height
+    /// on a screen 1080 high, how wide that screen is, and where the hint goes. Then the hint.
+    place: Mutex<([f32; 7], String)>,
+    /// The PC's microphone as the receiver last told it, and when.
+    microphone: Mutex<Option<(u8, Instant)>>,
     /// The camera that an app uses: 0 none, 1 back, 2 front.
     lens: AtomicU8,
     cursor: AtomicBool,
@@ -102,7 +105,9 @@ impl App {
 
     fn live(&self, lens: u8, microphone: u8) {
         self.lens.store(lens, Relaxed);
-        emit(c"fruitbridge.live", &format!(r#"{{"lens":{lens},"mic":{microphone}}}"#));
+        *self.microphone.lock().unwrap() = Some((microphone, Instant::now()));
+        // The sign of the microphone is ours, above the large window.
+        emit(c"fruitbridge.live", &format!(r#"{{"lens":{lens},"mic":0}}"#));
     }
 
     fn end_large(&self) {
@@ -112,7 +117,7 @@ impl App {
         *self.pad.lock().unwrap() = [0; 7];
         self.input.send(Kind::PadOff, 0, 0);
         for (vk, kept) in self.kept.iter().enumerate() {
-            if self.on(kept) && let Some(code) = keys::code(vk as u8) {
+            if self.on(kept) && !matches!(vk, 0x7B | 0x74) && let Some(code) = keys::code(vk as u8) {
                 self.input.send(Kind::KeyUp, code.into(), 0);
             }
         }
@@ -178,9 +183,10 @@ impl App {
                 self.painter.lock().unwrap().close(self.host);
             }
             "fruitbridge.place" => {
-                let place: Vec<f32> = value.split(',').filter_map(|number| number.parse().ok()).collect();
-                if let Ok(place) = place.try_into() {
-                    *self.place.lock().unwrap() = place;
+                let mut parts = value.splitn(8, ',');
+                let numbers: Vec<f32> = parts.by_ref().take(7).filter_map(|number| number.parse().ok()).collect();
+                if let (Ok(place), Some(hint)) = (numbers.try_into(), parts.next()) {
+                    *self.place.lock().unwrap() = (place, hint.into());
                 }
             }
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
@@ -373,6 +379,57 @@ unsafe extern "C" fn change_brightness(_: usize, _: pengvin_mod::config::ConfigI
     }
 }
 
+impl FruitBridge {
+    /// Android on the game's own screen.
+    fn draw_window(&self, surface: &Overlay) {
+        let app = self.app;
+        let mut canvas = self.canvas.lock().unwrap();
+        let ([x, y, w, h, wide, hint_x, hint_y], hint) = app.place.lock().unwrap().clone();
+        // The game's picture is in the middle of the window, with black bars if the shapes differ.
+        let unit = (surface.height / 1080.0).min(surface.width / wide.max(1.0));
+        let (left, top) = ((surface.width - wide * unit) / 2.0, (surface.height - 1080.0 * unit) / 2.0);
+        let (x, y) = (x * unit + left, y * unit + top);
+        let (w, h) = (w * unit, h * unit);
+        if !app.own_window() || !app.on(&app.visible) || app.state.load(Relaxed) != LIVE || w <= 0.0 {
+            if let (Some(id), _) = std::mem::take(&mut *canvas) {
+                surface.canvas_destroy(id);
+            }
+            return;
+        }
+        if let Ok(sharp) = app.sharp.try_lock() && sharp.1 != canvas.1 && sharp.0.len() == SIZE {
+            canvas.0 = canvas.0.or_else(|| surface.canvas_create(WIDTH as u32, HEIGHT as u32));
+            if canvas.0.is_some_and(|id| surface.canvas_update(id, &sharp.0, WIDTH as u32 * 4)) {
+                canvas.1 = sharp.1;
+            }
+        }
+        let (Some(id), 1..) = *canvas else { return };
+        let edge = 8.0 * unit;
+        surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], 14.0 * unit);
+        surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
+        surface.text(hint_x * unit + left, hint_y * unit + top, &hint, surface.text_scale(20.0 / 1080.0), [1.0; 4], 0);
+        if app.on(&app.cursor) {
+            let (cx, cy) = (x + w * app.x.load(Relaxed) as f32 / WIDTH as f32, y + h * app.y.load(Relaxed) as f32 / HEIGHT as f32);
+            let (radius, colour) = if app.on(&app.held) { (12.0, [1.0, 0.8, 0.24, 1.0]) } else { (8.8, [0.78, 0.78, 0.78, 0.85]) };
+            surface.circle(cx, cy, (radius + 3.0) * unit, [0.0, 0.0, 0.0, 0.8], 0.0);
+            surface.circle(cx, cy, radius * unit, colour, 0.0);
+        }
+    }
+}
+
+fn draw_microphone(surface: &Overlay, state: u8) {
+    let text = ["MIC ON", "MIC ON - NO SOUND", "NO MICROPHONE"][usize::from(state) - 1];
+    let unit = surface.height / 1080.0;
+    let scale = surface.text_scale(20.0 / 1080.0);
+    let (wide, high) = surface.measure(text, scale);
+    let (width, height) = (wide + 60.0 * unit, 38.0 * unit);
+    let (x, y) = ((surface.width - width) / 2.0, 14.0 * unit);
+    surface.rect(x, y, width, height, [0.04, 0.05, 0.04, 0.9], height / 2.0);
+    if state < 3 {
+        surface.circle(x + 22.0 * unit, y + height / 2.0, 6.0 * unit, [0.88, 0.24, 0.2, 1.0], 0.0);
+    }
+    surface.text(x + 38.0 * unit, y + (height - high) / 2.0, text, scale, [1.0; 4], 0);
+}
+
 impl NativeMod for FruitBridge {
     const HAS_OVERLAY: bool = true;
     const HAS_KEY_LISTENER: bool = true;
@@ -401,6 +458,7 @@ impl NativeMod for FruitBridge {
             refused: AtomicBool::new(false),
             sharp: Mutex::default(),
             place: Mutex::default(),
+            microphone: Mutex::default(),
             lens: AtomicU8::new(0),
             cursor: AtomicBool::new(false),
             cursor_before: AtomicBool::new(false),
@@ -444,29 +502,11 @@ impl NativeMod for FruitBridge {
     }
 
     fn overlay(&self, surface: &Overlay) {
-        let app = self.app;
-        let mut canvas = self.canvas.lock().unwrap();
-        let [x, y, w, h] = app.place.lock().unwrap().map(|part| part * surface.height / 1080.0);
-        if !app.own_window() || !app.on(&app.visible) || app.state.load(Relaxed) != LIVE || w <= 0.0 {
-            if let (Some(id), _) = std::mem::take(&mut *canvas) {
-                surface.canvas_destroy(id);
-            }
-            return;
-        }
-        if let Ok(sharp) = app.sharp.try_lock() && sharp.1 != canvas.1 && sharp.0.len() == SIZE {
-            canvas.0 = canvas.0.or_else(|| surface.canvas_create(WIDTH as u32, HEIGHT as u32));
-            if canvas.0.is_some_and(|id| surface.canvas_update(id, &sharp.0, WIDTH as u32 * 4)) {
-                canvas.1 = sharp.1;
-            }
-        }
-        let (Some(id), 1..) = *canvas else { return };
-        surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
-        if app.on(&app.cursor) {
-            let (cx, cy) = (x + w * app.x.load(Relaxed) as f32 / WIDTH as f32, y + h * app.y.load(Relaxed) as f32 / HEIGHT as f32);
-            let (radius, colour) = if app.on(&app.held) { (12.0, [1.0, 0.8, 0.24, 1.0]) } else { (8.8, [0.78, 0.78, 0.78, 0.85]) };
-            let unit = surface.height / 1080.0;
-            surface.circle(cx, cy, (radius + 3.0) * unit, [0.0, 0.0, 0.0, 0.8], 0.0);
-            surface.circle(cx, cy, radius * unit, colour, 0.0);
+        self.draw_window(surface);
+        // Last, so nothing covers it. While the microphone is in use this is told again and again.
+        let told = *self.app.microphone.lock().unwrap();
+        if let Some((state @ 1..=3, at)) = told && at.elapsed() < Duration::from_secs(2) {
+            draw_microphone(surface, state);
         }
     }
 
@@ -475,7 +515,7 @@ impl NativeMod for FruitBridge {
         let kept = &app.kept[usize::from(vk)];
         if !down {
             let ours = kept.swap(false, Relaxed);
-            if ours && app.on(&app.large) && let Some(code) = keys::code(vk) {
+            if ours && app.on(&app.large) && !matches!(vk, 0x7B | 0x74) && let Some(code) = keys::code(vk) {
                 app.input.send(Kind::KeyUp, code.into(), 0);
             }
             return ours;
@@ -492,8 +532,7 @@ impl NativeMod for FruitBridge {
         }
         kept.store(true, Relaxed);
         match vk {
-            0x7B => app.set_large(false),
-            0x74 => app.input.send(Kind::Microphone, 0, 0),
+            0x7B | 0x74 => {} // F12 and F5: the script sees every key, and does it.
             _ => app.input.send(Kind::KeyDown, code.unwrap().into(), 0),
         }
         true
