@@ -4,7 +4,7 @@ FruitBridge sends nothing anywhere and records nothing. Pictures, sound, touches
 
 - **Microphone.** It is opened only between two presses of F5, or of the key that you chose. **MIC ON** stays on the screen meanwhile, also with the phone put away. While it is on, Android apps that already record may go on after you leave them. This ends when the app closes its call or Android powers off.
 - **Cameras.** The game's picture is taken only while an Android app uses a camera, and only the game's window. The back camera sends all of it, menus and messages included, also with the phone put away. The front camera shows your character, only while the phone is open.
-- **Copy and paste.** What you copied on the PC reaches Android only when you press Ctrl + V in the large window. What you copy in Android goes to the PC's clipboard.
+- **Copy and paste.** What you copied on the PC reaches Android only when you press Ctrl + V in the large window. What you copy in Android goes to the PC's clipboard. For a USB phone, only while its screen is shown in the game.
 - **Notifications.** Android's notifications, with their text, show in the game while the phone is put away. Think of it when you stream or share your screen.
 - **USB phone.** Its screen and its sound come to the PC while you use Physical Android. What you touch happens on the real phone.
 - **Downloads.** `setup-android.sh` and `setup-usb.sh` ask first and then connect to Google and to GitHub, which see an ordinary download.

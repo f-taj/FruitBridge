@@ -13,7 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::camera::Cameras;
-use crate::games::Games;
+use crate::games;
 use crate::grpc::{self, Client, Subscription};
 use crate::inner::Inner;
 use crate::input::{Android, Button, Input, Message, Touch};
@@ -61,7 +61,6 @@ struct Control {
     pad: Pad,
     mic: Option<Arc<Mic>>,
     turn: Arc<Turn>,
-    games: Arc<Games>,
     token: String,
     adb: PathBuf,
     /// Counts the calls, so that only the newest is ended.
@@ -170,10 +169,6 @@ impl Android for Control {
         self.turn.flip();
     }
 
-    fn vulkan(&mut self, on: bool) {
-        self.games.vulkan(on);
-    }
-
     fn message(&mut self, message: Message) {
         let _ = match message {
             Message::Text { from, text } => {
@@ -254,7 +249,7 @@ fn software(sdk: &Path) -> PathBuf {
 }
 
 impl Emulator {
-    fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>, mic: Option<&Mic>) -> io::Result<Self> {
+    fn start(sdk: &Path, home: &Path, cameras: Option<&Cameras>, mic: Option<&Mic>, vulkan: bool) -> io::Result<Self> {
         prepare(home)?;
         let mut server = Command::new(adb(sdk));
         server.args(["nodaemon", "server"]).envs(os::PRIVATE_ADB);
@@ -274,8 +269,9 @@ impl Emulator {
             .args(["-no-snapshot", "-no-boot-anim", "-gpu", "host", "-accel", "on"])
             .args(["-netdelay", "none", "-netspeed", "full"])
             .args(["-grpc", &GRPC_PORT.to_string(), "-grpc-use-token"])
-            // Emulator 37.3.10 can lose the order of Android's Vulkan commands.
-            .args(["-feature", "-VulkanQueueSubmitWithCommands"])
+            // Emulator 37.3.10 can lose the order of Android's Vulkan commands: Chrome
+            // stood still with some pages. But without this, games on Vulkan do.
+            .args(if vulkan { &[][..] } else { &["-feature", "-VulkanQueueSubmitWithCommands"] })
             .args(cameras.map(Cameras::arguments).into_iter().flatten())
             .args(if mic.is_some() { None } else { Some("-no-audio") })
             .envs(mic.map(Mic::settings).into_iter().flatten())
@@ -378,7 +374,8 @@ fn free(port: u16) -> bool {
 }
 
 /// Runs Virtual Android until the game ends or the user picks another mode.
-pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
+/// `vulkan`: some games may draw with it, see `games`.
+pub fn run(game: &Game, sdk: &Path, home: &Path, vulkan: bool) -> io::Result<()> {
     for file in [os::EMULATOR.to_string(), format!("{IMAGE}system.img")] {
         fs::metadata(sdk.join(file))?;
     }
@@ -390,8 +387,11 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
     // They must outlive the emulator that reads them.
     let cameras = Cameras::new(game.window());
     let mic = Mic::new().map(Arc::new);
-    let mut emulator = Emulator::start(sdk, home, cameras.as_ref(), mic.as_deref())?;
-    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token, cameras.as_ref(), mic.clone())));
+    let mut emulator = Emulator::start(sdk, home, cameras.as_ref(), mic.as_deref(), vulkan)?;
+    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| {
+        games::set(adb(sdk), vulkan);
+        stream(game, &mut emulator, sdk, &token, cameras.as_ref(), mic.clone())
+    }));
     if let Err(error) = &result {
         println!("[Virtual] Error: {error}");
     }
@@ -406,13 +406,13 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
     let turn = Turn::new(adb.clone());
-    let games = Games::new(adb.clone());
-    games.vulkan(os::setting("GameVulkan").as_deref() == Some("1"));
     let input = Input::start(game, Control {
-        games,
         turn: Arc::clone(&turn),
         client: Client::connect(GRPC_PORT, token)?,
-        pad: Pad::new(adb.clone()),
+        pad: Pad::new({
+            let adb = adb.clone();
+            move |line| notes::shell(&adb, line)
+        }),
         mic: mic.clone(),
         token: token.into(),
         adb: adb.clone(),

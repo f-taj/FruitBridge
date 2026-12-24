@@ -33,7 +33,7 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 - **PengVIn (Linux):** everything in the README, tried in the game.
 - **Windows:** preview 1 is released. What the receiver and the script learned since then (sound taken inside
   Android, the microphone in the background, OpenGL for some games, software Vulkan, a USB phone's sound,
-  looking around) compiles for Windows as far as Rust checks it, but has **not been built, packaged or run there**.
+  keyboard and clipboard, looking around) compiles for Windows as far as Rust checks it, but has **not been built, packaged or run there**.
 - Only on PengVIn: the turning 3D phone, key 9, hotkeys that can be changed, and the car radio.
 
 ## A new game folder on Linux

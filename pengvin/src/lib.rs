@@ -208,7 +208,8 @@ impl App {
             hotkeys::MICROPHONE => emulated,
             hotkeys::MENU => self.on(&self.visible),
             hotkeys::TOUCH => self.usable(),
-            hotkeys::ROTATE | hotkeys::LARGE => emulated && self.usable(),
+            hotkeys::ROTATE => emulated && self.usable(),
+            hotkeys::LARGE => self.usable(),
             _ => true,
         }
     }
@@ -250,7 +251,7 @@ impl App {
             "fruitbridge.around" => self.around.store(value == "1", Relaxed),
             "fruitbridge.turn" if self.usable() && self.on(&self.emulated) => self.input.send(Kind::Turn, 0, 0),
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
-            "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.on(&self.emulated) && self.usable()),
+            "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.usable()),
             "fruitbridge.media" if self.on(&self.wanted) => {
                 let kind = match value {
                     "volume_up" => Kind::VolumeUp,
@@ -483,9 +484,6 @@ unsafe extern "C" fn change_turning(_: usize, _: pengvin_mod::config::ConfigId, 
 unsafe extern "C" fn change_vulkan(_: usize, _: pengvin_mod::config::ConfigId, on: bool) {
     if let Some(app) = APP.get() {
         app.vulkan.store(on, Relaxed);
-        if app.on(&app.emulated) {
-            app.input.send(Kind::Vulkan, on.into(), 0);
-        }
     }
 }
 
@@ -659,7 +657,7 @@ impl NativeMod for FruitBridge {
         if let Some(id) = config.register_bool(
             "game_vulkan",
             "Vulkan for Android games (experimental)",
-            "For Minecraft and some other games in Virtual Android. It can freeze Android. Open the game again after a change.",
+            "For Minecraft and some other games in Virtual Android. Usually no faster than off. It can freeze Android. Applies when you start the game again.",
             false, Some(change_vulkan), 0,
         ) {
             self.app.vulkan.store(config.get_bool(id), Relaxed);

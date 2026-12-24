@@ -1,6 +1,6 @@
 # Install FruitBridge on Linux
 
-[Español](INSTALL.es.md) · [What FruitBridge does](README.md)
+[Español](INSTALL.es.md) · [What FruitBridge does](https://github.com/f-taj/FruitBridge/blob/main/README.md)
 
 FruitBridge 0.2.0 puts Android on the 3D phone in PengVIn. You can set up **Virtual Android**, which runs on your PC, **your own phone over USB**, or both.
 
@@ -96,7 +96,7 @@ What you touch in the game happens on your real phone. Keep that in mind when yo
 
 You do not need a Google account to check that it works.
 
-**Video calls:** the front camera shows your character only while the phone is open. The back camera shares your game and goes on when you put the phone away. [More about the cameras](README.md#cameras-in-video-calls).
+**Video calls:** the front camera shows your character only while the phone is open. The back camera shares your game and goes on when you put the phone away. [More about the cameras](https://github.com/f-taj/FruitBridge/blob/main/README.md#cameras-in-video-calls).
 
 **Change the keys:** pause menu → **PengVIn → Mods → FruitBridge**. Choose an action and press the new key. Backspace or Delete leaves it without one.
 
@@ -143,7 +143,7 @@ Virtual Android sees a physical keyboard. Inside Android, open **Settings → Sy
 | Clicks go to the game | Press **8** above the letters, not on the number pad |
 | No microphone | Choose it in your desktop's sound settings, press **F5** and allow the microphone in the Android app |
 | The call sounds bad | Use Fluxer in Chrome inside Android, not its app |
-| Minecraft or another game is slow or odd | Turn off **Vulkan for Android games** in the mod's settings and open the game again |
+| Minecraft or another game is slow or odd | Turn off **Vulkan for Android games** in the mod's settings, if you turned it on, and start PengVIn again |
 | Android should use the main graphics card | Start PengVIn with `FRUITBRIDGE_ANDROID_GPU=main` |
 
 **Logs.** This prints the end of both:

@@ -1,6 +1,6 @@
 # Instalar FruitBridge en Linux
 
-[English](INSTALL.md) · [Qué hace FruitBridge](README.es.md)
+[English](INSTALL.md) · [Qué hace FruitBridge](https://github.com/f-taj/FruitBridge/blob/main/README.es.md)
 
 FruitBridge 0.2.0 pone Android en el teléfono 3D de PengVIn. Puedes preparar el **Android virtual**, que corre en tu PC, **tu propio teléfono por USB**, o los dos.
 
@@ -96,7 +96,7 @@ Lo que tocas en el juego ocurre en tu teléfono real. Tenlo en cuenta cuando com
 
 No necesitas una cuenta de Google para comprobar que funciona.
 
-**Videollamadas:** la cámara frontal muestra a tu personaje solo mientras el teléfono está abierto. La trasera comparte tu juego y sigue cuando guardas el teléfono. [Más sobre las cámaras](README.es.md#cámaras-en-videollamadas).
+**Videollamadas:** la cámara frontal muestra a tu personaje solo mientras el teléfono está abierto. La trasera comparte tu juego y sigue cuando guardas el teléfono. [Más sobre las cámaras](https://github.com/f-taj/FruitBridge/blob/main/README.es.md#cámaras-en-videollamadas).
 
 **Cambiar las teclas:** menú de pausa → **PengVIn → Mods → FruitBridge**. Elige una acción y pulsa la tecla nueva. Retroceso o Supr la dejan sin tecla.
 
@@ -143,7 +143,7 @@ El Android virtual detecta un teclado físico. Dentro de Android, abre **Setting
 | Los clics van al juego | Pulsa el **8** de encima de las letras, no el del teclado numérico |
 | No hay micrófono | Elígelo en los ajustes de sonido de tu escritorio, pulsa **F5** y permite el micrófono en la app de Android |
 | La llamada suena mal | Usa Fluxer en Chrome dentro de Android, no su app |
-| Minecraft u otro juego va lento o raro | Apaga **Vulkan for Android games** en los ajustes del mod y abre el juego otra vez |
+| Minecraft u otro juego va lento o raro | Apaga **Vulkan for Android games** en los ajustes del mod, si lo encendiste, e inicia PengVIn otra vez |
 | Quieres que Android use la tarjeta principal | Inicia PengVIn con `FRUITBRIDGE_ANDROID_GPU=main` |
 
 **Registros.** Esto muestra el final de los dos:

@@ -68,10 +68,10 @@ La [guía de instalación](INSTALL.es.md) tiene todos los pasos, también para u
 | Sonido en el PC, también con el teléfono guardado | Sí | Android 11 o posterior |
 | Teclas de volumen y reproducción, también con el teléfono guardado | Sí | Sí |
 | La radio del auto se apaga al subir si suena Android | Sí | Sí |
-| Ventana grande, teclado y mando | Sí | No |
+| Ventana grande, teclado y mando | Sí | Sí |
 | Cámaras frontal y trasera | Sí | No, tu teléfono usa las suyas |
 | Micrófono del PC | Sí | No, tu teléfono usa el suyo |
-| Copiar y pegar con el PC | Sí | No |
+| Copiar y pegar con el PC | Sí | Sí |
 | Notificaciones de Android en el juego | Sí | No |
 | Llamadas y mensajes de otros mods | Sí | No |
 
@@ -88,7 +88,7 @@ El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivo
 | **8** | Activa o quita el cursor táctil. Botón izquierdo: tocar. Derecho: atrás. Rueda: inicio |
 | **Ratón** o **stick derecho** | Mirar alrededor mientras una app usa una cámara |
 | **9** | Girar el Android virtual a mano, y volver |
-| **F12** | Android virtual en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
+| **F12** | Android en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
 | **Ctrl + V** | En la ventana grande: pegar lo que copiaste en el PC |
 | **F5** | Micrófono del PC encendido o apagado, para el Android virtual |
 | **3 / 4** | Bajar / subir volumen |
@@ -98,7 +98,7 @@ Usa los números de encima de las letras. **Puedes cambiar los 10 atajos** en el
 
 [![Lista de atajos de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)
 
-En la misma página hay tres ajustes: el brillo de la pantalla de Android, si el teléfono 3D gira (apagado usa una ventana pequeña) y **Vulkan for Android games**. Este último es experimental y viene apagado, porque puede congelar Android.
+En la misma página hay tres ajustes: el brillo de la pantalla de Android, si el teléfono 3D gira (apagado usa una ventana pequeña) y **Vulkan for Android games**. Este último es experimental y viene apagado. Con él, Minecraft se abrió aquí 12 veces seguidas sin congelarse, pero no fue más rápido que sin él, y solo lo probé en mi PC. Se aplica al iniciar el juego otra vez.
 
 ## Lo que aún no funciona
 
@@ -115,7 +115,7 @@ En la misma página hay tres ajustes: el brillo de la pantalla de Android, si el
 
 > **Gracias de corazón a FaZeBuns y a todas las personas detrás de [Pocket-iOS](https://github.com/FaZeBuns).** Me estaba rompiendo la cabeza con el modo horizontal, intentando entender por qué no funcionaba. Su código me mostró el camino, y lo compartieron abiertamente para que otros aprendan. El teléfono gira en FruitBridge gracias a ellos. Si te gusta esta función, visita su proyecto y déjales una estrella.
 
-[Créditos](CREDITS.md) · [Privacidad](PRIVACY.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Contribuir](CONTRIBUTING.md) · [Compilarlo](docs/pengvin-release-build.md)
+[Créditos](CREDITS.md) · [Privacidad](PRIVACY.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Contribuir](CONTRIBUTING.md) · [Qué se probó](PENGVIN-ACCEPTANCE.md) · [Compilarlo](docs/pengvin-release-build.md)
 
 FruitBridge es independiente de los creadores y la editora del juego, PengVIn, VISE, Google y Pocket-iOS. Su propio código tiene licencia GPL-3.0-or-later. Consulta [LICENSE](LICENSE). Se agradece el crédito visible a ftaj.
 

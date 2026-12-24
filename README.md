@@ -68,10 +68,10 @@ The [installation guide](INSTALL.md) has every step, also for a USB phone. If yo
 | Sound on the PC, also with the phone put away | Yes | Android 11 or newer |
 | Volume and playback keys, also with the phone put away | Yes | Yes |
 | Car radio off when you get in while Android plays | Yes | Yes |
-| Large window, keyboard and controller | Yes | No |
+| Large window, keyboard and controller | Yes | Yes |
 | Front and back camera | Yes | No, your phone uses its own |
 | PC microphone | Yes | No, your phone uses its own |
-| Copy and paste with the PC | Yes | No |
+| Copy and paste with the PC | Yes | Yes |
 | Android's notifications in the game | Yes | No |
 | Calls and texts from other mods | Yes | No |
 
@@ -88,7 +88,7 @@ Virtual Android is an Android 16 with Google Play. Its apps, accounts and files 
 | **8** | Touch cursor on or off. Left button: touch. Right button: back. Wheel button: home |
 | **Mouse** or **right stick** | Look around while an app uses a camera |
 | **9** | Turn Virtual Android by hand, and back |
-| **F12** | Virtual Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
+| **F12** | Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |
 | **F5** | PC microphone on or off, for Virtual Android |
 | **3 / 4** | Volume down / up |
@@ -98,7 +98,7 @@ Use the number keys above the letters. **You can change all 10 hotkeys** in the 
 
 [![FruitBridge hotkey list](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)
 
-The same page has three settings: the brightness of Android's screen, whether the 3D phone turns sideways (off uses a small window), and **Vulkan for Android games**. That one is experimental and off, because it can freeze Android.
+The same page has three settings: the brightness of Android's screen, whether the 3D phone turns sideways (off uses a small window), and **Vulkan for Android games**. That one is experimental and off. With it, Minecraft was opened 12 times in a row here without a freeze, but it ran no faster than without it, and I have only tried it on my PC. It applies when you start the game again.
 
 ## What does not work yet
 
@@ -115,7 +115,7 @@ Something else? See [if something goes wrong](INSTALL.md#if-something-goes-wrong
 
 > **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
 
-[Credits](CREDITS.md) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md) · [Build it yourself](docs/pengvin-release-build.md)
+[Credits](CREDITS.md) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md) · [What was tested](PENGVIN-ACCEPTANCE.md) · [Build it yourself](docs/pengvin-release-build.md)
 
 FruitBridge is independent of the game's developer and publisher, PengVIn, VISE, Google and Pocket-iOS. Its own code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE). Visible credit to ftaj is appreciated.
 

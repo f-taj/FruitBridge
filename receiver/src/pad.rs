@@ -2,13 +2,11 @@
 //! and it goes away with that tool. It has a thread of its own, because ADB can
 //! take a second and touches must not wait for it.
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{ChildStdin, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::notes::shell;
 use crate::os::Family;
 
 /// Buttons as bits, two sticks (down and right are positive) and two triggers.
@@ -67,9 +65,9 @@ struct Device {
 }
 
 impl Device {
-    fn new(adb: &Path) -> std::io::Result<Self> {
+    fn new(mut shell: Command) -> std::io::Result<Self> {
         // ADB for Linux ends early when both of its outputs lead nowhere.
-        let mut tool = Family::start(shell(adb, "uinput -").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::inherit()))?;
+        let mut tool = Family::start(shell.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::inherit()))?;
         let mut input = tool.child.stdin.take().unwrap();
         writeln!(input, "{}", device())?;
         Ok(Self { tool, input, ready: Instant::now() + Duration::from_millis(1500) })
@@ -99,7 +97,8 @@ pub struct Pad {
 }
 
 impl Pad {
-    pub fn new(adb: PathBuf) -> Self {
+    /// `shell`: runs a command inside Android, which is `uinput -`.
+    pub fn new(shell: impl Fn(&str) -> Command + Send + 'static) -> Self {
         let (changes, news) = mpsc::channel();
         let worker = thread::spawn(move || {
             let (mut sent, mut wanted): (State, State) = Default::default();
@@ -129,7 +128,7 @@ impl Pad {
                     continue;
                 }
                 if device.is_none() {
-                    match Device::new(&adb) {
+                    match Device::new(shell("uinput -")) {
                         Ok(new) => device = Some(new),
                         Err(error) => {
                             println!("[Pad] {error}");

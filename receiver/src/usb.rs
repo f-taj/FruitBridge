@@ -11,12 +11,15 @@ use crate::h264::{self, VIDEO_SIZE};
 use crate::input::{ON_ITS_SIDE, Android, Button, Input, Touch};
 use crate::inner;
 use crate::os::{self, Game};
+use crate::pad::Pad;
 use crate::pictures::{self, Newest, SIZE};
 use crate::{pause, stopping};
 
 /// Must be the version of the server in the package: it accepts no other.
 pub const VERSION: &str = "5.1";
 pub const SERVER: &str = "tools/scrcpy/scrcpy-server";
+/// The longest text to paste.
+const COPIED: usize = 16_000;
 pub const ON_PHONE: &str = "/data/local/tmp/fruitbridge-server.jar";
 
 /// Connects again and again until the game ends.
@@ -45,9 +48,23 @@ fn session(game: &Game) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
     let newest = Newest::default();
     let decoder = Decoder::start(phone.video.try_clone()?, &newest)?;
-    let input = Input::start(game, Control(phone.control.try_clone()?))?;
+    let pad = Pad::new({
+        let adb = phone.adb.clone();
+        move |line| adb.command(&["shell", "-T", line])
+    });
+    let input = Input::start(game, Control { to: phone.control.try_clone()?, pad: Some(pad), meta: 0 })?;
+    let (from, looked) = (phone.control.try_clone()?, Arc::new(AtomicBool::new(false)));
+    let clips = thread::spawn({
+        let looked = Arc::clone(&looked);
+        move || copies(from, |text| {
+            if looked.load(Ordering::Relaxed) && os::copied().as_deref() != Some(text) {
+                os::copy(text);
+            }
+        })
+    });
     let sound = Sound::start(phone.adb.clone());
-    let result = pictures::show(game, &mut screen, &newest, |picture| Some(picture), |_| {
+    let result = pictures::show(game, &mut screen, &newest, |picture| Some(picture), |visible| {
+        looked.store(visible, Ordering::Relaxed);
         let size = VIDEO_SIZE.load(Ordering::Acquire);
         game.turn(u8::from(ON_ITS_SIDE && size >> 16 > size & 0xffff));
         Ok(input.working() && decoder.working() && phone.working())
@@ -55,6 +72,7 @@ fn session(game: &Game) -> io::Result<()> {
     // The sockets first: they end the threads that wait for them.
     phone.disconnect();
     drop((sound, input, decoder));
+    let _ = clips.join();
     println!("[USB] Disconnected");
     result
 }
@@ -192,7 +210,7 @@ struct Phone {
 impl Phone {
     fn start(adb: Tool) -> io::Result<Self> {
         adb.ask(&["push", SERVER, ON_PHONE])?;
-        let options = format!("audio=false clipboard_autosync=false max_size={} max_fps=60 video_bit_rate=4000000", pictures::HEIGHT);
+        let options = format!("audio=false max_size={} max_fps=60 video_bit_rate=4000000", pictures::HEIGHT);
         let (server, port, (video, control)) = adb.serve(&options, connect)?;
         Ok(Self { adb, server, port, video, control })
     }
@@ -307,8 +325,80 @@ impl Drop for Decoder {
     }
 }
 
+/// What was copied on the phone, until the connection ends. The server tells of nothing
+/// that was copied before.
+fn copies(mut from: impl Read, each: impl Fn(&str)) {
+    let mut number = |size: usize| {
+        let mut bytes = [0; 8];
+        from.read_exact(&mut bytes[8 - size..]).ok().map(|()| u64::from_be_bytes(bytes))
+    };
+    // Written so that one reader is borrowed at a time.
+    while let Some(kind) = number(1) {
+        let size = match kind {
+            0 => number(4),
+            1 => Some(8), // It has taken ours.
+            2 => number(2).and_then(|_| number(2)),
+            _ => None,
+        };
+        let Some(size) = size.filter(|&size| size <= 1 << 20) else { return };
+        let mut text = Vec::with_capacity(size as usize);
+        for _ in 0..size {
+            let Some(byte) = number(1) else { return };
+            text.push(byte as u8);
+        }
+        if kind == 0 && let Ok(text) = std::str::from_utf8(&text) && !text.is_empty() {
+            each(text);
+        }
+    }
+}
+
+/// Android's names for the keys of a PC's keyboard, by their Linux input codes from 1 on.
+const KEYS: [u8; 111] = [
+    111, 8, 9, 10, 11, 12, 13, 14, 15, 16, 7, 69, 70, 67, 61, // Escape, the numbers, backspace, tab.
+    45, 51, 33, 46, 48, 53, 49, 37, 43, 44, 71, 72, 66, 113, // From Q to enter, control.
+    29, 47, 32, 34, 35, 36, 38, 39, 40, 74, 75, 68, 59, 73, // From A, shift.
+    54, 52, 31, 50, 30, 42, 41, 55, 56, 76, 60, 155, 57, 62, 115, // From Z, alt, space.
+    131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 143, 116, // F1 to F10.
+    151, 152, 153, 156, 148, 149, 150, 157, 145, 146, 147, 144, 158, // The number pad.
+    0, 0, 73, 141, 142, 0, 0, 0, 0, 0, 0, 0, 160, 114, 154, 0, 58, 0, // F11, F12.
+    122, 19, 92, 21, 22, 123, 20, 93, 124, 112, // Home and the arrows.
+];
+
+/// The bits that a held key adds to every other one: shift, control and alt.
+fn held(code: u32) -> u32 {
+    match code {
+        42 => 0x41,
+        54 => 0x81,
+        29 => 0x3000,
+        97 => 0x5000,
+        56 => 0x12,
+        100 => 0x22,
+        _ => 0,
+    }
+}
+
 /// scrcpy's control messages.
-struct Control<W>(W);
+struct Control<W> {
+    to: W,
+    pad: Option<Pad>,
+    /// Which of shift, control and alt are down.
+    meta: u32,
+}
+
+impl<W: Write> Control<W> {
+    fn press_key(&mut self, action: u8, code: u32) -> io::Result<()> {
+        // The bits for "either side" stay while one of the two is down.
+        let mut meta = self.meta;
+        for (sides, either) in [(0xc0, 1), (0x6000, 0x1000), (0x30, 2)] {
+            meta = if meta & sides == 0 { meta & !either } else { meta | either };
+        }
+        let mut message = vec![0, action];
+        message.extend(code.to_be_bytes());
+        message.extend([0; 4]); // No repeats.
+        message.extend(meta.to_be_bytes());
+        self.to.write_all(&message)
+    }
+}
 
 impl<W: Write + Send + 'static> Android for Control<W> {
     /// Android drops touches that are meant for a picture of another size.
@@ -332,7 +422,7 @@ impl<W: Write + Send + 'static> Android for Control<W> {
         message.extend((height as u16).to_be_bytes());
         message.extend(pressure.to_be_bytes());
         message.extend([0; 8]); // No buttons.
-        self.0.write_all(&message)
+        self.to.write_all(&message)
     }
 
     fn press(&mut self, button: Button) -> io::Result<()> {
@@ -351,22 +441,68 @@ impl<W: Write + Send + 'static> Android for Control<W> {
             message.extend(code.to_be_bytes());
             message.extend([0; 8]); // No repeats, no other keys held.
         }
-        self.0.write_all(&message)
+        self.to.write_all(&message)
+    }
+
+    fn key(&mut self, code: u32, down: bool) -> io::Result<()> {
+        let Some(&key) = KEYS.get(code.wrapping_sub(1) as usize).filter(|&&key| key != 0) else { return Ok(()) };
+        self.meta = if down { self.meta | held(code) } else { self.meta & !(held(code) & 0x60f0) };
+        self.press_key(u8::from(!down), key.into())
+    }
+
+    fn pad(&mut self, change: Option<(usize, i32)>) {
+        if let Some(pad) = &self.pad {
+            pad.change(change);
+        }
+    }
+
+    /// Only now, so that nothing copied on the PC reaches the phone unasked.
+    fn paste(&mut self) {
+        let Some(copied) = os::copied().filter(|text| !text.is_empty() && text.len() <= COPIED) else { return };
+        let mut message = vec![9];
+        message.extend([0; 9]); // No answer is needed, and Ctrl+V comes by itself.
+        message.extend((copied.len() as u32).to_be_bytes());
+        message.extend(copied.as_bytes());
+        let _ = self.to.write_all(&message);
     }
 }
 
 #[test]
 fn messages_have_scrcpys_layout() {
     VIDEO_SIZE.store(464 << 16 | 1024, Ordering::Release);
-    let mut control = Control(Vec::new());
+    let mut control = Control { to: Vec::new(), pad: None, meta: 0 };
     control.touch(Touch::Down, 232, 512).unwrap();
     let mut wanted = vec![2, 0, 255, 255, 255, 255, 255, 255, 255, 254, 0, 0, 0, 232, 0, 0, 2, 0, 1, 208, 4, 0, 255, 255];
     wanted.extend([0; 8]);
-    assert_eq!(control.0, wanted);
-    control.0.clear();
+    assert_eq!(control.to, wanted);
+    control.to.clear();
     control.press(Button::VolumeUp).unwrap();
-    assert_eq!(control.0[..14], [0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!((control.0.len(), control.0[15]), (28, 1));
+    assert_eq!(control.to[..14], [0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!((control.to.len(), control.to[15]), (28, 1));
+    control.to.clear();
+    // Both shifts and A: the letter stays a capital one until the second is up.
+    for (code, down) in [(42, true), (54, true), (42, false), (30, true), (54, false), (30, false), (84, true), (0, true), (500, true)] {
+        control.key(code, down).unwrap();
+    }
+    let sent: Vec<_> = control.to.chunks(14).map(|m| (m[1], m[5], u32::from_be_bytes(m[10..].try_into().unwrap()))).collect();
+    assert_eq!(sent, [(0, 59, 0x41), (0, 60, 0xc1), (1, 59, 0x81), (0, 29, 0x81), (1, 60, 0), (1, 29, 0)]);
+}
+
+#[test]
+fn the_keys_are_in_their_places() {
+    let key = |code: usize| KEYS[code - 1];
+    let same = [(1, 111), (11, 7), (16, 45), (28, 66), (30, 29), (44, 54), (57, 62), (59, 131), (71, 151), (83, 158), (88, 142), (96, 160), (100, 58), (103, 19), (108, 20), (111, 112)];
+    assert!(same.into_iter().all(|(code, name)| key(code) == name));
+}
+
+#[test]
+fn what_the_phone_copied_is_read() {
+    let texts = std::cell::RefCell::new(Vec::new());
+    let mut sent = vec![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3];
+    sent.extend("sí".as_bytes());
+    sent.extend([2, 0, 1, 0, 1, 7, 0, 0, 0, 0, 1, b'x', 0, 0, 0, 9, 9]);
+    copies(&sent[..], |text| texts.borrow_mut().push(text.to_string()));
+    assert_eq!(*texts.borrow(), ["sí", "x"]);
 }
 
 #[test]

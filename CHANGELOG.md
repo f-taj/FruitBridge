@@ -5,14 +5,15 @@
 Written again to share its code with the Windows version. Both look and work nearly the same.
 
 - One mod instead of two. FruitBridge Supervisor, Python and Android Studio are not needed any more. `setup-android.sh` gets Google's files after you accept Google's terms, or uses those of 0.1 again, and offers to copy your Android with its apps and accounts.
-- New: copy and paste between the PC and Virtual Android.
+- New: copy and paste between the PC and Android.
+- New: a USB phone has the large window too, with your PC's keyboard, mouse and controller.
 - New: Android's notifications show in the game while the phone is put away.
 - New: calls and texts from other mods reach Virtual Android. "Call me" in the menu asks for a call.
 - Cameras in video calls: the front camera shows your character only while the phone is open. When you put it away, people see a plain picture. The back camera shares the game's screen and goes on when you put the phone away.
 - New: while an app uses a camera, the mouse or the right stick looks around. While the mouse is Android's, hold its right button.
 - Virtual Android's sound has less delay, which was heard most in games, and the delay no longer grows while an app plays. Apps that do not let their sound be recorded keep the longer way.
 - Calls in a browser keep the microphone in the background without a setting, also when it is switched on after you left the browser.
-- Minecraft and 12 other games use OpenGL: with Vulkan, opening Minecraft again could freeze all of Android.@@VK
+- Minecraft and 12 other games use OpenGL: with Vulkan, opening Minecraft again could freeze all of Android. The experimental setting **Vulkan for Android games** starts the emulator in another way: Minecraft was then opened 12 times in a row without a freeze, but ran no faster. It applies when you start the game again.
 - Works on a PC whose graphics driver has no Vulkan. The emulator's own software Vulkan stands in.
 - The right mouse button is Back and the wheel button is Home while the touch cursor is on.
 - Android powers off cleanly when the game closes, also when it crashes.
@@ -22,7 +23,7 @@ Written again to share its code with the Windows version. Both look and work nea
 
 ## Next for Windows (not released)
 
-- Less sound delay, looking around with a camera, the microphone in the background, OpenGL for Minecraft and the software Vulkan, as in the Linux version. Not built or tried on Windows yet.
+- Less sound delay, looking around with a camera, the microphone in the background, OpenGL for Minecraft, the software Vulkan, and keyboard, controller and clipboard for a USB phone, as in the Linux version. Not built or tried on Windows yet.
 
 ## 0.2.0 for Windows, preview 1 (experimental)
 

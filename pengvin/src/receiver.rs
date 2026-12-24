@@ -40,7 +40,6 @@ pub enum Kind {
     TextEnd,
     Microphone,
     Turn,
-    Vulkan,
 }
 
 #[derive(Default)]
@@ -235,15 +234,14 @@ fn start(host: Host, app: &crate::App, emulator: bool, sdk: &Path, home: &Path) 
     let mut words = vec![text(&places_program(app))?, "--managed".into(), pid];
     if emulator {
         words.extend(["--virtual".into(), text(sdk)?, text(home)?]);
+        if app.vulkan.load(Ordering::Relaxed) {
+            words.push("--vulkan".into());
+        }
     }
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let started = host.programs().start(&words, Some(read.as_fd()), 0, true)?;
     host.log(LogLevel::Info, &format!("FruitBridge: receiver {} started", started.pid));
     *app.input.0.lock().unwrap() = Some(write);
-    // It waits there until Android has started.
-    if emulator && app.vulkan.load(Ordering::Relaxed) {
-        app.input.send(Kind::Vulkan, 1, 0);
-    }
     let ended = Arc::new(AtomicBool::new(false));
     let over = Arc::clone(&ended);
     let messages = Arc::clone(&app.messages);

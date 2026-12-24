@@ -61,7 +61,8 @@ fn main() -> io::Result<()> {
         Some(mode) if mode == "--virtual" => {
             let mut folder = || args.next().map(PathBuf::from).ok_or_else(usage).and_then(std::path::absolute);
             let (sdk, home) = (folder()?, folder()?);
-            emulator::run(&os::Game::open(game, true)?, &sdk, &home)
+            let vulkan = args.next().is_some_and(|arg| arg == "--vulkan") || os::setting("GameVulkan").as_deref() == Some("1");
+            emulator::run(&os::Game::open(game, true)?, &sdk, &home, vulkan)
         }
         _ => usb::run(&os::Game::open(game, false)?),
     }

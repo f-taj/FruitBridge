@@ -702,7 +702,7 @@ vise.on_tick(function(dt)
             vise.events.emit("fruitbridge.touch.toggle", {})
         elseif provider == "virtual" and not s.large and hit("rotate") then
             vise.events.emit("fruitbridge.turn", {})
-        elseif provider == "virtual" and hit("large") then
+        elseif (provider == "virtual" or canTurn) and hit("large") then -- The plugin for Windows only knows the virtual one.
             vise.events.emit("fruitbridge.large.toggle", {})
         end
     elseif s.attached then

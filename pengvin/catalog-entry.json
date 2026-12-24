@@ -5,7 +5,7 @@
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Real Android on the iFruit screen: your own phone over USB, or one that runs on this PC.",
-  "description": "Use your USB phone or a Virtual Android with Google Play on iFruit. Touch, sound and media keys, also with the phone put away. Virtual Android adds a large window for your keyboard, mouse and controller, your microphone, copy and paste, notifications in the title, and two cameras for video calls: the front one shows your character while the phone is open, the back one shares the title's screen and goes on when you put the phone away. The 3D phone turns sideways for landscape apps (adapted from Pocket-iOS by FaZeBuns). Virtual Android needs a setup once: see the README.",
+  "description": "Use your USB phone or a Virtual Android with Google Play on iFruit. Touch, sound and media keys, also with the phone put away. A large window takes your keyboard, mouse and controller, with copy and paste. Virtual Android adds your microphone, notifications in the title, and two cameras for video calls: the front one shows your character while the phone is open, the back one shares the title's screen and goes on when you put the phone away. The 3D phone turns sideways for landscape apps (adapted from Pocket-iOS by FaZeBuns). Virtual Android needs a setup once: see the README.",
   "library": "libfruitbridge.so",
   "workspace": false,
   "cxx": true,

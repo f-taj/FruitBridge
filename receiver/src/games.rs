@@ -1,10 +1,9 @@
 //! Whether some games draw with Vulkan. Google's list makes them do it, through
-//! ANGLE. With the emulator that can block all of Android's graphics: Minecraft did
-//! when it was opened again, and then no other app drew anything either. So they use
-//! Android's own OpenGL, unless the player wants to try. Other apps choose themselves.
+//! ANGLE. Unless the emulator starts for it (see `Emulator::start`) that can block all
+//! of Android's graphics: Minecraft did when it was opened again, and then no other
+//! app drew anything either. So they use Android's own OpenGL, unless the player
+//! wants to try. Other apps choose themselves.
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::thread;
 
 use crate::notes::shell;
@@ -26,29 +25,13 @@ const LISTED: [&str; 13] = [
     "net.peakgames.toonblast",
 ];
 
-pub struct Games {
-    adb: PathBuf,
-    vulkan: AtomicBool,
-    busy: Mutex<()>,
-}
-
-impl Games {
-    pub fn new(adb: PathBuf) -> Arc<Self> {
-        Arc::new(Self { adb, vulkan: AtomicBool::new(false), busy: Mutex::default() })
-    }
-
-    /// For the next time that a game is opened.
-    pub fn vulkan(self: &Arc<Self>, on: bool) {
-        self.vulkan.store(on, Ordering::Relaxed);
-        let this = Arc::clone(self);
-        thread::spawn(move || {
-            // One after another, and always what was wanted last.
-            let _busy = this.busy.lock().unwrap();
-            let on = this.vulkan.load(Ordering::Relaxed);
-            let done = shell(&this.adb, &line(on)).output().is_ok_and(|out| out.status.success());
-            println!("[Virtual] Games use {}{}", if on { "Vulkan" } else { "OpenGL" }, if done { "" } else { ": not set" });
-        });
-    }
+/// For the next time that a game is opened. Goes on by itself: Android answers slowly
+/// while it starts.
+pub fn set(adb: PathBuf, vulkan: bool) {
+    thread::spawn(move || {
+        let done = shell(&adb, &line(vulkan)).output().is_ok_and(|out| out.status.success());
+        println!("[Virtual] Games use {}{}", if vulkan { "Vulkan" } else { "OpenGL" }, if done { "" } else { ": not set" });
+    });
 }
 
 fn line(vulkan: bool) -> String {
