@@ -20,7 +20,7 @@ local provider = nil -- Kept while the phone is stowed. Android goes on running.
 local hints = {
     "Tab / D-pad up   Mode menu",
     "8   Toggle touch cursor",
-    "F12   Large window, plays with your keys",
+    "F12   Large window, plays with your controls",
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
     "5 Previous   6 Play/pause   7 Next",
@@ -93,13 +93,49 @@ vise.events.on("fruitbridge.cursor", function(p)
     if session and session.showing and type(p) == "table" then session.cursor = if p.on == true then p else nil end
 end)
 vise.events.on("fruitbridge.large", function(p)
-    if session then session.large = type(p) == "table" and p.on == true end
+    if not session then return end
+    session.large = type(p) == "table" and p.on == true
+    session.pad, session.sticks = nil, 0
+    -- What is still held was meant for Android: wait until it is let go.
+    session.leaving = not session.large
 end)
 -- What the mouse does in the game, off while it moves Android's cursor.
 local mouseActions = {}
 for _, name in {"INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_SELECT_WEAPON", "INPUT_MELEE_ATTACK",
     "INPUT_VEH_ATTACK", "INPUT_VEH_AIM", "INPUT_VEH_PASSENGER_ATTACK", "INPUT_VEH_PASSENGER_AIM"} do
     table.insert(mouseActions, vise.joaat(name))
+end
+-- In the large window the controller belongs to Android too.
+local padActions = {}
+for _, name in {"MOVE_LR", "MOVE_UD", "MOVE_UP_ONLY", "MOVE_DOWN_ONLY", "MOVE_LEFT_ONLY", "MOVE_RIGHT_ONLY", "SPRINT", "JUMP", "ENTER",
+    "COVER", "DUCK", "RELOAD", "CONTEXT", "CONTEXT_A", "CONTEXT_Y", "SPECIAL_ABILITY", "OPEN_WHEEL_MENU", "CHARACTER_WHEEL", "HUD_SPECIAL",
+    "PHONE", "NEXT_CAMERA", "LOOK_BEHIND", "MELEE_ATTACK_LIGHT", "MELEE_ATTACK_HEAVY", "CELLPHONE_CANCEL",
+    "GAME_MENU_UP", "GAME_MENU_DOWN", "GAME_MENU_LEFT", "GAME_MENU_RIGHT", "GAME_MENU_ACCEPT", "GAME_MENU_CANCEL", "GAME_MENU_OPTION",
+    "GAME_MENU_TAB_LEFT", "GAME_MENU_TAB_RIGHT", "FRONTEND_UP", "FRONTEND_DOWN", "FRONTEND_LEFT", "FRONTEND_RIGHT", "FRONTEND_ACCEPT",
+    "FRONTEND_CANCEL", "FRONTEND_X", "FRONTEND_Y", "FRONTEND_PAUSE", "FRONTEND_PAUSE_ALTERNATE", "VEH_MOVE_LR", "VEH_MOVE_UD",
+    "VEH_ACCELERATE", "VEH_BRAKE", "VEH_HANDBRAKE", "VEH_EXIT", "VEH_HORN"} do
+    table.insert(padActions, vise.joaat("INPUT_" .. name))
+end
+-- By bit, as the receiver knows them.
+local padButtons = {"A", "B", "X", "Y", "LB", "RB", "BACK", "START", "GUIDE", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"}
+local function sendPad(s, dt)
+    if not vise.input.pad_connected() then return end
+    local bits = 0
+    for i, name in padButtons do
+        if vise.input.pad_is_down(name) then bits += 2 ^ (i - 1) end
+    end
+    local function stick(name, sign) return math.round(vise.input.pad_axis(name) * sign * 32767) end
+    local function trigger(name) return math.round(vise.input.pad_axis(name) * 255) end
+    local state = string.format("%d,%d,%d,%d,%d,%d,%d", bits, stick("LX", 1), stick("LY", -1), stick("RX", 1), stick("RY", -1),
+        trigger("LT"), trigger("RT"))
+    if state ~= (s.pad or "0,0,0,0,0,0,0") then vise.events.emit("fruitbridge.pad", {s=state}) end
+    s.pad = state
+    -- Both sticks for four seconds: out. Long enough not to happen in a game.
+    s.sticks = if vise.input.pad_is_down("LS") and vise.input.pad_is_down("RS") then (s.sticks or 0) + dt else 0
+    if s.sticks >= 4 then
+        s.sticks = 0
+        vise.events.emit("fruitbridge.large.toggle", {})
+    end
 end
 vise.events.on("fruitbridge.frame", function(p)
     local s = session
@@ -200,7 +236,7 @@ local function drawLarge(s)
     Draw.round_rect(x - 8, y - 8, width + 16, height + 16, 14, {10,13,10,1})
     Draw.image(s.picture, x, y, width, height)
     drawCursor(s, x, y, width, height, .8)
-    Draw.text("F12   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
+    Draw.text("F12 / hold L3+R3   Close", x + width + 24, y + height - 24, {size=20, color={255,255,255,1}})
 end
 
 local function draw(s, dt)
@@ -267,8 +303,19 @@ vise.on_tick(function(dt)
     local s = session
     if not s then return end
     if not phone.is_open() then close("phone closed"); return end
-    if vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B") then close(); return end
+    local back = vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B")
+    if s.leaving then s.leaving = back or vise.input.pad_is_down("LS") or vise.input.pad_is_down("RS") end
+    if back and not s.large and not s.leaving then close(); return end
     local pressed = readButtons(s) -- Before the phone's actions are turned off for this frame.
+    if s.large then
+        sendPad(s, dt)
+        pressed = {}
+    end
+    if s.large or s.leaving then
+        for _, action in padActions do
+            Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
+        end
+    end
     for _, action in homeActions do
         Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
     end

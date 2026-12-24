@@ -7,6 +7,7 @@ mod grpc;
 mod h264;
 mod input;
 mod os;
+mod pad;
 mod pictures;
 mod sound;
 mod usb;

@@ -49,6 +49,8 @@ pub trait Android: Send + 'static {
     fn key(&mut self, _code: u32, _down: bool) -> io::Result<()> {
         Ok(())
     }
+    /// A field of the controller and its value, or None: it goes away.
+    fn pad(&mut self, _change: Option<(usize, i32)>) {}
 }
 
 /// From the upright picture to Android's own. A finger that is already down may
@@ -87,6 +89,7 @@ impl<A: Android> Hands<A> {
         while let Some(code) = self.keys.pop() {
             self.android.key(code, false)?;
         }
+        self.android.pad(None);
         Ok(())
     }
 
@@ -120,6 +123,16 @@ impl<A: Android> Hands<A> {
             13 => {
                 let held = self.keys.iter().position(|&code| code as i32 == x);
                 return held.map_or(Ok(()), |at| self.android.key(self.keys.swap_remove(at), false));
+            }
+            14 => {
+                if let Some(field) = usize::try_from(x).ok().filter(|&field| field < crate::pad::FIELDS) {
+                    self.android.pad(Some((field, y)));
+                }
+                return Ok(());
+            }
+            15 => {
+                self.android.pad(None);
+                return Ok(());
             }
             4 => Button::Back,
             5 => Button::Home,

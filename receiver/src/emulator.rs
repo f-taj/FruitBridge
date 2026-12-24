@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use crate::grpc::{self, Client, Subscription};
 use crate::input::{Android, Button, Input, Touch};
 use crate::os::{self, Family, Game};
+use crate::pad::Pad;
 use crate::pictures::{self, HEIGHT, Newest, WIDTH};
 use crate::{pause, sound, stopping};
 
@@ -47,7 +48,7 @@ fn key_event(key: &str) -> Vec<u8> {
 }
 
 /// Touches and keys, on a connection of their own.
-struct Control(Client);
+struct Control(Client, Pad);
 
 impl Control {
     /// One lost touch is no reason to power Android off.
@@ -94,6 +95,10 @@ impl Android for Control {
         grpc::number(&mut event, 2, u64::from(!down));
         grpc::number(&mut event, 3, code.into());
         self.send("sendKey", &event)
+    }
+
+    fn pad(&mut self, change: Option<(usize, i32)>) {
+        self.1.change(change);
     }
 }
 
@@ -144,12 +149,8 @@ impl Emulator {
             .env("ANDROID_USER_HOME", home)
             .env("ANDROID_EMULATOR_HOME", home)
             .env("ANDROID_AVD_HOME", home.join("avd"))
-            // The emulator starts an ADB server of its own. On this port the user's
-            // ADB does not meet it, and without USB it cannot take the user's phone.
-            .env("ANDROID_ADB_SERVER_PORT", "5039")
-            .env("ADB_USB", "0")
-            .env("ADB_LIBUSB", "0")
-            .env("ADB_MDNS", "0")
+            // The emulator starts an ADB server of its own.
+            .envs(os::PRIVATE_ADB)
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log);
@@ -243,7 +244,7 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
     }
     println!("[Virtual] Starting Android...");
     let mut emulator = Emulator::start(sdk, home)?;
-    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, &token)));
+    let result = emulator.boot().and_then(|token| token.map_or(Ok(()), |token| stream(game, &mut emulator, sdk, &token)));
     if let Err(error) = &result {
         println!("[Virtual] Error: {error}");
     }
@@ -251,9 +252,11 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
     result
 }
 
-fn stream(game: &Game, emulator: &mut Emulator, token: &str) -> io::Result<()> {
+fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
-    let input = Input::start(game, Control(Client::connect(GRPC_PORT, token)?))?;
+    // The one the emulator starts: two versions of ADB end each other's server.
+    let adb = sdk.join(format!("platform-tools/adb{}", std::env::consts::EXE_SUFFIX));
+    let input = Input::start(game, Control(Client::connect(GRPC_PORT, token)?, Pad::new(adb)))?;
     let _sound = sound::start(GRPC_PORT, token.into());
     let mut client = Client::connect(GRPC_PORT, token)?;
     let newest = Newest::default();

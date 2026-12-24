@@ -22,7 +22,7 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
@@ -37,10 +37,10 @@ inline std::deque<Packet> queue;
 inline bool stopping{};
 inline std::thread sender, listener;
 
-inline void push(Kind kind, int code = -1) {
+inline void push(Kind kind, int code = -1, int value = 0) {
     {
         std::lock_guard guard(lock);
-        const Packet packet{kind, code < 0 ? x.load() : code, code < 0 ? y.load() : 0, 0};
+        const Packet packet{kind, code < 0 ? x.load() : code, code < 0 ? y.load() : value, 0};
         if (kind == Move && !queue.empty() && queue.back().kind == Move) queue.back() = packet;
         else if (queue.size() < 128) queue.push_back(packet);
         else { queue.clear(); queue.push_back({Cancel}); }
@@ -48,8 +48,23 @@ inline void push(Kind kind, int code = -1) {
     wake.notify_one();
 }
 
+// The controller as the script reads it: buttons, two sticks, two triggers.
+inline std::array<int, 7> pad_sent{};
+inline std::mutex pad_lock;
+inline void pad(const std::array<int, 7>& now) {
+    std::lock_guard guard(pad_lock);
+    if (!large) return;
+    for (int i = 0; i < int(now.size()); ++i)
+        if (std::exchange(pad_sent[i], now[i]) != now[i]) push(PadField, i, now[i]);
+}
+
 inline void end_large() {
     if (!large.exchange(false)) return;
+    {
+        std::lock_guard guard(pad_lock);
+        pad_sent = {};
+        push(PadOff, 0);
+    }
     for (int code = 1; code < int(keys.size()); ++code)
         if (keys[code].exchange(false)) push(KeyUp, code);
 }
