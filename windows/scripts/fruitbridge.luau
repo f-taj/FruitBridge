@@ -180,7 +180,14 @@ vise.events.on("fruitbridge.note", function(p)
     local title, body = string.match(text, "^([^\n]*)\n(.*)$")
     if not title or mirrored[body] then return end
     if title == "" then title = "Android" end
-    local shown, why = vise.gameui.notice("toast", title, body, icon, 5)
+    if #body > 120 then
+        local cut = 117
+        -- Never in the middle of a letter with an accent.
+        while cut > 0 and bit32.band(string.byte(body, cut + 1), 0xC0) == 0x80 do cut -= 1 end
+        body = string.sub(body, 1, cut) .. "..."
+    end
+    -- The only one of the game's notices with both a title and a text.
+    local shown, why = vise.gameui.notice("card", title, body, icon or nil, 6)
     if not shown then vise.log("FruitBridge: notice refused: " .. tostring(why)) end -- Never the text itself.
 end)
 

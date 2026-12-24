@@ -107,16 +107,22 @@ impl Notes {
                 let (news, arrived) = mpsc::channel();
                 let reader = lines.map(|lines| thread::spawn(move || BufReader::new(lines).split(b'\n').map_while(Result::ok).all(|_| news.send(()).is_ok())));
                 while arrived.recv().is_ok() {
-                    // Several come together, and a download reports all the time.
-                    thread::sleep(Duration::from_millis(300));
-                    arrived.try_iter().for_each(drop);
-                    let Some(now) = current(&adb) else { continue };
-                    if let Some(known) = &known {
-                        for note in now.iter().filter(|note| (note.when == 0 || note.when >= began) && !known.contains(note)) {
-                            tell(&format!("{}\n{}", note.title, note.text));
+                    // The log comes before the notification itself, up to seconds
+                    // before on a busy PC: look again a little later. A download
+                    // reports all the time, so new lines alone cause no reading.
+                    for wait in [300, 1000, 2500] {
+                        thread::sleep(Duration::from_millis(wait));
+                        if wait < 2500 {
+                            arrived.try_iter().for_each(drop);
                         }
+                        let Some(now) = current(&adb) else { continue };
+                        if let Some(known) = &known {
+                            for note in now.iter().filter(|note| (note.when == 0 || note.when >= began) && !known.contains(note)) {
+                                tell(&format!("{}\n{}", note.title, note.text));
+                            }
+                        }
+                        known = Some(now.into_iter().collect());
                     }
-                    known = Some(now.into_iter().collect());
                 }
                 if let Some(reader) = reader {
                     let _ = reader.join();

@@ -140,6 +140,9 @@ T.test("waits, shows Android, exits cleanly", function()
     T.wait(100)
     T.equal(#T.events("test.notice"), 1) -- A stand-in for the game's own notice.
     T.equal(T.events("test.notice")[1].payload.t, "Ana|Hola")
+    vise.events.emit("fruitbridge.note", {s="410a" .. string.rep("c3b1", 100)}) -- 100 times n with a tilde.
+    T.wait(100)
+    T.equal(T.events("test.notice")[2].payload.t, "A|" .. string.rep("\195\177", 58) .. "...")
     vise.events.emit("test.launch") -- Goes straight back to Android.
     T.wait(1000)
     T.equal(#T.events("fruitbridge.screen.open"), 5)
