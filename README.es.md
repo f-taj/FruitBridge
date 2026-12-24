@@ -8,6 +8,20 @@ Soy ftaj. Diseñé FruitBridge y lo probé en el juego. Mis necesidades autistas
 
 FruitBridge es independiente de los creadores del juego, PengVIn, VISE, Pocket-iOS y Google. Se agradece el crédito visible a ftaj.
 
+## Ahora también en Windows (vista previa experimental)
+
+FruitBridge funciona en ports de Windows que tengan VISE. Yo lo juego en LarpCity; otros ports deberían funcionar con los mismos archivos, pero no se han probado. Es una versión aparte y temprana: [descargar](<https://github.com/f-taj/FruitBridge/releases/tag/v0.2.0-windows-preview.1>) · [guía](https://github.com/f-taj/FruitBridge/blob/windows-preview/windows/LEEME.md).
+
+| **Cámara selfie** | **Cámara trasera** |
+|---|---|
+| [![La cámara frontal del Android virtual muestra al personaje](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/selfie-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/selfie-camera.jpg) | [![La cámara trasera del Android virtual muestra lo que el personaje tiene delante](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/rear-camera.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/rear-camera.jpg) |
+| **En el teléfono 3D** | **Ventana grande con tu mando** |
+| [![Android virtual en el teléfono 3D](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/phone.jpg) | [![Android virtual en una ventana grande sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/large-window.jpg) |
+
+**Llegan allí primero:** copiar y pegar entre el PC y Android, los avisos de Android en el juego, y las llamadas y SMS de otros mods. Llegarán a Linux en la próxima actualización, cuando las dos versiones sean una sola.
+
+[![Un mensaje de Android como tarjeta en el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/notification.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/windows/notification.jpg)
+
 ## Novedades de la 0.1.7
 
 - **Menos tirones en el juego con Android virtual.** En los PC con tarjeta AMD y gráfica integrada AMD, como la mayoría de los Ryzen 7000 y posteriores de escritorio, Android usa ahora la integrada y deja la memoria de la tarjeta para el juego.

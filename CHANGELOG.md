@@ -1,5 +1,18 @@
 # FruitBridge for PengVIn
 
+## 0.2.0 for Windows, preview 1 (experimental)
+
+A first version for Windows ports with VISE. The Linux version stays at 0.1.7.
+
+- Your phone over USB, or Virtual Android, on the 3D phone: picture, touch, volume and playback keys.
+- Large window (F12) for Virtual Android with keyboard, mouse and controller.
+- Cameras: the front one shows your character, the back one what is ahead. Look around with the mouse or the right stick.
+- PC microphone (F5), off until you turn it on. The emulator cannot open it by itself.
+- New: copy and paste between the PC and Android.
+- New: Android's notifications show in the game while the phone is put away.
+- New: calls and texts that other VISE mods send to the in-game phone reach Virtual Android. "Call me" in the menu asks for a call.
+- An installer that keeps the previous version, and a setup that gets Google's Android files after you accept Google's terms.
+
 ## 0.1.7
 
 - Fix Virtual Android freezing in Chrome while the emulator kept about two CPU cores busy, which took them from the game. It continued after returning to the Android home screen. FruitBridge now turns off the emulator's deferred Vulkan submission; Vulkan itself stays available to apps.
