@@ -8,10 +8,11 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::ptr;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::mpsc::{RecvTimeoutError, sync_channel};
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::input::{Packet, Wait};
 use crate::meeting::{SHOWN, crop};
@@ -99,6 +100,18 @@ fn when_any(handles: [Handle; 2], then: impl FnOnce() + Send + 'static) {
     });
 }
 
+/// Android's quarter turns. At 1 and 3 its picture lies on its side.
+static TURN: AtomicU8 = AtomicU8::new(0);
+/// The game, for those who only have a word for the mod.
+static PID: AtomicU32 = AtomicU32::new(0);
+
+/// Brings the mod a short text. Without a mod that takes it, nothing happens.
+fn tell(pid: u32, text: &[u8]) {
+    if let Ok(mut slot) = std::fs::OpenOptions::new().write(true).open(format!(r"\\.\mailslot\FruitBridge_Notes_{pid}")) {
+        let _ = slot.write_all(text);
+    }
+}
+
 /// The game that started this program.
 pub struct Game {
     pid: u32,
@@ -114,6 +127,7 @@ impl Game {
         let game = Handle::new(unsafe { OpenProcess(SYNCHRONIZE, 0, pid) })?;
         let visible = open(format!("Local\\FruitBridge_Visible_{pid}"))?;
         when_any([stop, game], || STOP.store(true, Ordering::Release));
+        PID.store(pid, Ordering::Relaxed);
         Ok(Self { pid, visible })
     }
 
@@ -122,17 +136,17 @@ impl Game {
         unsafe { WaitForSingleObject(self.visible.0, wait.as_millis() as u32) == 0 }
     }
 
-    /// The mod for Windows does not turn the phone yet.
-    pub fn turn(&self, _: u8) {}
+    /// The mod shows a landscape Android in a window of its own.
+    pub fn turn(&self, turn: u8) {
+        TURN.store(turn, Ordering::Relaxed);
+    }
 
-    /// Brings the mod short texts. Without a mod that takes them, nothing happens.
+    /// Brings the mod short texts.
     pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
-        let slot = format!(r"\\.\mailslot\FruitBridge_Notes_{}", self.pid);
+        let pid = self.pid;
         Some(move |text: &str| {
             let end = (0..=text.len().min(1000)).rev().find(|&end| text.is_char_boundary(end)).unwrap_or(0);
-            if let Ok(mut slot) = std::fs::OpenOptions::new().write(true).open(&slot) {
-                let _ = std::io::Write::write_all(&mut slot, text[..end].as_bytes());
-            }
+            tell(pid, &text.as_bytes()[..end]);
         })
     }
 }
@@ -176,13 +190,23 @@ impl Window {
     /// until it is told to stop: the whole one with black bars, or the character.
     pub fn film(&self, whole: bool, size: usize, each: &mut dyn FnMut(Option<&[u8]>) -> bool) -> io::Result<()> {
         let (window, across, down) = self.find().ok_or_else(|| io::Error::other("The game has no window"))?;
-        let ([x, y, w, h], (width, height)) = (if whole { [0, 0, across, down] } else { crop(across, down, false) }, SHOWN);
+        let turn = TURN.load(Ordering::Relaxed);
+        let lies = turn & 1 == 1;
+        let [x, y, w, h] = if whole { [0, 0, across, down] } else { crop(across, down, lies) };
+        let (width, height) = if lies { (SHOWN.1, SHOWN.0) } else { SHOWN };
+        // The emulator's camera stays fixed while Android turns, so apps turn its picture:
+        // one way for the back camera, the other way for the front one.
+        let back = match (turn, whole) {
+            (1, false) | (3, true) => ",transpose=cclock",
+            (1, true) | (3, false) => ",transpose=clock",
+            _ => "",
+        };
         // As large as fits. The picture's format wants even numbers.
         let (wide, high) = if whole { (width.min(height * w / h) & !1, height.min(width * h / w) & !1) } else { (width, height) };
         let mut command = Command::new(FFMPEG);
         let source = format!(
             "gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=30:crop_left={x}:crop_top={y}:crop_right={}:crop_bottom={}\
-             :width={wide}:height={high}:resize_mode=scale:scale_mode=bicubic,hwdownload,format=bgra,format=rgba,pad={width}:{height}:-1:-1",
+             :width={wide}:height={high}:resize_mode=scale:scale_mode=bicubic,hwdownload,format=bgra,format=rgba,pad={width}:{height}:-1:-1{back}",
             across - x - w,
             down - y - h
         );
@@ -190,10 +214,27 @@ impl Window {
         command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut capture = Family::start(&mut command)?;
         let mut from = capture.child.stdout.take().unwrap();
-        let mut picture = vec![0; size];
-        while from.read_exact(&mut picture).is_ok() && each(Some(&picture)) {}
+        let (to, pictures) = sync_channel(1);
+        let reader = thread::spawn(move || {
+            let mut picture = vec![0; size];
+            while from.read_exact(&mut picture).is_ok() && to.send(picture.clone()).is_ok() {}
+        });
+        // A window that stands still gives nothing new: its last picture stays.
+        let mut last = None::<Vec<u8>>;
+        loop {
+            match pictures.recv_timeout(Duration::from_millis(200)) {
+                Ok(picture) => last = Some(picture),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+            if !each(last.as_deref()) || turn != TURN.load(Ordering::Relaxed) {
+                break;
+            }
+        }
         let _ = capture.child.kill();
         let _ = capture.child.wait();
+        drop(pictures);
+        let _ = reader.join();
         Ok(())
     }
 }
@@ -371,7 +412,7 @@ impl Screen {
         self.sequence = self.sequence.wrapping_add(1).max(1);
         unsafe {
             ptr::copy_nonoverlapping(rgba.as_ptr(), self.view.add(HEADER), SIZE);
-            self.view.cast::<[u32; 4]>().write([MAGIC, WIDTH as u32, HEIGHT as u32, self.sequence]);
+            self.view.cast::<[u32; 5]>().write([MAGIC, WIDTH as u32, HEIGHT as u32, self.sequence, TURN.load(Ordering::Relaxed).into()]);
             ReleaseMutex(self.mutex.0);
             SetEvent(self.ready.0);
         }
@@ -595,11 +636,15 @@ const HEADER_SIZE: u32 = size_of::<Header>() as u32;
 
 #[link(name = "winmm")]
 unsafe extern "system" {
+    fn waveInGetNumDevs() -> u32;
+    fn waveInGetDevCapsW(which: usize, caps: *mut Caps, size: u32) -> u32;
+    fn waveInMessage(device: isize, message: u32, first: usize, second: usize) -> u32;
     fn waveOutOpen(out: *mut isize, device: u32, format: *const Format, callback: usize, user: usize, flags: u32) -> u32;
     fn waveInOpen(device: *mut isize, which: u32, format: *const Format, callback: isize, user: usize, flags: u32) -> u32;
     fn waveInPrepareHeader(device: isize, header: *mut Header, size: u32) -> u32;
     fn waveInUnprepareHeader(device: isize, header: *mut Header, size: u32) -> u32;
     fn waveInAddBuffer(device: isize, header: *mut Header, size: u32) -> u32;
+    fn waveInGetID(device: isize, which: *mut u32) -> u32;
     fn waveInStart(device: isize) -> u32;
     fn waveInReset(device: isize) -> u32;
     fn waveInClose(device: isize) -> u32;
@@ -608,6 +653,64 @@ unsafe extern "system" {
     fn waveOutWrite(out: isize, header: *mut Header, size: u32) -> u32;
     fn waveOutReset(out: isize) -> u32;
     fn waveOutClose(out: isize) -> u32;
+}
+
+/// WAVEINCAPSW.
+#[repr(C, packed)]
+struct Caps {
+    ids: [u16; 2],
+    version: u32,
+    name: [u16; 32],
+    formats: u32,
+    channels: [u16; 2],
+}
+
+/// Windows' own name for an input, which stays the same when others come and go.
+/// Takes its place in the list. An open one does not tell its name.
+fn endpoint(device: isize) -> Option<String> {
+    let (mut size, mut name) = (0u32, [0u16; 200]);
+    unsafe {
+        if waveInMessage(device, 0x812, &raw mut size as usize, 0) != 0 || !(4..=400).contains(&size) {
+            return None;
+        }
+        if waveInMessage(device, 0x811, name.as_mut_ptr() as usize, size as usize) != 0 {
+            return None;
+        }
+    }
+    Some(String::from_utf16_lossy(name.split(|&c| c == 0).next()?)).filter(|name| !name.is_empty())
+}
+
+#[link(name = "advapi32")]
+unsafe extern "system" {
+    fn RegGetValueW(key: isize, path: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u16, size: *mut u32) -> i32;
+}
+
+/// The whole name of an input as the sound settings show it: `waveIn` cuts it after 31 letters.
+fn full_name(endpoint: &str) -> Option<String> {
+    let path = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture\{}\Properties", endpoint.rsplit_once('.')?.1);
+    let read = |name: &str| {
+        let (mut text, mut size) = ([0u16; 200], 400);
+        // HKEY_LOCAL_MACHINE, only texts.
+        let result = unsafe { RegGetValueW(0x8000_0002u32 as i32 as isize, wide(&path).as_ptr(), wide(name).as_ptr(), 2, ptr::null_mut(), text.as_mut_ptr(), &mut size) };
+        (result == 0).then(|| String::from_utf16_lossy(text.split(|&c| c == 0).next().unwrap_or(&[])))
+    };
+    Some(format!("{} ({})", read("{a45c254e-df1c-4efd-8020-67d146a850e0},2")?, read("{b3f8fa53-0004-438e-9003-51a46e139bfc},6")?))
+}
+
+/// The PC's microphones: the name to open one, and the one to show. Opens none.
+pub fn microphones() -> io::Result<Vec<(String, String)>> {
+    let one = |which: usize| {
+        let mut caps = Caps { ids: [0; 2], version: 0, name: [0; 32], formats: 0, channels: [0; 2] };
+        if unsafe { waveInGetDevCapsW(which, &mut caps, size_of::<Caps>() as u32) } != 0 {
+            return None;
+        }
+        let text = caps.name;
+        let text = String::from_utf16_lossy(text.split(|&c| c == 0).next()?);
+        let name = endpoint(which as isize)?;
+        let text = full_name(&name).unwrap_or(text);
+        Some((name, text.replace(['\t', '\r', '\n'], " ")))
+    };
+    Ok((0..unsafe { waveInGetNumDevs() } as usize).filter_map(one).collect())
 }
 
 fn check(code: u32) -> io::Result<()> {
@@ -648,6 +751,15 @@ impl Speaker {
     }
 
     pub fn write(&mut self, mut sound: Vec<u8>) -> io::Result<()> {
+        // The mod turns a car's radio off for Android: it is told again and again.
+        static TOLD: Mutex<Option<Instant>> = Mutex::new(None);
+        if sound.chunks_exact(8).any(|frame| i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() >= 64) {
+            let mut told = TOLD.lock().unwrap();
+            if told.is_none_or(|at| at.elapsed() > Duration::from_millis(200)) {
+                *told = Some(Instant::now());
+                tell(PID.load(Ordering::Relaxed), &[2]);
+            }
+        }
         let mut header = Box::new(Header {
             data: sound.as_mut_ptr(),
             length: sound.len() as u32,
@@ -681,9 +793,10 @@ impl Drop for Speaker {
     }
 }
 
-/// The PC's usual microphone, 16 bit mono.
+/// The picked microphone, or the PC's usual one, 16 bit mono.
 pub struct Recorder {
     device: isize,
+    picked: Option<String>,
     arrived: Handle,
     /// Filled in turn. They stay at their address until it is closed.
     buffers: Vec<(Box<Header>, Vec<u8>)>,
@@ -694,13 +807,28 @@ impl Recorder {
     const PIECE: usize = mic::RATE as usize * 2 / 50; // 20 ms.
 
     pub fn open() -> io::Result<Self> {
+        Self::choose(super::picked())
+    }
+
+    fn choose(picked: Option<String>) -> io::Result<Self> {
+        let gone = || io::Error::other("The picked microphone is not connected");
+        // Never another one instead, unasked.
+        let which = match &picked {
+            Some(name) => (0..unsafe { waveInGetNumDevs() }).find(|&at| endpoint(at as isize).as_ref() == Some(name)).ok_or_else(gone)?,
+            None => u32::MAX,
+        };
         let rate = mic::RATE;
         let format = Format { tag: 1, channels: 1, rate, bytes_per_second: rate * 2, block: 2, bits: 16, extra: 0 };
         let arrived = Handle::new(unsafe { CreateEventW(ptr::null(), 0, 0, ptr::null()) })?;
         let mut device = 0;
-        check(unsafe { waveInOpen(&mut device, u32::MAX, &format, arrived.0, 0, 0x5_0000) })
+        check(unsafe { waveInOpen(&mut device, which, &format, arrived.0, 0, 0x5_0000) })
             .map_err(|_| io::Error::other("No microphone, or Windows does not allow its use"))?;
-        let mut recorder = Self { device, arrived, buffers: Vec::new(), next: 0 };
+        let mut recorder = Self { device, picked, arrived, buffers: Vec::new(), next: 0 };
+        // The list may have changed since. Nothing is recorded before `waveInStart`.
+        let mut open = u32::MAX;
+        if recorder.picked.is_some() && (unsafe { waveInGetID(device, &mut open) } != 0 || endpoint(open as isize) != recorder.picked) {
+            return Err(gone());
+        }
         for _ in 0..10 {
             let mut sound = vec![0u8; Self::PIECE];
             let (data, length) = (sound.as_mut_ptr(), sound.len() as u32);
@@ -726,6 +854,9 @@ impl Recorder {
             }
             unsafe { WaitForSingleObject(self.arrived.0, wait) };
         }
+        if self.picked.as_ref().is_some_and(|name| !microphones().is_ok_and(|all| all.iter().any(|(other, _)| other == name))) {
+            return Err(io::Error::other("The microphone went away"));
+        }
         Ok(Vec::new())
     }
 }
@@ -740,6 +871,18 @@ impl Drop for Recorder {
             waveInClose(self.device);
         }
     }
+}
+
+#[test]
+fn a_missing_microphone_never_becomes_another() {
+    // Opens none: this name belongs to no device.
+    let error = Recorder::choose(Some("{0.0.1.00000000}.{fruitbridge}".into())).err().unwrap();
+    assert!(error.to_string().contains("not connected"));
+    let all = microphones().unwrap();
+    let mut names: Vec<_> = all.iter().map(|(name, _)| name).collect();
+    names.sort();
+    names.dedup();
+    assert!(names.len() == all.len() && all.iter().all(|(name, text)| !name.is_empty() && !text.contains('\t')));
 }
 
 #[test]

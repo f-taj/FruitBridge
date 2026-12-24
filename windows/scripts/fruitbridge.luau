@@ -33,13 +33,12 @@ local keys = {menu="Tab / D-pad up", large="F12", touch="8", rotate="9", microph
     volume_down="3", volume_up="4", previous="5", play_pause="6", next="7"}
 local mediaKeys = {"volume_down", "volume_up", "previous", "play_pause", "next"}
 local told = nil -- Those the mod has told about since the last frame.
-local canTurn = false
 local hints
 local function writeHints()
     local k = keys
     hints = {
         k.menu .. "   Mode menu",
-        k.touch .. if canTurn then "   Touch cursor     " .. k.rotate .. "   Rotate Android" else "   Toggle touch cursor",
+        k.touch .. "   Touch cursor     " .. k.rotate .. "   Rotate Android",
         k.large .. "   Large window, plays with your controls",
         "Mouse   Left: touch, right: back, wheel: home",
         k.volume_down .. "   Volume down     " .. k.volume_up .. "   Volume up",
@@ -82,11 +81,14 @@ local reported = {}
 local function readButtons(s)
     local pressed = {}
     for name, button in buttons do
-        local source = if vise.input.is_down(button.key) then "keyboard" elseif vise.input.pad_is_down(button.pad) then "pad" else nil
+        -- Where the mod tells about the keys, it does so for this one.
+        local source = if vise.input.is_down(button.key) and not (told and name == "menu") then "keyboard" elseif vise.input.pad_is_down(button.pad) then "pad" else nil
         for i, action in button.actions do
             if source then break end
             if invoke("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, action) == true then source = "game " .. i end
         end
+        -- Some ports turn the keyboard's arrows into a controller's.
+        if name == "menu" and source ~= "keyboard" and vise.input.is_down("UP") then source = nil end
         -- A button already held when the app opens must not choose anything.
         pressed[name] = source ~= nil and s.held[name] == false
         s.held[name] = source ~= nil
@@ -117,6 +119,7 @@ local messages = {
     virtual = {
         waiting = {"Starting Android", "This takes about 20 seconds.", "The first time takes a minute."},
         missing = {"Setup required", "Virtual Android is not installed.", "See the installation guide."},
+        failed = {"Android did not start", "See virtual.log and emulator.log.", "Choose it again to try once more."},
     },
 }
 
@@ -126,7 +129,6 @@ vise.events.on("fruitbridge.status", function(p)
         session.brightness = tonumber(p.brightness) or 75
         -- Android's quarter turns, where the mod can tell. Beside: in a small window, as the 3D phone does not turn.
         session.turn, session.beside = tonumber(p.turn) or 0, p.beside == true
-        if p.turn ~= nil and not canTurn then canTurn = true; writeHints() end
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
@@ -522,24 +524,32 @@ local function drawMenu(s, w)
         Draw.round_rect(left, y, width, 98, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
         if on then Draw.rect(left + 12, y + 18, 5, 62, ink) end
         Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=ink, max_width=width - 50})
-        Draw.text(note, left + 30, y + 59, {size=22, color=muted, max_width=width - 50})
+        Draw.text(note, left + 30, y + 59, {size=22, color=muted, max_width=(width - 50) * (if option.microphones then .7 else 1)})
     end
+    -- The game draws only so many letters in a frame. A long name of a microphone
+    -- is cut, and with long names of keys the last line of the controls suffers.
+    Draw.text("Vibe coded by ftaj", left, 962, {size=21, color=muted, max_width=width})
+    Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
     Draw.text("Controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
         Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end
-    Draw.text("Vibe coded by ftaj", left, 962, {size=21, color=muted, max_width=width})
-    Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
 end
 
 local function drawCursor(s, x, y, width, height, scale)
-    local c, p = s.cursor, s.picture
+    local c = s.cursor
     if not c then return end
-    local cx, cy = x + c.x / p.width * width, y + c.y / p.height * height
+    -- It lives in the upright picture, in which a landscape one lies on its side.
+    local across, down = c.x / 576, c.y / 1024
+    -- A 3D phone that turns shows it like that. On the game's own screen it stands.
+    if s.picture.width > s.picture.height then
+        if s.turn == 1 then across, down = down, 1 - across elseif s.turn == 3 then across, down = 1 - down, across end
+    end
+    local cx, cy = x + across * width, y + down * height
     local r = (if c.down then 15 else 11) * scale
-    local down = {255,205,60,1}
+    local pressed = {255,205,60,1}
     Draw.round_rect(cx - r - 3, cy - r - 3, r * 2 + 6, r * 2 + 6, r + 3, {0,0,0,.8})
-    Draw.round_rect(cx - r, cy - r, r * 2, r * 2, r, if c.down then (if s.large then down else tone(down, 100)) else {200,200,200,.85})
+    Draw.round_rect(cx - r, cy - r, r * 2, r * 2, r, if c.down then (if s.large or film or s.beside then pressed else tone(pressed, 100)) else {200,200,200,.85})
 end
 local function screenSize()
     local bw, bh = buffer.create(8), buffer.create(8)
@@ -553,7 +563,7 @@ end
 -- or beside the picture that a camera films.
 local function drawLarge(s)
     local w = screenSize()
-    local wide = s.turn == 1 or s.turn == 3
+    local wide = if s.picture.key then s.picture.width > s.picture.height else s.turn == 1 or s.turn == 3
     if film then film.shift = filmShift(w, 1080, wide) end
     local height = 1000
     local width = height * s.picture.width / s.picture.height
@@ -611,8 +621,15 @@ local function draw(s, dt)
             for i, color in markColors do Draw.rect(w * (i - 1) / #markColors, 530, w / #markColors, 20, color) end
         elseif s.state == "live" and p then
             -- The large window's picture is not prepared for the phone: far too bright there.
-            Draw.image(p, 0, 0, w, 1080, if s.large or film then {70,70,70,1} else nil)
-            if not s.large and not film then drawCursor(s, 0, 0, w, 1080, 1) end
+            local dim = if s.large or film or s.beside then {70,70,70,1} else nil
+            if p.width > p.height then
+                Draw.rect(0, 0, w, 1080, {0,0,0,1})
+                local height = w * p.height / p.width
+                Draw.image(p, 0, (1080 - height) / 2, w, height, dim)
+            else
+                Draw.image(p, 0, 0, w, 1080, dim)
+            end
+            if not dim then drawCursor(s, 0, 0, w, 1080, 1) end
         else
             local text = if s.state == "old" then oldVise else messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
@@ -710,13 +727,13 @@ vise.on_tick(function(dt)
         end
     end
     if s.attached and s.showing then
-        if if pushed then hit("menu") and not s.large else pressed.menu then
+        if (pushed and hit("menu") and not s.large) or ((not pushed or keys.buttons == "script") and pressed.menu) then
             menu(s)
         elseif not s.large and hit("touch") then
             vise.events.emit("fruitbridge.touch.toggle", {})
-        elseif provider == "virtual" and not s.large and hit("rotate") then
+        elseif not s.large and hit("rotate") then
             vise.events.emit("fruitbridge.turn", {})
-        elseif (provider == "virtual" or canTurn) and hit("large") then -- The plugin for Windows only knows the virtual one.
+        elseif hit("large") then
             vise.events.emit("fruitbridge.large.toggle", {})
         end
     elseif s.attached and s.picking then

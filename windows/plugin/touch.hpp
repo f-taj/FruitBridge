@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // FruitBridge for Windows. Copyright (c) 2026 ftaj.
 // While the Android cursor is on, the mouse belongs to Android, and in the large
-// window the keyboard too. Nothing here
-// depends on a build of the game or of its runner.
+// window the keyboard too. The player's hotkeys are Android's only while they do
+// something. Nothing here depends on a build of the game or of its runner.
 #pragma once
 #include <windows.h>
 #include <algorithm>
@@ -24,15 +24,45 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd, Microphone };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd, Microphone, Turn };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
 inline std::array<std::atomic<bool>, 128> keys{}; // Down in Android, by Linux input code.
 inline std::array<bool, 256> kept{}; // Presses the game never saw. Only the hook's thread uses it.
+inline std::array<std::atomic<bool>, 512> hidden{}; // The same by scan code, for the game's raw input.
 inline std::atomic<int> keeping{};
 inline std::atomic<int> x{kWidth / 2}, y{kHeight / 2};
 inline HANDLE quit{}, changed{};
+inline std::atomic<int> turned{}; // Android's quarter turns. The cursor moves as the player sees it.
+
+// The player's hotkeys, as in the Linux version (pengvin/src/hotkeys.rs).
+enum Hotkey { LargeKey, MicrophoneKey, MenuKey, TouchKey, RotateKey, VolumeDownKey, VolumeUpKey, PreviousKey, PlayPauseKey, NextKey, kHotkeys };
+inline std::array<std::atomic<uint8_t>, kHotkeys> bound{}; // Windows' numbers of their keys. 0: none.
+inline std::atomic<unsigned> pressed{}; // One bit for each that was pressed and not told yet.
+inline unsigned (*takes)() = [] { return 0u; }; // Those that do something now. The other keys are the game's.
+inline std::atomic<bool> hotkeys{}, renew{};
+inline int hotkey(DWORD vk) {
+    if (!vk) return -1;
+    for (int i = 0; i < kHotkeys; ++i)
+        if (bound[i] == vk) return takes() >> i & 1 ? i : -1;
+    return -1;
+}
+// The player chooses a new key in VISE's menu: the next one that is pressed is only for that.
+inline std::atomic<bool> capturing{};
+inline std::atomic<DWORD> captured{};
+inline std::array<std::atomic<bool>, 256> stale{}; // Down since before.
+inline void capture(bool value) {
+    if (value) {
+        captured = 0;
+        for (int i = 0; i < int(stale.size()); ++i) stale[i] = GetAsyncKeyState(i) < 0;
+    }
+    if (capturing.exchange(value) != value && changed) SetEvent(changed);
+}
+// Whether the hook for the keyboard is needed for them.
+inline void listen_keys(bool value) {
+    if (hotkeys.exchange(value) != value && changed) SetEvent(changed);
+}
 // An app uses a camera: the mouse turns it, because with the phone out the game
 // does not look around by itself. While the cursor is on, only with the right button.
 inline std::atomic<bool> looking{};
@@ -127,26 +157,47 @@ inline int input_code(DWORD scan, bool extended) {
     return 0;
 }
 
+inline int place(DWORD scan, bool extended) {
+    scan &= 0xFF;
+    return int(scan) | (extended && scan != 0x36 ? 256 : 0); // Right Shift is told in two ways.
+}
+
 // Returns true when Android takes the key and nobody else may see it.
 inline bool press(DWORD vk, DWORD scan, bool extended, bool down, bool alt) {
     if (vk >= kept.size()) return false;
     const int code = input_code(scan, extended);
     if (!down) {
+        stale[vk] = false;
         if (!std::exchange(kept[vk], false)) return false; // Pressed before the window was open.
+        hidden[place(scan, extended)] = false;
         if (keys[code].exchange(false)) push(KeyUp, code);
         if (--keeping == 0 && !large && changed) SetEvent(changed);
         return true;
     }
     if (kept[vk]) return true; // Repeats itself. Android does that on its own.
     // Alt+Tab, the Windows key and the PC's own volume keys go on working.
-    if (!large || alt || vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU ||
+    if (alt) return false;
+    if (capturing && vk != VK_LWIN && vk != VK_RWIN && vk != VK_MENU && vk != VK_LMENU && vk != VK_RMENU) {
+        if (stale[vk]) return false; // The one that chose the row in the menu.
+        kept[vk] = hidden[place(scan, extended)] = true;
+        ++keeping;
+        captured = vk;
+        return true;
+    }
+    if (const int key = hotkey(vk); key >= 0) {
+        kept[vk] = hidden[place(scan, extended)] = true;
+        ++keeping;
+        // Leaving the large window works also when the game's scripts stand still.
+        if (large && key == LargeKey) set_large(false);
+        else pressed |= 1u << key;
+        return true;
+    }
+    if (!large || vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU ||
         (vk >= VK_BROWSER_BACK && vk <= VK_LAUNCH_APP2)) return false;
-    if (vk != VK_F12 && vk != VK_F5 && !code) return false;
-    kept[vk] = true;
+    if (!code) return false;
+    kept[vk] = hidden[place(scan, extended)] = true;
     ++keeping;
-    if (vk == VK_F12) set_large(false);
-    else if (vk == VK_F5) push(Microphone, 0);
-    else if (!keys[code].exchange(true)) push(KeyDown, code);
+    if (!keys[code].exchange(true)) push(KeyDown, code);
     return true;
 }
 
@@ -168,6 +219,8 @@ inline bool handle(UINT message, int dx, int dy) {
     }
     switch (message) {
     case WM_MOUSEMOVE:
+        if (turned == 1) dx = std::exchange(dy, dx) * -1;
+        else if (turned == 3) dy = std::exchange(dx, dy) * -1;
         x = std::clamp(x + dx, 0, kWidth - 1);
         y = std::clamp(y + dy, 0, kHeight - 1);
         if (held) push(Move);
@@ -210,14 +263,15 @@ inline LRESULT CALLBACK hook(int code, WPARAM message, LPARAM data) {
 inline LRESULT CALLBACK key_hook(int code, WPARAM message, LPARAM data) {
     if (code == HC_ACTION) {
         const auto& key = *reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
-        if (large && !focused()) set(false);
-        if (press(key.vkCode, key.scanCode, key.flags & LLKHF_EXTENDED, !(key.flags & LLKHF_UP), key.flags & LLKHF_ALTDOWN)) return 1;
+        const bool ours = focused();
+        if (large && !ours) set(false);
+        if ((ours || key.flags & LLKHF_UP) && press(key.vkCode, key.scanCode, key.flags & LLKHF_EXTENDED, !(key.flags & LLKHF_UP), key.flags & LLKHF_ALTDOWN)) return 1;
     }
     return CallNextHookEx(nullptr, code, message, data);
 }
 
 // The mouse hook exists only while the cursor is on or a camera looks around, the other one only while
-// the large window is open or a key of it is still down.
+// the large window is open, a hotkey does something, or a key of them is still down.
 inline void listen() {
     HHOOK installed{}, keyboard{};
     const HANDLE events[]{quit, changed};
@@ -233,10 +287,15 @@ inline void listen() {
             UnhookWindowsHookEx(installed);
             installed = nullptr;
         }
-        if (large && !keyboard) {
+        // Windows quietly removes a hook that once answered too late.
+        if (renew.exchange(false) && keyboard && !large && keeping == 0) {
+            UnhookWindowsHookEx(keyboard);
+            keyboard = nullptr;
+        }
+        if ((large || hotkeys || capturing) && !keyboard) {
             keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, key_hook, GetModuleHandleW(nullptr), 0);
             if (!keyboard) set_large(false);
-        } else if (!large && keyboard && keeping == 0) {
+        } else if (!large && !hotkeys && !capturing && keyboard && keeping == 0) {
             UnhookWindowsHookEx(keyboard);
             keyboard = nullptr;
         }
@@ -277,9 +336,11 @@ inline RawData raw_data{};
 inline RawBuffer raw_buffer{};
 inline void **data_slot{}, **buffer_slot{};
 
-inline bool busy() { return on || large || keeping > 0; }
+inline bool busy() { return on || large || keeping > 0 || hotkeys || capturing; }
 inline void clear(RAWINPUT& input) {
-    if (input.header.dwType == RIM_TYPEKEYBOARD && (large || keeping > 0) && !(input.data.keyboard.Flags & RI_KEY_BREAK)) {
+    // The game can read a press before the hook has seen it.
+    if (const auto& key = input.data.keyboard; input.header.dwType == RIM_TYPEKEYBOARD && !(key.Flags & RI_KEY_BREAK) &&
+        (large || (capturing && key.VKey < stale.size() && !stale[key.VKey]) || hidden[place(key.MakeCode, key.Flags & RI_KEY_E0)] || hotkey(key.VKey) >= 0)) {
         input.data.keyboard.MakeCode = 0;
         input.data.keyboard.VKey = 0xFF; // Windows' own "no key".
         input.data.keyboard.Message = WM_NULL;
@@ -364,6 +425,7 @@ inline void start() {
 }
 inline void stop() {
     set(false);
+    hotkeys = capturing = false;
     if (quit) SetEvent(quit);
     { std::lock_guard guard(lock); stopping = true; }
     wake.notify_all();

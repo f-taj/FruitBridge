@@ -455,7 +455,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
             }
         }
         // Apps close and open a camera again while they turn: wait a moment.
-        if cfg!(unix) && now[0] == 1 {
+        if now[0] == 1 {
             if shared.replace(Instant::now()).is_none() {
                 turn.camera(true);
             }
@@ -480,8 +480,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
                 println!("[Virtual] Wake up: {error}");
             }
             source = Some(pictures(token, &newest));
-            // Only the mod for Linux turns the phone so far.
-            watch = cfg!(unix).then(|| Watch::start(&turn));
+            watch = Some(Watch::start(&turn));
         }
         game.turn(turn.now());
         Ok(input.working())

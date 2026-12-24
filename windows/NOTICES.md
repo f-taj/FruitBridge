@@ -6,7 +6,8 @@ FruitBridge's own code: Copyright (c) 2026 ftaj, GPL-3.0-or-later. The text is i
 |---|---|
 | `plugins/FruitBridge/ffmpeg.exe`: FFmpeg 9.1, the "full" build by Gyan Doshi, unchanged | GPL-3.0. Copyright (c) 2000-2026 the FFmpeg developers. Build and the sources it was made from: https://github.com/GyanD/codexffmpeg/releases/tag/9.1. FFmpeg's source: https://github.com/FFmpeg/FFmpeg/releases/tag/n9.1. SHA-256 of the program: `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf` |
 | `plugins/FruitBridge/tools/scrcpy`: the server and ADB from the official scrcpy 5.1 for Windows, unchanged | scrcpy: Apache-2.0, text in `LICENSE.txt` beside it, https://github.com/Genymobile/scrcpy/releases/tag/v5.1. ADB: The Android Open Source Project, Apache-2.0 and the notices of the Android SDK Platform-Tools |
-| VISE headers in `FruitBridge.asi`, and the phone-folder lifecycle adapted in `scripts/fruitbridge.luau` | MIT, text below. https://github.com/letilav0/VISE |
+| The turning 3D phone in `FruitBridge.asi`, adapted from Pocket-iOS by FaZeBuns, revision `1da299c`, itself a change to LarpCity | GPL-3.0-or-later, the text in `LICENSE`. https://github.com/FaZeBuns and https://github.com/larpcity/larp |
+| VISE headers and the table of its menu's functions in `FruitBridge.asi`, and the phone-folder lifecycle adapted in `scripts/fruitbridge.luau` | MIT, text below. https://github.com/letilav0/VISE |
 
 Not included: VISE, any Google software or Android image, any game or port. `setup-android.ps1` gets Google's files from Google after you accept Google's terms.
 

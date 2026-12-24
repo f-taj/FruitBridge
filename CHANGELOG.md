@@ -40,9 +40,20 @@ Written again to share its code with the Windows version. Both look and work nea
 - Changed: the notice about a shared graphics card and the switch for the cameras are gone.
 - Still there: a USB phone's sound on the PC, the 3D phone that turns sideways, the car radio that goes off for Android, and 10 hotkeys that you can change.
 
-## Next for Windows (not released)
+## 0.2.2 for Windows (experimental)
 
-- Less sound delay, looking around with a camera, the microphone in the background, OpenGL for Minecraft, the software Vulkan, and keyboard, controller and clipboard for a USB phone, as in the Linux version. Not built or tried on Windows yet.
+The same as Linux 0.2.2:
+
+- Less sound delay, the microphone in the background, OpenGL for Minecraft, and software Vulkan for a PC without a driver.
+- A USB phone has sound on the PC, the large window, keyboard, controller and clipboard.
+- **Microphone** in the menu lets you choose which one to use. "Call me" is gone.
+- Landscape apps turn the 3D phone sideways, with Virtual Android and with a USB phone. Adapted from Pocket-iOS by FaZeBuns (GPL-3.0-or-later). A setting returns to the window at the side, which is also used with unknown builds of the game. Key 9 turns Android by hand, a USB phone too. The back camera turns it by itself.
+- The keys can be changed in VISE's menu, by pressing the new one, and in `FruitBridge.ini`. They are Android's only while they do something, and the game does not see them then.
+- Brightness, notifications and Vulkan for games are in VISE's menu too.
+- After a moment in which the PC was too busy, the sound goes back to its usual short delay sooner.
+- If Android fails to start twice in a row, the phone says so and waits until you choose it again.
+- The car's radio goes off when you get in while Android is heard.
+- Fixed: with the game's picture standing still, a camera showed nothing and Android took longer to power off.
 
 ## 0.2.0 for Windows, preview 1 (experimental)
 

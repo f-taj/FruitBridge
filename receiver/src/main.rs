@@ -55,7 +55,6 @@ fn main() -> io::Result<()> {
     let usage = || io::Error::other("FruitBridge is started by its mod");
     let mut args = std::env::args_os().skip(1);
     match args.next() {
-        #[cfg(unix)]
         Some(arg) if arg == "--microphones" => {
             for (name, text) in os::microphones()? {
                 println!("{name}\t{text}");

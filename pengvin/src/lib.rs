@@ -212,7 +212,7 @@ impl App {
             hotkeys::MICROPHONE => emulated && self.on(&self.alive),
             hotkeys::MENU => self.on(&self.visible),
             hotkeys::TOUCH => self.usable(),
-            hotkeys::ROTATE => emulated && self.usable(),
+            hotkeys::ROTATE => self.usable(),
             hotkeys::LARGE => self.usable(),
             _ => self.on(&self.alive),
         }
@@ -254,7 +254,7 @@ impl App {
             "fruitbridge.handset" => *self.phone.lock().unwrap() = Some(handset::reference(value)),
             "fruitbridge.paused" => self.paused.store(value != "0", Relaxed),
             "fruitbridge.around" => self.around.store(value == "1", Relaxed),
-            "fruitbridge.turn" if self.usable() && self.on(&self.emulated) => self.input.send(Kind::Turn, 0, 0),
+            "fruitbridge.turn" if self.usable() => self.input.send(Kind::Turn, 0, 0),
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
             "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.usable()),
             "fruitbridge.media" if self.on(&self.wanted) => {

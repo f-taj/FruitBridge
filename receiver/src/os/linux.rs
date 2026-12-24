@@ -321,12 +321,6 @@ fn only_microphones_are_listed() {
     assert_eq!(sources(list), [("in.usb".into(), "Headset, Mono".into()), ("bare".into(), "bare".into())]);
 }
 
-/// The one that the player picked in the mod's menu, which writes it there.
-fn picked() -> Option<String> {
-    let name = std::fs::read_to_string(home().ok()?.join("microphone")).ok()?;
-    Some(name.trim().to_string()).filter(|name| !name.is_empty())
-}
-
 /// The picked microphone, or the PC's usual one, 16 bit mono.
 pub struct Recorder {
     program: Child,
@@ -341,7 +335,7 @@ impl Recorder {
             let usual = Command::new("pactl").arg("get-default-source").stdin(Stdio::null()).output()?;
             Ok::<_, io::Error>(String::from_utf8_lossy(&usual.stdout).trim().to_string())
         };
-        let name = match picked() {
+        let name = match super::picked() {
             // The sound server would open another one instead, unasked.
             Some(name) if !microphones()?.iter().any(|(other, _)| *other == name) => {
                 return Err(io::Error::other("The picked microphone is not connected"));

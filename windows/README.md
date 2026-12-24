@@ -1,8 +1,8 @@
-# FruitBridge for Windows (experimental preview)
+# FruitBridge for Windows (experimental)
 
 Android on the in-game phone, on Windows. Use your own phone over USB, or an Android 16 with Google Play that runs on your PC.
 
-**This is an early preview.** It has been played in one game folder only, LarpCity 1.4-rc.3 with VISE 0.9.8 on an AMD card. The files use nothing that belongs to one port, so other Windows ports with VISE should work, but nobody has tried them yet. Please say in an [issue](https://github.com/f-taj/FruitBridge/issues) which one you use.
+**This is experimental.** It has been played in one game folder only, LarpCity 1.4-rc.3 with VISE 0.9.8 on an AMD card. The files use nothing that belongs to one port, so other Windows ports with VISE should work, but nobody has tried them yet. Please say in an [issue](https://github.com/f-taj/FruitBridge/issues) which one you use.
 
 [Español](LEEME.md)
 
@@ -40,11 +40,14 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 | **Tab** or **D-pad up** | Back to the menu |
 | **8** | Touch cursor on or off. Left button: touch. Right button: back. Wheel button: home |
 | **Mouse** or **right stick** | While an app uses a camera: look around. With the touch cursor or the large window, hold the right button and move |
-| **F12** | Virtual Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
+| **9** | Turn Android's screen, and back |
+| **F12** | Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |
 | **F5** | PC microphone on or off, for Virtual Android |
 | **3 / 4** | Volume down / up |
 | **5 / 6 / 7** | Previous / play or pause / next |
+
+These keys are Android's only while they do something. Without Android the game gets them. To choose others, open VISE's menu, then **Extensions & Custom Menus → FruitBridge → Keys**: choose a row and press the new key. **Esc** leaves it as it is and **Backspace** leaves it without a key. If another row had that key, the two change places. They are also under `[Keys]` in `plugins\FruitBridge\FruitBridge.ini`.
 
 ## What it does
 
@@ -52,39 +55,42 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 |---|---|---|
 | Picture on the 3D phone, touch, Back and Home | Yes | Yes |
 | Volume and playback keys, also with the phone put away | Yes | Yes |
-| Sound on the PC | Yes | No, it stays on the phone |
-| Large window, keyboard and controller | Yes | No |
+| Sound on the PC | Yes | Yes, from Android 11 on. The phone itself is silent meanwhile |
+| Large window, keyboard and controller | Yes | Yes |
 | Cameras: the back one shares the game's picture, the front one shows your character | Yes | No |
 | PC microphone | Yes | No |
-| Copy and paste with the PC | Yes | No |
+| Copy and paste with the PC | Yes | Yes |
 | Android's notifications in the game | Yes | No |
 | Calls and texts that other VISE mods send to the in-game phone | Yes | No |
 
-**Cameras.** Open any camera or video call app. The back camera shares the game as you see it. With the front one, the game's camera turns to your character and Android moves to the right side of the screen. Leave the app to go back.
+**Landscape apps** turn the 3D phone sideways in the character's hand, with both kinds of Android. If you turn that off in VISE's menu, or with a build of the game other than 1.0.2.1, they open in a window at the side of the screen instead.
 
-**Microphone.** It is always off at the start. While it is on, **MIC ON** stays on the screen, also with the phone put away.
+**Cameras.** Open any camera or video call app. The back camera shares the game as you see it. Android turns sideways for it. With the front one, the game's camera turns to your character and Android moves to the right side of the screen. Leave the app to go back.
 
-**Notifications** show the text of your messages in the game. If you stream, set `Notifications=0` in `plugins\FruitBridge\FruitBridge.ini`. Brightness is there too.
+**Microphone.** It is always off at the start. Choose which one to use with **Microphone** in FruitBridge's menu. If that one is not connected, no other is opened. While it is on, **MIC ON** stays on the screen, also with the phone put away.
 
-**Minecraft and some other games** use OpenGL, because Vulkan can freeze all of Android in the emulator. To try Vulkan, put `GameVulkan=1` under `[Virtual]` in the same file and start Android again (experimental).
+**Notifications** show the text of your messages in the game. If you stream, turn them off in VISE's menu, under **Extensions & Custom Menus → FruitBridge**. Brightness is there too. Both are also in `plugins\FruitBridge\FruitBridge.ini`.
+
+**Minecraft and some other games** use OpenGL, because Vulkan can freeze all of Android in the emulator. To try Vulkan, turn it on in the same menu and start Android again (experimental).
+
+**Car radio.** If Android is heard when you get into a car, the radio goes off once. You can turn it on again.
 
 ## What does not work yet
 
-- The 3D phone does not turn sideways. Landscape apps show small, or use the large window.
+- Sound comes later than the picture: about 0.4 seconds from a touch to its sound in Chrome. Most of it is inside Android. Bluetooth headphones add their own.
 - Copying in Android the very same text that it had before does not reach the PC.
-- The microphone has only been tried with a generated sound, not with a voice in a call.
 - Recording a video inside Android can lose its sound when the PC is busy.
 - Games, calls and protected apps depend on the app.
 
 ## If something goes wrong
 
-- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. On my PC it has not come back since I added the line `LARP_RT_WHOLE=1` to LarpCity's `user.env`, in a little over an hour of play. That is a good sign, not a promise. After such a crash, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
+- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. I do not know yet whether FruitBridge makes it more frequent. While testing 0.2.2 it closed 3 of the first 4 times, about a minute and a half after the start, and then not once in 9 more starts and an hour of play. The line `LARP_RT_WHOLE=1` in LarpCity's `user.env` may help, but these 3 happened with it. After such a crash, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
 - **"Setup required".** A file is missing. Run the installer again, or `setup-android.ps1` for Virtual Android.
 - **"VISE is too old".** Update VISE.
 - **Virtual Android never starts.** See `virtual.log` in `plugins\FruitBridge`, and `emulator.log` in `plugins\FruitBridge\android\home`. Look at them before you share them: they can name your user folder.
 
 ## Privacy
 
-Pictures, sound and touches stay on your PC. Nothing is recorded and FruitBridge sends nothing anywhere. The microphone is opened only between two presses of F5. The cameras film only the game's window, only while an Android app uses them. What you copied on the PC reaches Android only when you press Ctrl + V in the large window. What you copy in Android goes to the PC's clipboard. Android's apps and Google's services follow their own rules.
+Pictures, sound and touches stay on your PC. Nothing is recorded and FruitBridge sends nothing anywhere. The microphone is opened only between two presses of F5. The cameras film only the game's window, only while an Android app uses them. What you copied on the PC reaches Android only when you press Ctrl + V in the large window. What you copy in Android goes to the PC's clipboard only while Android is shown in the game. Android's apps and Google's services follow their own rules.
 
 FruitBridge is independent of the game's developer and publisher, of the ports, VISE and Google. Code: GPL-3.0-or-later. See [NOTICES](NOTICES.md).

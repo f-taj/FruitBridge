@@ -167,6 +167,29 @@ T.test("waits, shows Android, exits cleanly", function()
     vise.events.emit("test.launch") -- Goes straight back to Android.
     T.wait(1000)
     T.equal(#T.events("fruitbridge.screen.open"), 5)
+    -- Landscape: small on the phone, and in a window beside it. The cursor follows.
+    vise.events.emit("fruitbridge.status", {state="live", brightness=75, turn=1, beside=true})
+    vise.events.emit("fruitbridge.cursor", {on=true, x=144, y=256, down=false})
+    for n = 1, 4 do
+        T.fake("MISC::GET_FRAME_COUNT", "i32", 9000 + n)
+        vise.events.emit("fruitbridge.frame", {key="0x0000000000001234", name="fruitbridge_wide_" .. n, w=1024, h=576})
+        T.wait(50)
+    end
+    local small, window, finger = false, false, false
+    local function near(a, b) return math.abs(a - b) < .002 end
+    for _, b in T.calls("GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", "u64,u32,f32,f32,f32,f32") do
+        if near(b[5], 1) and near(b[3], .5) and near(b[4], .5) and near(b[6], (1080 * 690 / 1206) * 576 / 1024 / 1080) then small = true end
+        if near(b[5], .36) and near(b[6], 1920 * .36 * 576 / 1024 / 1080) then window = true end
+        if b[5] < .03 and math.abs(b[3] - (1920 - 1920 * .36 - 13 + 1920 * .36 * .25) / 1920) < .01 and math.abs(b[4] - .5 - .25 * 1920 * .36 * 576 / 1024 / 1080) < .01 then finger = true end
+    end
+    T.equal(small, true)
+    T.equal(window, true)
+    T.equal(finger, true)
+    vise.events.emit("fruitbridge.cursor", {on=false})
+    local turns = #T.events("fruitbridge.turn")
+    T.press("9")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.turn"), turns + 1)
     -- Where the player chooses the keys, the mod tells what was pressed, and the usual ones do nothing.
     local before = #T.events("fruitbridge.media")
     vise.events.emit("fruitbridge.keys", {s="next=N\nmenu=M"})
@@ -177,4 +200,75 @@ T.test("waits, shows Android, exits cleanly", function()
     vise.events.emit("fruitbridge.key", {s="next"})
     T.wait(200)
     T.equal(#T.events("fruitbridge.media"), before + 1)
+    -- Tab is not the menu's any more, but on Windows the controller still opens it.
+    local closed = #T.events("fruitbridge.screen.close")
+    T.press("TAB")
+    T.pad_press("DPAD_UP")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.screen.close"), closed)
+    vise.events.emit("fruitbridge.keys", {s="buttons=script\nmenu=M"})
+    T.press("TAB")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.screen.close"), closed)
+    T.hold("UP")
+    T.pad_press("DPAD_UP")
+    T.wait(100)
+    T.release("UP")
+    T.equal(#T.events("fruitbridge.screen.close"), closed) -- An arrow that a port shows as a controller.
+    T.wait(100)
+    T.pad_press("DPAD_UP")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.screen.close"), closed + 1)
+    -- The list of microphones.
+    vise.events.emit("fruitbridge.microphones.list", {s="System default\nHeadset", picked=1})
+    T.press("DOWN")
+    T.wait(100)
+    T.press("DOWN")
+    T.wait(100)
+    T.press("ENTER")
+    T.wait(100)
+    T.press("DOWN")
+    T.wait(100)
+    T.press("ENTER")
+    T.wait(100)
+    local picks = T.events("fruitbridge.microphone.pick")
+    T.equal(#picks, 1)
+    T.equal(picks[1].payload.s, "2")
+    -- The USB phone has the large window too.
+    T.press("UP")
+    T.wait(100)
+    T.press("UP")
+    T.wait(100)
+    T.press("ENTER")
+    T.wait(100)
+    local larges = #T.events("fruitbridge.large.toggle")
+    vise.events.emit("fruitbridge.key", {s="large"})
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.large.toggle"), larges + 1)
+    -- On a 3D phone that turns, the picture lies on its side and fills it, without a window.
+    vise.events.emit("fruitbridge.status", {state="live", brightness=75, turn=1, beside=false})
+    vise.events.emit("fruitbridge.large", {on=false})
+    vise.events.emit("fruitbridge.cursor", {on=true, x=144, y=256, down=false})
+    for n = 1, 4 do
+        T.fake("MISC::GET_FRAME_COUNT", "i32", 12000 + n)
+        vise.events.emit("fruitbridge.frame", {key="0x0000000000001234", name="fruitbridge_android_" .. n, w=576, h=1024})
+        T.wait(50)
+    end
+    local full, side, point = false, false, false
+    local drawn = T.calls("GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", "u64,u32,f32,f32,f32,f32")
+    for i, b in drawn do
+        if i > #drawn - 25 then -- Only the last ones are kept.
+            if near(b[5], 1) and near(b[6], 1) then full = true end
+            if near(b[5], .36) then side = true end
+            if b[5] < .06 and math.abs(b[3] - .25) < .02 and math.abs(b[4] - .25) < .02 then point = true end
+        end
+    end
+    T.equal(full, true)
+    T.equal(side, false)
+    T.equal(point, true)
+    -- A USB phone turns by hand too.
+    local by_hand = #T.events("fruitbridge.turn")
+    vise.events.emit("fruitbridge.key", {s="rotate"})
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.turn"), by_hand + 1)
 end)

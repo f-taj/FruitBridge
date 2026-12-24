@@ -7,7 +7,7 @@ place. Three layers:
 |---|---|---|
 | Receiver: brings Android's pictures and sound, sends touches and keys, starts and ends Android | `receiver/` | Everything. The parts that differ between Windows and Linux are in `receiver/src/os/` |
 | Script: phone app, menu, hints, touch cursor, camera for the front view | `windows/scripts/fruitbridge.luau` | Everything with VISE, on Windows and Linux |
-| Plugin for Windows: keys, mouse, controller, window, pictures | `windows/plugin/` | Every game folder on Windows with VISE. It uses no address of a game or of its runner |
+| Plugin for Windows: keys, mouse, controller, window, pictures | `windows/plugin/` | Every game folder on Windows with VISE. It uses no address of a runner. Only the turning phone knows one build of the game, and does nothing with others |
 | Mod for PengVIn: the same, through PengVIn's mod SDK | `pengvin/` | PengVIn only |
 
 The plugin and the receiver meet at a small, fixed border: one picture of 576x1024
@@ -31,10 +31,11 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 ## State
 
 - **PengVIn (Linux):** everything in the README, tried in the game.
-- **Windows:** preview 1 is released. What the receiver and the script learned since then (sound taken inside
-  Android, the microphone in the background, OpenGL for some games, software Vulkan, a USB phone's sound,
-  keyboard and clipboard, looking around) compiles for Windows as far as Rust checks it, but has **not been built, packaged or run there**.
-- Only on PengVIn: the turning 3D phone, key 9, hotkeys that can be changed, and the car radio.
+- **Windows:** 0.2.2 is released. It has everything that the Linux version 0.2.2 has. The 3D phone turns
+  through VISE's own hooks (`windows/plugin/handset.hpp`, the same as `pengvin/src/handset.rs`).
+- Not tried on Windows yet: a PC without a Vulkan driver.
+- The plugin for Windows decides which keys are Android's (`takes`, as in `pengvin/src/lib.rs`). Its settings are in
+  `FruitBridge.ini`, and its page in VISE's own menu (`windows/plugin/menu.hpp`) changes them.
 
 ## A new game folder on Linux
 

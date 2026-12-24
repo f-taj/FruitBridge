@@ -12,6 +12,8 @@ set_target_properties(FruitBridge PROPERTIES SUFFIX ".asi")
 # Offline test: a stand-in VISE, receiver and host. No game or phone.
 add_library(vise_core SHARED tests/fake_core.cpp)
 set_target_properties(vise_core PROPERTIES EXCLUDE_FROM_ALL ON)
+add_library(vise-menu MODULE tests/fake_menu.cpp)
+set_target_properties(vise-menu PROPERTIES SUFFIX ".asi")
 add_executable(fake_receiver tests/fake_receiver.cpp)
 add_executable(plugin_test tests/plugin_test.cpp)
 target_link_libraries(plugin_test PRIVATE vise_core)

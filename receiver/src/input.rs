@@ -41,7 +41,7 @@ pub enum Touch {
 
 /// An Android that can be touched.
 pub trait Android: Send + 'static {
-    /// The size of its picture. A landscape one sits in the middle of the screen.
+    /// The size of its picture.
     fn size(&self) -> (i32, i32);
     fn touch(&mut self, touch: Touch, x: i32, y: i32) -> io::Result<()>;
     fn press(&mut self, button: Button) -> io::Result<()>;
@@ -85,31 +85,18 @@ impl Message {
     }
 }
 
-/// Where the mod turns the phone, a landscape picture lies on its side and fills
-/// it. Elsewhere it keeps its shape, in the middle of the upright one.
-pub const ON_ITS_SIDE: bool = cfg!(unix);
-
-fn point(size: (i32, i32), x: i32, y: i32, down: bool) -> Option<(i32, i32)> {
-    place(size, x, y, down, ON_ITS_SIDE)
-}
-
-/// From the upright picture to Android's own. A finger that is already down may
-/// leave a landscape one: it stays at the edge.
-fn place((width, height): (i32, i32), x: i32, y: i32, down: bool, on_its_side: bool) -> Option<(i32, i32)> {
+/// From the upright picture to Android's own. A landscape one lies on its side in it
+/// and fills it.
+fn place((width, height): (i32, i32), x: i32, y: i32) -> Option<(i32, i32)> {
     let (across, tall) = (WIDTH as i32, HEIGHT as i32);
     if width <= 0 || height <= 0 || !(0..across).contains(&x) || !(0..tall).contains(&y) {
         return None;
     }
-    if on_its_side && width > height {
+    if width > height {
         // Its left edge is at the top.
         return Some((y * width / tall, (across - 1 - x) * height / across));
     }
-    let shown = if width > height { (across * height / width / 2 * 2).max(2) } else { tall };
-    let y = y - (tall - shown) / 2;
-    if !down && !(0..shown).contains(&y) {
-        return None;
-    }
-    Some((x * width / across, y.clamp(0, shown - 1) * height / shown))
+    Some((x * width / across, y * height / tall))
 }
 
 /// Remembers what is pressed, so it is always let go.
@@ -143,7 +130,7 @@ impl<A: Android> Hands<A> {
     fn take(&mut self, Packet { kind, x, y }: Packet) -> io::Result<()> {
         let button = match kind {
             1 => {
-                if let Some((x, y)) = point(self.android.size(), x, y, false) {
+                if let Some((x, y)) = place(self.android.size(), x, y) {
                     self.lift()?;
                     self.android.touch(Touch::Down, x, y)?;
                     self.finger = Some((x, y));
@@ -151,7 +138,7 @@ impl<A: Android> Hands<A> {
                 return Ok(());
             }
             2 | 3 if self.finger.is_some() => {
-                let to = point(self.android.size(), x, y, true);
+                let to = place(self.android.size(), x, y);
                 if kind == 3 {
                     self.finger = to.or(self.finger);
                     return self.lift();
@@ -269,18 +256,12 @@ impl Drop for Input {
 
 #[test]
 fn touches_follow_the_picture() {
-    assert_eq!(place((464, 1024), 288, 512, false, false), Some((232, 512)));
-    assert_eq!(place((464, 1024), 575, 1023, false, false), Some((463, 1023)));
-    // Landscape: 576x260 in the middle, from row 382.
-    assert_eq!(place((1024, 464), 288, 512, false, false), Some((512, 232)));
-    assert_eq!(place((1024, 464), 288, 381, false, false), None);
-    assert_eq!(place((1024, 464), 288, 381, true, false), Some((512, 0)));
-    assert_eq!(place((1024, 464), 0, 900, true, false), Some((0, 462)));
-    assert_eq!(place((0, 0), 5, 5, false, false), None);
+    assert_eq!(place((464, 1024), 288, 512), Some((232, 512)));
+    assert_eq!(place((464, 1024), 575, 1023), Some((463, 1023)));
+    assert_eq!((place((464, 1024), 576, 5), place((464, 1024), 5, -1), place((0, 0), 5, 5)), (None, None, None));
     // On its side: the left edge at the top, the top at the right.
-    assert_eq!(place((1024, 464), 575, 0, false, true), Some((0, 0)));
-    assert_eq!(place((1024, 464), 0, 1023, false, true), Some((1023, 463)));
-    assert_eq!(place((464, 1024), 575, 1023, false, true), Some((463, 1023)));
+    assert_eq!(place((1024, 464), 575, 0), Some((0, 0)));
+    assert_eq!(place((1024, 464), 0, 1023), Some((1023, 463)));
 }
 
 #[test]

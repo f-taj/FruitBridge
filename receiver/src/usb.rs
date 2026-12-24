@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::h264::{self, VIDEO_SIZE};
-use crate::input::{ON_ITS_SIDE, Android, Button, Input, Touch};
+use crate::input::{Android, Button, Input, Touch};
 use crate::inner;
 use crate::os::{self, Game};
 use crate::pad::Pad;
@@ -70,7 +70,7 @@ fn session(game: &Game) -> io::Result<()> {
     let result = pictures::show(game, &mut screen, &newest, |picture| Some(picture), |visible| {
         looked.store(visible, Ordering::Relaxed);
         let size = VIDEO_SIZE.load(Ordering::Acquire);
-        game.turn(u8::from(ON_ITS_SIDE && size >> 16 > size & 0xffff));
+        game.turn(u8::from(size >> 16 > size & 0xffff));
         Ok(input.working() && decoder.working() && phone.working())
     });
     // The sockets first: they end the threads that wait for them.
@@ -278,13 +278,9 @@ struct Decoder {
 impl Decoder {
     fn start(video: TcpStream, newest: &Newest) -> io::Result<Self> {
         // The in-game screen is wider than most phones: an upright picture fills
-        // it. For a landscape one see `ON_ITS_SIDE`.
+        // it. A landscape one lies on its side, and fills it too.
         let (w, h) = (pictures::WIDTH, pictures::HEIGHT);
-        let fit = if ON_ITS_SIDE {
-            format!("scale=w='if(gt(iw,ih),{h},{w})':h='if(gt(iw,ih),{w},{h})',format=rgba,transpose=clock:passthrough=portrait")
-        } else {
-            format!("scale=w={w}:h='if(gt(iw,ih),2*trunc({w}*ih/iw/2),{h})',pad={w}:{h}:0:(oh-ih)/2:black,format=rgba")
-        };
+        let fit = format!("scale=w='if(gt(iw,ih),{h},{w})':h='if(gt(iw,ih),{w},{h})',format=rgba,transpose=clock:passthrough=portrait");
         let mut command = Command::new(os::FFMPEG);
         let mut ffmpeg = os::quiet(&mut command)
             .args(["-hide_banner", "-loglevel", "warning", "-nostdin", "-flags", "low_delay", "-threads", "1"])
@@ -448,6 +444,11 @@ impl<W: Write + Send + 'static> Android for Control<W> {
         self.to.write_all(&message)
     }
 
+    /// The phone's own lock for its screen stays as the player has it.
+    fn turn(&mut self) {
+        let _ = self.to.write_all(&[11]);
+    }
+
     fn key(&mut self, code: u32, down: bool) -> io::Result<()> {
         let Some(&key) = KEYS.get(code.wrapping_sub(1) as usize).filter(|&&key| key != 0) else { return Ok(()) };
         self.meta = if down { self.meta | held(code) } else { self.meta & !(held(code) & 0x60f0) };
@@ -483,6 +484,9 @@ fn messages_have_scrcpys_layout() {
     control.press(Button::VolumeUp).unwrap();
     assert_eq!(control.to[..14], [0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!((control.to.len(), control.to[15]), (28, 1));
+    control.to.clear();
+    control.turn();
+    assert_eq!(control.to, [11]);
     control.to.clear();
     // Both shifts and A: the letter stays a capital one until the second is up.
     for (code, down) in [(42, true), (54, true), (42, false), (30, true), (54, false), (30, false), (84, true), (0, true), (500, true)] {
