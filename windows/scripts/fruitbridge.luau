@@ -20,17 +20,42 @@ local options = {
 }
 local selected = 1
 local provider = nil -- Kept while the phone is stowed. Android goes on running.
-local hints = {
-    "Tab / D-pad up   Mode menu",
-    "8   Toggle touch cursor", -- Longer once the mod can turn Android: see "fruitbridge.status".
-    "F12   Large window, plays with your controls",
-    "Mouse   Left: touch, right: back, wheel: home",
-    "3   Volume down     4   Volume up",
-    "5 Previous   6 Play/pause   7 Next",
-    "F5   Microphone on or off",
-    "Ctrl+V   Paste from the PC",
-}
-local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
+-- The usual keys. Where the player can change them, the mod tells which ones they are
+-- and when one is pressed: see "fruitbridge.keys". The script then reads none itself.
+local keys = {menu="Tab / D-pad up", large="F12", touch="8", rotate="9", microphone="F5",
+    volume_down="3", volume_up="4", previous="5", play_pause="6", next="7"}
+local mediaKeys = {"volume_down", "volume_up", "previous", "play_pause", "next"}
+local told = nil -- Those the mod has told about since the last frame.
+local canTurn = false
+local hints
+local function writeHints()
+    local k = keys
+    hints = {
+        k.menu .. "   Mode menu",
+        k.touch .. if canTurn then "   Touch cursor     " .. k.rotate .. "   Rotate Android" else "   Toggle touch cursor",
+        k.large .. "   Large window, plays with your controls",
+        "Mouse   Left: touch, right: back, wheel: home",
+        k.volume_down .. "   Volume down     " .. k.volume_up .. "   Volume up",
+        k.previous .. " Previous   " .. k.play_pause .. " Play/pause   " .. k.next .. " Next",
+        k.microphone .. "   Microphone on or off",
+        "Ctrl+V   Paste from the PC",
+    }
+end
+writeHints()
+vise.events.on("fruitbridge.keys", function(p)
+    if type(p) ~= "table" or type(p.s) ~= "string" then return end
+    told = told or {}
+    if p.s == keys.all then return end
+    keys.all = p.s
+    for name, key in string.gmatch(p.s, "([%w_]+)=([^\n]*)") do keys[name] = if key == "" then "-" else key end
+    writeHints()
+end)
+vise.events.on("fruitbridge.key", function(p)
+    if type(p) == "table" and type(p.s) == "string" then
+        told = told or {}
+        told[p.s] = true
+    end
+end)
 local function invoke(name, signature, ...)
     local ok, value = pcall(vise.native.call, name, signature, ...)
     if ok then return value end
@@ -93,7 +118,7 @@ vise.events.on("fruitbridge.status", function(p)
         session.brightness = tonumber(p.brightness) or 75
         -- Android's quarter turns, where the mod can tell. Beside: in a small window, as the 3D phone does not turn.
         session.turn, session.beside = tonumber(p.turn) or 0, p.beside == true
-        if p.turn ~= nil then hints[2] = "8   Touch cursor     9   Rotate Android" end
+        if p.turn ~= nil and not canTurn then canTurn = true; writeHints() end
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
@@ -167,6 +192,7 @@ local function send(what, text)
 end
 -- What the game's own phone gets from other scripts, Virtual Android gets too.
 local mirrored = {} -- The game has shown these already.
+local paused = nil
 local ringing = nil -- Seconds until the call that the user asked for.
 vise.events.on("vise.phone.sms_received", function(p)
     if provider ~= "virtual" or type(p) ~= "table" or type(p.body) ~= "string" then return end
@@ -497,9 +523,9 @@ local function drawLarge(s)
         x, y, width, height = filmPlace(w, 1080)
         if wide then height = width * 576 / 1024; y = (1080 - height) / 2 end
     end
-    local hint, hx, hy = "F12 / hold L3+R3   Close", x + width + 24, y + height - 24
+    local hint, hx, hy = keys.large .. " / hold L3+R3   Close", x + width + 24, y + height - 24
     if wide then hx, hy = x, y + height + 12 end
-    if wide and not s.large then hint = "9   Rotate" end
+    if wide and not s.large then hint = keys.rotate .. "   Rotate" end
     if film then hint, hx, hy = "Leave the camera app to close", x, y + height + 18 end
     if not s.picture.key then
         -- The mod draws all of it: what a script draws can be missing for a frame, and would blink.
@@ -552,7 +578,7 @@ local function draw(s, dt)
             Draw.text(text[1], left, 340, {size=37, face="bold", color=ink, max_width=width})
             Draw.text(text[2], left, 419, {size=23, color=muted, max_width=width})
             Draw.text(text[3], left, 455, {size=23, color=muted, max_width=width})
-            Draw.text("Tab / D-pad up   Mode menu", left, 960, {size=22, color=muted, max_width=width})
+            Draw.text(hints[1], left, 960, {size=22, color=muted, max_width=width})
         end
     end)
     vise.native.call(set, "i32->", default)
@@ -565,7 +591,19 @@ end
 vise.on_tick(function(dt)
     if not vise.native.available() or not vise.gameui.available() then return end
     local flags = invoke("0x720E1FEEB8C2F549", "->i32")
-    if flags == nil or flags > 0 then
+    local resting = flags == nil or flags > 0
+    if resting ~= paused then
+        paused = resting
+        vise.events.emit("fruitbridge.paused", {s=if resting then "1" else "0"})
+    end
+    -- What was pressed since the last frame. Nothing waits for a later one.
+    local pushed = told
+    if told then told = {} end
+    local function hit(name)
+        if pushed then return pushed[name] == true end
+        return vise.input.just_pressed(keys[name])
+    end
+    if resting then
         if session then close("pause menu") end
         return
     end
@@ -583,7 +621,7 @@ vise.on_tick(function(dt)
     end
     live.age += dt
     if live.age > 2 then live.lens, live.mic = 0, 0 end
-    if provider == "virtual" and vise.input.just_pressed("F5") then vise.events.emit("fruitbridge.microphone", {}) end
+    if provider == "virtual" and hit("microphone") then vise.events.emit("fruitbridge.microphone", {}) end
     if live.mic > 0 and not session then
         Draw.begin_frame(dt)
         pcall(drawMicrophone)
@@ -598,8 +636,8 @@ vise.on_tick(function(dt)
     end
     -- In the large window they are typed into Android. PengVIn's VISE sees them all the same.
     if provider and not (session and session.large) then
-        for key, name in mediaKeys do
-            if vise.input.just_pressed(key) then vise.events.emit("fruitbridge.media", {key=name}) end
+        for _, name in mediaKeys do
+            if hit(name) then vise.events.emit("fruitbridge.media", {key=name}) end
         end
     end
     local opened = phone.app_poll(tile)
@@ -633,13 +671,13 @@ vise.on_tick(function(dt)
         end
     end
     if s.attached and s.showing then
-        if pressed.menu then
+        if if pushed then hit("menu") and not s.large else pressed.menu then
             menu(s)
-        elseif not s.large and vise.input.just_pressed("8") then
+        elseif not s.large and hit("touch") then
             vise.events.emit("fruitbridge.touch.toggle", {})
-        elseif provider == "virtual" and not s.large and vise.input.just_pressed("9") then
+        elseif provider == "virtual" and not s.large and hit("rotate") then
             vise.events.emit("fruitbridge.turn", {})
-        elseif provider == "virtual" and vise.input.just_pressed("F12") then
+        elseif provider == "virtual" and hit("large") then
             vise.events.emit("fruitbridge.large.toggle", {})
         end
     elseif s.attached then

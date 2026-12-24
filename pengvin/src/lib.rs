@@ -6,6 +6,7 @@
 //! keyboard and controller, and gives the game's picture to Android's cameras.
 mod film;
 mod handset;
+mod hotkeys;
 mod keys;
 #[path = "../../receiver/src/meeting.rs"]
 mod meeting;
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use hotkeys::Hotkeys;
 use meeting::{HEIGHT, SIZE, WIDTH, slots::Slots};
 use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE};
 use pengvin_mod::overlay::Overlay;
@@ -101,6 +103,11 @@ pub struct App {
     buttons: AtomicU8,
     /// Presses that the game never saw: it must not see their ends either.
     kept: [AtomicBool; 256],
+    /// Those of them that Android got.
+    typed: [AtomicBool; 256],
+    hotkeys: Hotkeys,
+    /// The game's pause menu is open, or the script does not run: all keys are the game's.
+    paused: AtomicBool,
     pad: Mutex<[i32; 7]>,
     told: Mutex<Told>,
 }
@@ -110,6 +117,7 @@ struct Told {
     status: Option<(u8, u32, u8, bool)>,
     cursor: Option<(bool, i32, i32, bool)>,
     large: bool,
+    keys: Option<Instant>,
 }
 
 static APP: OnceLock<App> = OnceLock::new();
@@ -132,8 +140,8 @@ impl App {
         }
         *self.pad.lock().unwrap() = [0; 7];
         self.input.send(Kind::PadOff, 0, 0);
-        for (vk, kept) in self.kept.iter().enumerate() {
-            if self.on(kept) && !matches!(vk, 0x7B | 0x74) && let Some(code) = keys::code(vk as u8) {
+        for (vk, typed) in self.typed.iter().enumerate() {
+            if typed.swap(false, Relaxed) && let Some(code) = keys::code(vk as u8) {
                 self.input.send(Kind::KeyUp, code.into(), 0);
             }
         }
@@ -183,6 +191,24 @@ impl App {
         self.on(&self.visible) && self.state.load(Relaxed) == LIVE && self.host.input().window_focused()
     }
 
+    /// Whether one of the player's hotkeys does something now. If not, its key is the game's.
+    fn takes(&self, hotkey: usize) -> bool {
+        if self.on(&self.paused) || !self.on(&self.wanted) || !self.host.input().window_focused() {
+            return false;
+        }
+        let emulated = self.on(&self.emulated);
+        if self.on(&self.large) {
+            return matches!(hotkey, hotkeys::LARGE | hotkeys::MICROPHONE);
+        }
+        match hotkey {
+            hotkeys::MICROPHONE => emulated,
+            hotkeys::MENU => self.on(&self.visible),
+            hotkeys::TOUCH => self.usable(),
+            hotkeys::ROTATE | hotkeys::LARGE => emulated && self.usable(),
+            _ => true,
+        }
+    }
+
     fn event(&self, name: &str, json: &str) {
         // Every payload of ours holds one text: after the first `:"`.
         let value = json.split_once(":\"").map_or("", |(_, rest)| rest.split('"').next().unwrap_or(""));
@@ -216,6 +242,7 @@ impl App {
                 }
             }
             "fruitbridge.handset" => *self.phone.lock().unwrap() = Some(handset::reference(value)),
+            "fruitbridge.paused" => self.paused.store(value != "0", Relaxed),
             "fruitbridge.around" => self.around.store(value == "1", Relaxed),
             "fruitbridge.turn" if self.usable() && self.on(&self.emulated) => self.input.send(Kind::Turn, 0, 0),
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
@@ -284,7 +311,17 @@ impl App {
         if self.on(&self.cursor) && !self.usable() {
             self.set_cursor(false);
         }
+        for (hotkey, name) in self.hotkeys.take() {
+            if self.takes(hotkey) {
+                emit(c"fruitbridge.key", &format!(r#"{{"s":"{name}"}}"#));
+            }
+        }
         let mut told = self.told.lock().unwrap();
+        // Again and again: the script may start later, and the player may change them.
+        if told.keys.is_none_or(|at| at.elapsed() > Duration::from_secs(1)) {
+            told.keys = Some(Instant::now());
+            emit(c"fruitbridge.keys", &format!(r#"{{"s":"{}"}}"#, self.hotkeys.list(self.host)));
+        }
         let cursor = (self.on(&self.cursor), self.x.load(Relaxed), self.y.load(Relaxed), self.on(&self.held));
         if told.cursor.is_none_or(|old| old != cursor && (old.0 || cursor.0)) {
             told.cursor = Some(cursor);
@@ -577,6 +614,9 @@ impl NativeMod for FruitBridge {
             y: AtomicI32::new(HEIGHT as i32 / 2),
             buttons: AtomicU8::new(0),
             kept: [const { AtomicBool::new(false) }; 256],
+            typed: [const { AtomicBool::new(false) }; 256],
+            hotkeys: Hotkeys::default(),
+            paused: AtomicBool::new(true),
             pad: Mutex::default(),
             told: Mutex::default(),
         };
@@ -617,6 +657,7 @@ impl NativeMod for FruitBridge {
             Ok(hook) => self.turning.lock().unwrap().hook = Some(hook),
             Err(why) => host.log(LogLevel::Warn, &format!("FruitBridge: the 3D phone cannot turn, {why}; landscape apps use a window")),
         }
+        self.app.hotkeys.register(host)?;
         self.bridge.register_bridge();
         Ok(())
     }
@@ -642,31 +683,31 @@ impl NativeMod for FruitBridge {
         }
     }
 
-    fn on_key(&self, vk: u8, down: bool, _: u16, _: u8) -> bool {
+    fn on_key(&self, vk: u8, down: bool, _: u16, modifiers: u8) -> bool {
         let app = self.app;
-        let kept = &app.kept[usize::from(vk)];
+        let at = usize::from(vk);
+        let (kept, typed) = (&app.kept[at], &app.typed[at]);
         if !down {
-            let ours = kept.swap(false, Relaxed);
-            if ours && app.on(&app.large) && !matches!(vk, 0x7B | 0x74) && let Some(code) = keys::code(vk) {
+            if typed.swap(false, Relaxed) && let Some(code) = keys::code(vk) {
                 app.input.send(Kind::KeyUp, code.into(), 0);
             }
-            return ours;
+            return kept.swap(false, Relaxed);
         }
         if app.on(kept) {
             return true; // Repeats itself. Android does that on its own.
         }
+        // PengVIn tells about a hotkey by itself. Here it is only kept from the game.
+        if app.hotkeys.find(app.host, vk, modifiers).is_some_and(|hotkey| app.takes(hotkey)) {
+            kept.store(true, Relaxed);
+            return true;
+        }
         if !app.on(&app.large) {
             return false;
         }
-        let code = keys::code(vk);
-        if code.is_none() {
-            return false;
-        }
+        let Some(code) = keys::code(vk) else { return false };
         kept.store(true, Relaxed);
-        match vk {
-            0x7B | 0x74 => {} // F12 and F5: the script sees every key, and does it.
-            _ => app.input.send(Kind::KeyDown, code.unwrap().into(), 0),
-        }
+        typed.store(true, Relaxed);
+        app.input.send(Kind::KeyDown, code.into(), 0);
         true
     }
 
