@@ -25,7 +25,8 @@ local hints = {
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
     "5 Previous   6 Play/pause   7 Next",
-    "F5   Microphone on or off     Ctrl+V   Paste from the PC",
+    "F5   Microphone on or off",
+    "Ctrl+V   Paste from the PC",
 }
 local mediaKeys = {["3"]="volume_down", ["4"]="volume_up", ["5"]="previous", ["6"]="play_pause", ["7"]="next"}
 local function invoke(name, signature, ...)
