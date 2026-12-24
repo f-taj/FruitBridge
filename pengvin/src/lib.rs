@@ -5,6 +5,7 @@
 //! functions: it paints Android's picture on the phone, lets Android have the mouse,
 //! keyboard and controller, and gives the game's picture to Android's cameras.
 mod film;
+mod handset;
 mod keys;
 #[path = "../../receiver/src/meeting.rs"]
 mod meeting;
@@ -65,8 +66,13 @@ pub struct App {
     ready: Mutex<(Vec<u8>, bool)>,
     painter: Mutex<Painter>,
     refused: AtomicBool,
-    /// The newest picture for the game's own screen, and its number.
-    sharp: Mutex<(Vec<u8>, u32)>,
+    /// The newest picture for the game's own screen, its number, and Android's turn in it.
+    sharp: Mutex<(Vec<u8>, u32, u8)>,
+    /// The phone in the character's hand, as the script last named it.
+    phone: Mutex<Option<Option<[u64; 2]>>>,
+    /// The player wants the 3D phone to turn, and it does.
+    may_turn: AtomicBool,
+    turned: AtomicBool,
     /// Where the script wants that one: left, top, width and height
     /// on a screen 1080 high, how wide that screen is, and where the hint goes. Then the hint.
     place: Mutex<([f32; 7], String)>,
@@ -91,7 +97,7 @@ pub struct App {
 
 #[derive(Default)]
 struct Told {
-    status: Option<(u8, u32)>,
+    status: Option<(u8, u32, u8, bool)>,
     cursor: Option<(bool, i32, i32, bool)>,
     large: bool,
 }
@@ -148,9 +154,19 @@ impl App {
         }
     }
 
+    /// Android's quarter turns: 1 to the left, 3 to the right.
+    fn turn(&self) -> u8 {
+        if self.on(&self.visible) && self.state.load(Relaxed) == LIVE { self.screen.turned() } else { 0 }
+    }
+
+    /// Landscape, and the 3D phone does not turn: a small window shows it.
+    fn beside(&self) -> bool {
+        self.turn() & 1 == 1 && !self.on(&self.turned)
+    }
+
     /// Android is on the game's own screen too: large, or beside what a camera films.
     fn own_window(&self) -> bool {
-        self.on(&self.large) || self.lens.load(Relaxed) != 0
+        self.on(&self.large) || self.lens.load(Relaxed) != 0 || self.beside()
     }
 
     fn usable(&self) -> bool {
@@ -189,6 +205,8 @@ impl App {
                     *self.place.lock().unwrap() = (place, hint.into());
                 }
             }
+            "fruitbridge.handset" => *self.phone.lock().unwrap() = Some(handset::reference(value)),
+            "fruitbridge.turn" if self.usable() && self.on(&self.emulated) => self.input.send(Kind::Turn, 0, 0),
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
             "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.on(&self.emulated) && self.usable()),
             "fruitbridge.media" if self.on(&self.wanted) => {
@@ -274,9 +292,9 @@ impl App {
             return;
         }
         let state = self.state.load(Relaxed);
-        let status = (state, self.brightness.load(Relaxed));
+        let status = (state, self.brightness.load(Relaxed), self.turn(), self.beside());
         if told.status.replace(status) != Some(status) {
-            emit(c"fruitbridge.status", &format!(r#"{{"state":"{}","brightness":{}}}"#, STATES[usize::from(state)], status.1));
+            emit(c"fruitbridge.status", &format!(r#"{{"state":"{}","brightness":{},"turn":{},"beside":{}}}"#, STATES[usize::from(state)], status.1, status.2, status.3));
         }
         drop(told);
         let Ok(mut ready) = self.ready.try_lock() else { return };
@@ -300,6 +318,7 @@ impl App {
         let (mut last, mut seen, mut raw, mut work) = (0, Instant::now(), vec![0; SIZE], vec![0; SIZE]);
         let (mut tone, mut plain, mut have, mut sharp) = (Tone::default(), Tone::default(), false, false);
         let (fit, mut fitted, mut painted, mut pointed) = (Fit::default(), Vec::new(), Vec::new(), None);
+        let (mut lies, mut wide) = (0, Vec::new());
         plain.set(100, true);
         while !self.on(&self.quit) {
             let visible = self.on(&self.visible) && !self.on(&self.switching);
@@ -316,12 +335,18 @@ impl App {
                 (have, seen) = (true, Instant::now());
             }
             let own = self.own_window();
-            if own && have && (new || !sharp) {
+            let turn = self.turn();
+            if own && have && (new || !sharp || turn != lies) {
+                lies = turn;
                 plain.convert(&raw, &mut work, WIDTH);
+                if turn & 1 == 1 {
+                    paint::upright(&work, &mut wide, turn == 3);
+                    std::mem::swap(&mut work, &mut wide);
+                }
                 let mut to = self.sharp.lock().unwrap();
                 std::mem::swap(&mut to.0, &mut work);
                 work.resize(SIZE, 0);
-                to.1 = to.1.wrapping_add(1).max(1);
+                (to.1, to.2) = (to.1.wrapping_add(1).max(1), turn);
             }
             sharp = own && have;
             let cursor = (self.on(&self.cursor) && !own).then(|| (self.x.load(Relaxed), self.y.load(Relaxed), self.on(&self.held)));
@@ -369,7 +394,8 @@ struct FruitBridge {
     app: &'static App,
     film: Mutex<film::Film>,
     /// The picture on the game's own screen: PengVIn's number for it, and ours.
-    canvas: Mutex<(Option<u32>, u32)>,
+    canvas: Mutex<(Option<u32>, u32, u8)>,
+    turning: Mutex<Turning>,
     threads: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -379,7 +405,53 @@ unsafe extern "C" fn change_brightness(_: usize, _: pengvin_mod::config::ConfigI
     }
 }
 
+/// The movement of the 3D phone.
+#[derive(Default)]
+struct Turning {
+    hook: Option<u64>,
+    moved: Option<Instant>,
+    /// From -1 to 1, a quarter turn each way.
+    at: f32,
+    told: bool,
+}
+
+unsafe extern "C" fn change_turning(_: usize, _: pengvin_mod::config::ConfigId, on: bool) {
+    if let Some(app) = APP.get() {
+        app.may_turn.store(on, Relaxed);
+    }
+}
+
 impl FruitBridge {
+    /// The 3D phone turns like Android. Where that cannot be, a small window opens.
+    fn turn_phone(&self) {
+        let app = self.app;
+        let mut turning = self.turning.lock().unwrap();
+        if turning.hook.is_none() {
+            return;
+        }
+        let named = app.phone.lock().unwrap().take();
+        if let Some(reference) = named
+            && !handset::track(app.host, reference)
+            && reference.is_some()
+        {
+            app.host.log(LogLevel::Warn, "FruitBridge: 3D phone not found; landscape apps use a window");
+        }
+        let usable = app.on(&app.visible) && app.on(&app.may_turn) && handset::tracked();
+        app.turned.store(usable, Relaxed);
+        let goal = match app.turn() {
+            1 if usable => 1.0,
+            3 if usable => -1.0,
+            _ => 0.0,
+        };
+        let now = Instant::now();
+        let step = turning.moved.replace(now).map_or(0.0, |at| (now - at).as_secs_f32().min(0.1)) / 0.26;
+        turning.at += (goal - turning.at).clamp(-step, step);
+        handset::set_turn(turning.at);
+        if handset::turned() > 0 && !std::mem::replace(&mut turning.told, true) {
+            app.host.log(LogLevel::Info, "FruitBridge: 3D phone turned sideways");
+        }
+    }
+
     /// Android on the game's own screen.
     fn draw_window(&self, surface: &Overlay) {
         let app = self.app;
@@ -391,24 +463,34 @@ impl FruitBridge {
         let (x, y) = (x * unit + left, y * unit + top);
         let (w, h) = (w * unit, h * unit);
         if !app.own_window() || !app.on(&app.visible) || app.state.load(Relaxed) != LIVE || w <= 0.0 {
-            if let (Some(id), _) = std::mem::take(&mut *canvas) {
+            if let (Some(id), ..) = std::mem::take(&mut *canvas) {
                 surface.canvas_destroy(id);
             }
             return;
         }
         if let Ok(sharp) = app.sharp.try_lock() && sharp.1 != canvas.1 && sharp.0.len() == SIZE {
-            canvas.0 = canvas.0.or_else(|| surface.canvas_create(WIDTH as u32, HEIGHT as u32));
-            if canvas.0.is_some_and(|id| surface.canvas_update(id, &sharp.0, WIDTH as u32 * 4)) {
-                canvas.1 = sharp.1;
+            if (canvas.2 ^ sharp.2) & 1 == 1 && let Some(old) = canvas.0.take() {
+                surface.canvas_destroy(old);
+            }
+            let (across, down) = if sharp.2 & 1 == 1 { (HEIGHT, WIDTH) } else { (WIDTH, HEIGHT) };
+            canvas.0 = canvas.0.or_else(|| surface.canvas_create(across as u32, down as u32));
+            if canvas.0.is_some_and(|id| surface.canvas_update(id, &sharp.0, across as u32 * 4)) {
+                (canvas.1, canvas.2) = (sharp.1, sharp.2);
             }
         }
-        let (Some(id), 1..) = *canvas else { return };
+        let (Some(id), 1.., _) = *canvas else { return };
         let edge = 8.0 * unit;
         surface.rect(x - edge, y - edge, w + 2.0 * edge, h + 2.0 * edge, [0.04, 0.05, 0.04, 1.0], 14.0 * unit);
         surface.canvas_draw(id, x, y, w, h, [1.0; 4]);
         surface.text(hint_x * unit + left, hint_y * unit + top, &hint, surface.text_scale(20.0 / 1080.0), [1.0; 4], 0);
         if app.on(&app.cursor) {
-            let (cx, cy) = (x + w * app.x.load(Relaxed) as f32 / WIDTH as f32, y + h * app.y.load(Relaxed) as f32 / HEIGHT as f32);
+            let (across, down) = (app.x.load(Relaxed) as f32 / WIDTH as f32, app.y.load(Relaxed) as f32 / HEIGHT as f32);
+            let (across, down) = match canvas.2 {
+                1 => (down, 1.0 - across),
+                3 => (1.0 - down, across),
+                _ => (across, down),
+            };
+            let (cx, cy) = (x + w * across, y + h * down);
             let (radius, colour) = if app.on(&app.held) { (12.0, [1.0, 0.8, 0.24, 1.0]) } else { (8.8, [0.78, 0.78, 0.78, 0.85]) };
             surface.circle(cx, cy, (radius + 3.0) * unit, [0.0, 0.0, 0.0, 0.8], 0.0);
             surface.circle(cx, cy, radius * unit, colour, 0.0);
@@ -457,6 +539,9 @@ impl NativeMod for FruitBridge {
             painter: Mutex::default(),
             refused: AtomicBool::new(false),
             sharp: Mutex::default(),
+            phone: Mutex::default(),
+            may_turn: AtomicBool::new(true),
+            turned: AtomicBool::new(false),
             place: Mutex::default(),
             microphone: Mutex::default(),
             lens: AtomicU8::new(0),
@@ -476,7 +561,7 @@ impl NativeMod for FruitBridge {
         let app = APP.get().unwrap();
         let bridge = ViseBridgeMod::build(host, "fruitbridge", Some(vise_plugin_init), Some(vise_plugin_shutdown), Some("scripts"), None);
         let threads = vec![thread::spawn(|| APP.get().unwrap().read()), thread::spawn(move || receiver::supervise(host, APP.get().unwrap()))];
-        Ok(Self { bridge, app, film: Mutex::default(), canvas: Mutex::default(), threads: Mutex::new(threads) })
+        Ok(Self { bridge, app, film: Mutex::default(), canvas: Mutex::default(), turning: Mutex::default(), threads: Mutex::new(threads) })
     }
 
     fn register(&self, host: Host) -> Result<(), String> {
@@ -489,6 +574,18 @@ impl NativeMod for FruitBridge {
         ) {
             self.app.brightness.store(config.get_int(id).clamp(20, 100) as u32, Relaxed);
         }
+        if let Some(id) = config.register_bool(
+            "turn_handset",
+            "Turn the 3D phone for landscape apps",
+            "Turn the phone sideways in your character's hand when Android is in landscape. Off uses a small window.",
+            true, Some(change_turning), 0,
+        ) {
+            self.app.may_turn.store(config.get_bool(id), Relaxed);
+        }
+        match handset::install(host) {
+            Ok(hook) => self.turning.lock().unwrap().hook = Some(hook),
+            Err(why) => host.log(LogLevel::Warn, &format!("FruitBridge: the 3D phone cannot turn, {why}; landscape apps use a window")),
+        }
         self.bridge.register_bridge();
         Ok(())
     }
@@ -498,6 +595,7 @@ impl NativeMod for FruitBridge {
         if app.on(&app.large) {
             app.host.input().block_title(BLOCK_KEYBOARD | BLOCK_MOUSE | BLOCK_ALL_PAD);
         }
+        self.turn_phone();
         self.film.lock().unwrap().tick(app.host, app.lens.load(Relaxed), &app.camera);
     }
 
@@ -549,6 +647,12 @@ impl NativeMod for FruitBridge {
             }
             return false;
         }
+        // The cursor lives in the upright picture, but moves as the player sees it.
+        let (dx, dy) = match app.turn() {
+            1 => (-dy, dx),
+            3 => (dy, -dx),
+            _ => (dx, dy),
+        };
         let limit = |at: &AtomicI32, by: i32, size: usize| {
             let new = at.load(Relaxed).saturating_add(by).clamp(0, size as i32 - 1);
             at.store(new, Relaxed);
@@ -574,6 +678,9 @@ impl NativeMod for FruitBridge {
     }
 
     fn shutdown(&self) {
+        if let Some(hook) = self.turning.lock().unwrap().hook.take() {
+            handset::remove(self.app.host, hook);
+        }
         self.app.event("shutdown", "");
         self.app.quit.store(true, Relaxed);
         for thread in self.threads.lock().unwrap().drain(..) {

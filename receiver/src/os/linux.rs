@@ -127,6 +127,11 @@ impl Game {
         true
     }
 
+    /// The mod turns the phone in the character's hand like Android.
+    pub fn turn(&self, turn: u8) {
+        self.screen.turn(turn);
+    }
+
     /// Brings the mod short texts, each as one line of our output.
     pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
         Some(|text: &str| {

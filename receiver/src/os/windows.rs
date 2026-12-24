@@ -122,6 +122,9 @@ impl Game {
         unsafe { WaitForSingleObject(self.visible.0, wait.as_millis() as u32) == 0 }
     }
 
+    /// The mod for Windows does not turn the phone yet.
+    pub fn turn(&self, _: u8) {}
+
     /// Brings the mod short texts. Without a mod that takes them, nothing happens.
     pub fn teller(&self) -> Option<impl Fn(&str) + Send + 'static> {
         let slot = format!(r"\\.\mailslot\FruitBridge_Notes_{}", self.pid);

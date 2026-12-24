@@ -16,6 +16,7 @@ use crate::camera::Cameras;
 use crate::grpc::{self, Client, Subscription};
 use crate::input::{Android, Button, Input, Message, Touch};
 use crate::mic::Mic;
+use crate::turn::{Turn, Watch};
 use crate::notes::{self, Notes};
 use crate::os::{self, Family, Game};
 use crate::pad::Pad;
@@ -57,6 +58,7 @@ struct Control {
     client: Client,
     pad: Pad,
     mic: Option<Arc<Mic>>,
+    turn: Arc<Turn>,
     token: String,
     adb: PathBuf,
     /// Counts the calls, so that only the newest is ended.
@@ -159,6 +161,10 @@ impl Android for Control {
         if let Some(mic) = &self.mic {
             mic.toggle(self.adb.clone());
         }
+    }
+
+    fn turn(&mut self) {
+        self.turn.flip();
     }
 
     fn message(&mut self, message: Message) {
@@ -379,7 +385,9 @@ pub fn run(game: &Game, sdk: &Path, home: &Path) -> io::Result<()> {
 fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras: Option<&Cameras>, mic: Option<Arc<Mic>>) -> io::Result<()> {
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
+    let turn = Turn::new(adb.clone());
     let input = Input::start(game, Control {
+        turn: Arc::clone(&turn),
         client: Client::connect(GRPC_PORT, token)?,
         pad: Pad::new(adb.clone()),
         mic: mic.clone(),
@@ -388,6 +396,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         calls: Arc::default(),
         caller: String::new(),
     })?;
+    crate::mic::forget(&adb);
     let _notes = game.teller().map(|tell| Notes::start(adb, tell));
     // What is copied in Android can be pasted on the PC. The first is old.
     let mut first = true;
@@ -400,7 +409,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     let _sound = sound::start(GRPC_PORT, token.into());
     let mut client = Client::connect(GRPC_PORT, token)?;
     let newest = Newest::default();
-    let mut source = None;
+    let (mut source, mut watch) = (None, None);
     // The mod turns the game's camera and shows when the microphone is on. It is
     // told again and again, so that nothing stays on after this program.
     let tell = game.teller();
@@ -426,14 +435,17 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         }
         // Android goes on running with the phone put away, but costs no pictures.
         if !visible {
-            source = None;
+            (source, watch) = (None, None);
             newest.clear();
         } else if source.is_none() {
             if let Err(error) = client.call("sendKey", &key_event("WakeUp")) {
                 println!("[Virtual] Wake up: {error}");
             }
             source = Some(pictures(token, &newest));
+            // Only the mod for Linux turns the phone so far.
+            watch = cfg!(unix).then(|| Watch::start(&turn));
         }
+        game.turn(turn.now());
         Ok(input.working())
     })
 }

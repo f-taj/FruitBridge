@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::h264::{self, VIDEO_SIZE};
-use crate::input::{Android, Button, Input, Touch};
+use crate::input::{ON_ITS_SIDE, Android, Button, Input, Touch};
 use crate::os::{self, Game};
 use crate::pictures::{self, Newest, SIZE};
 use crate::{pause, stopping};
@@ -46,6 +46,8 @@ fn session(game: &Game) -> io::Result<()> {
     let decoder = Decoder::start(phone.video.try_clone()?, &newest)?;
     let input = Input::start(game, Control(phone.control.try_clone()?))?;
     let result = pictures::show(game, &mut screen, &newest, |picture| Some(picture), |_| {
+        let size = VIDEO_SIZE.load(Ordering::Acquire);
+        game.turn(u8::from(ON_ITS_SIDE && size >> 16 > size & 0xffff));
         Ok(input.working() && decoder.working() && phone.working())
     });
     // The sockets first: they end the threads that wait for them.
@@ -191,9 +193,13 @@ struct Decoder {
 impl Decoder {
     fn start(video: TcpStream, newest: &Newest) -> io::Result<Self> {
         // The in-game screen is wider than most phones: an upright picture fills
-        // it, a landscape one keeps its shape.
+        // it. For a landscape one see `ON_ITS_SIDE`.
         let (w, h) = (pictures::WIDTH, pictures::HEIGHT);
-        let fit = format!("scale=w={w}:h='if(gt(iw,ih),2*trunc({w}*ih/iw/2),{h})',pad={w}:{h}:0:(oh-ih)/2:black,format=rgba");
+        let fit = if ON_ITS_SIDE {
+            format!("scale=w='if(gt(iw,ih),{h},{w})':h='if(gt(iw,ih),{w},{h})',format=rgba,transpose=clock:passthrough=portrait")
+        } else {
+            format!("scale=w={w}:h='if(gt(iw,ih),2*trunc({w}*ih/iw/2),{h})',pad={w}:{h}:0:(oh-ih)/2:black,format=rgba")
+        };
         let mut command = Command::new(os::FFMPEG);
         let mut ffmpeg = os::quiet(&mut command)
             .args(["-hide_banner", "-loglevel", "warning", "-nostdin", "-flags", "low_delay", "-threads", "1"])

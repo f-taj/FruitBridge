@@ -22,7 +22,7 @@ local selected = 1
 local provider = nil -- Kept while the phone is stowed. Android goes on running.
 local hints = {
     "Tab / D-pad up   Mode menu",
-    "8   Toggle touch cursor",
+    "8   Toggle touch cursor", -- Longer once the mod can turn Android: see "fruitbridge.status".
     "F12   Large window, plays with your controls",
     "Mouse   Left: touch, right: back, wheel: home",
     "3   Volume down     4   Volume up",
@@ -91,6 +91,9 @@ vise.events.on("fruitbridge.status", function(p)
     if session and type(p) == "table" then
         session.state = p.state
         session.brightness = tonumber(p.brightness) or 75
+        -- Android's quarter turns, where the mod can tell. Beside: in a small window, as the 3D phone does not turn.
+        session.turn, session.beside = tonumber(p.turn) or 0, p.beside == true
+        if p.turn ~= nil then hints[2] = "8   Touch cursor     9   Rotate Android" end
         vise.log("FruitBridge: " .. tostring(p.state))
     end
 end)
@@ -355,6 +358,7 @@ local function close(reason)
     endFilm()
     if not s then return end
     if s.showing then vise.events.emit("fruitbridge.screen.close", {}) end
+    if s.attached then vise.events.emit("fruitbridge.handset", {s=""}) end
     if s.stats.time > 1 then report(s) end
     if s.target then
         if s.attached and vise.native.handle_valid(s.entity) then
@@ -423,12 +427,23 @@ end
 -- or beside the picture that a camera films.
 local function drawLarge(s)
     local w = screenSize()
+    local wide = s.turn == 1 or s.turn == 3
     if film then film.shift = filmShift(w, 1080) end
     local height = 1000
     local width = height * s.picture.width / s.picture.height
     local x, y = (w - width) / 2, 30
-    if film then x, y, width, height = filmPlace(w, 1080) end
+    if wide then
+        width = if s.large then math.min(w * .9, 1080 * .92 * 1024 / 576) else w * .36
+        height = width * 576 / 1024
+        x, y = if s.large then (w - width) / 2 else w - width - 13, (1080 - height) / 2
+    end
+    if film then
+        x, y, width, height = filmPlace(w, 1080)
+        if wide then height = width * 576 / 1024; y = (1080 - height) / 2 end
+    end
     local hint, hx, hy = "F12 / hold L3+R3   Close", x + width + 24, y + height - 24
+    if wide then hx, hy = x, y + height + 12 end
+    if wide and not s.large then hint = "9   Rotate" end
     if film then hint, hx, hy = "Leave the camera app to close", x, y + height + 18 end
     if not s.picture.key then
         -- The mod draws all of it: what a script draws can be missing for a frame, and would blink.
@@ -485,7 +500,7 @@ local function draw(s, dt)
         end
     end)
     vise.native.call(set, "i32->", default)
-    if ok and (s.large or film) and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
+    if ok and (s.large or film or s.beside) and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
     if ok and live.mic > 0 then pcall(drawMicrophone) end
     Draw.end_frame()
     return ok
@@ -566,6 +581,8 @@ vise.on_tick(function(dt)
             menu(s)
         elseif not s.large and vise.input.just_pressed("8") then
             vise.events.emit("fruitbridge.touch.toggle", {})
+        elseif provider == "virtual" and not s.large and vise.input.just_pressed("9") then
+            vise.events.emit("fruitbridge.turn", {})
         elseif provider == "virtual" and vise.input.just_pressed("F12") then
             vise.events.emit("fruitbridge.large.toggle", {})
         end
@@ -604,6 +621,10 @@ vise.on_tick(function(dt)
     if s.frames == 3 then
         if invoke("0x8322B5196D98C143", "h,i32,i32->i32", s.entity, 0, s.target) == nil then close("attach unavailable"); return end
         s.attached = true
+        -- The mod turns this very phone when Android is in landscape.
+        if type(s.entity) == "string" then
+            vise.events.emit("fruitbridge.handset", {s=(string.gsub(s.entity, ".", function(c) return string.format("%02x", string.byte(c)) end))})
+        end
         vise.log("FruitBridge: on the handset")
     end
     local n = s.stats

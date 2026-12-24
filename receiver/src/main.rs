@@ -14,6 +14,7 @@ mod os;
 mod pad;
 mod pictures;
 mod sound;
+mod turn;
 mod usb;
 
 use std::io;

@@ -77,6 +77,15 @@ pub mod slots {
             self.word(2).load(Ordering::Acquire) != 0
         }
 
+        /// Android's quarter turns. At 1 and 3 the picture lies on its side.
+        pub fn turn(&self, turn: u8) {
+            self.word(3).store(turn.into(), Ordering::Release);
+        }
+
+        pub fn turned(&self) -> u8 {
+            self.word(3).load(Ordering::Acquire) as u8 & 3
+        }
+
         /// Only one thread of one program may do this.
         pub fn publish(&self, picture: &[u8]) {
             assert_eq!(picture.len(), self.size);

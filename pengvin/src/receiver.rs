@@ -39,6 +39,7 @@ pub enum Kind {
     TextPart,
     TextEnd,
     Microphone,
+    Turn,
 }
 
 #[derive(Default)]

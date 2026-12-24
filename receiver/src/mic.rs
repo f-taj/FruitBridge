@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -96,6 +96,7 @@ impl Mic {
         let worker = thread::spawn(move || {
             let result = Recorder::open().and_then(|recorder| {
                 state.store(ON, Ordering::Relaxed);
+                let _calls = Calls::start(adb.clone());
                 let _repair = Repair::start(adb);
                 listen(recorder, &waiting, &state, &ended)
             });
@@ -236,4 +237,75 @@ impl Drop for Repair {
             let _ = worker.join();
         }
     }
+}
+
+/// Lets a call go on when the player leaves its app. Android silences an app a
+/// few seconds after that, a browser above all, and freezes it later. Only while
+/// the microphone is on, which the game always shows, and undone with it.
+struct Calls {
+    stop: Arc<AtomicBool>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl Calls {
+    fn start(adb: PathBuf) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let over = Arc::clone(&stop);
+        let worker = thread::spawn(move || {
+            let run = |line: &str| shell(&adb, line).output().map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default();
+            // How long an app keeps what it may do in front: four hours.
+            run("settings put global app_ops_constants top_state_settle_time=14400000,fg_service_state_settle_time=14400000,bg_state_settle_time=14400000");
+            let mut kept = Vec::new();
+            while !over.load(Ordering::Relaxed) {
+                for app in recording(&run("dumpsys audio")) {
+                    if !kept.contains(&app) {
+                        run(&format!("cmd activity set-foreground-service-delegate --user 0 {app} start"));
+                        kept.push(app);
+                    }
+                }
+                thread::park_timeout(Duration::from_secs(2));
+            }
+            for app in kept {
+                run(&format!("cmd activity set-foreground-service-delegate --user 0 {app} stop"));
+            }
+            run(FORGET);
+        });
+        Self { stop, worker: Some(worker) }
+    }
+}
+
+impl Drop for Calls {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
+            let _ = worker.join();
+        }
+    }
+}
+
+const FORGET: &str = "settings delete global app_ops_constants";
+
+/// Undoes what a session that ended suddenly has left in Android.
+pub fn forget(adb: &Path) {
+    let _ = shell(adb, FORGET).stdout(Stdio::null()).spawn().map(|mut child| thread::spawn(move || child.wait()));
+}
+
+/// The apps that record now, from `dumpsys audio`.
+fn recording(list: &str) -> Vec<String> {
+    let Some((_, list)) = list.split_once("RecordActivityMonitor") else { return Vec::new() };
+    list.lines()
+        .filter(|line| line.contains("source client="))
+        .filter_map(|line| line.split_once(" pack:")?.1.split_whitespace().next())
+        .filter(|app| app.contains('.') && app.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_'))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn only_apps_that_record_are_kept() {
+    let line = |app: &str| format!(" session:9 -- source client=MIC, dev=MIC -- uid:10150 -- patch:18 -- pack:{app} -- format client=x\n");
+    let list = format!("{}\nRecordActivityMonitor dump time: 1\n{}{}{}", line("too.early"), line("com.android.chrome"), line("a.b;reboot"), line("root"));
+    assert_eq!(recording(&list), ["com.android.chrome"]);
+    assert!(recording("nothing").is_empty());
 }

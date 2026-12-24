@@ -118,6 +118,17 @@ impl Fit {
     }
 }
 
+/// Stands a landscape picture up: in the phone's picture it lies on its side.
+pub fn upright(from: &[u8], to: &mut Vec<u8>, right: bool) {
+    to.resize(from.len(), 255);
+    for (v, line) in to.chunks_exact_mut(HEIGHT * 4).enumerate() {
+        for (u, point) in line.chunks_exact_mut(4).enumerate() {
+            let (x, y) = if right { (v, HEIGHT - 1 - u) } else { (WIDTH - 1 - v, u) };
+            point.copy_from_slice(&from[(y * WIDTH + x) * 4..][..4]);
+        }
+    }
+}
+
 /// The touch cursor at a point of Android's screen, as the script draws it on Windows.
 pub fn cursor(picture: &mut [u8], x: i32, y: i32, down: bool) {
     let (x, y) = (x * W as i32 / WIDTH as i32, y * H as i32 / HEIGHT as i32);
@@ -155,4 +166,15 @@ fn the_script_has_the_same_marks() {
     let numbers: Vec<u8> = line.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect();
     assert_eq!(numbers, COLOURS.iter().flat_map(|c| [c[0], c[1], c[2], 1]).collect::<Vec<_>>());
     assert!(script.contains(&format!("local WIDTH, HEIGHT = {W}, {H}")));
+}
+
+#[test]
+fn a_landscape_picture_stands_up() {
+    let from: Vec<u8> = (0..WIDTH * HEIGHT).flat_map(|i| [(i % WIDTH / 4) as u8, (i / WIDTH / 8) as u8, 0, 255]).collect();
+    let mut to = Vec::new();
+    // To the left: its left edge was at the top, its top at the right.
+    upright(&from, &mut to, false);
+    assert_eq!((&to[..2], &to[(HEIGHT - 1) * 4..][..2]), (&[143, 0][..], &[143, 127][..]));
+    upright(&from, &mut to, true);
+    assert_eq!((&to[..2], &to[(HEIGHT - 1) * 4..][..2]), (&[0, 127][..], &[0, 0][..]));
 }

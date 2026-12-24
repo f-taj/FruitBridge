@@ -57,6 +57,8 @@ pub trait Android: Send + 'static {
     fn message(&mut self, _message: Message) {}
     /// Turns the microphone on or off.
     fn microphone(&mut self) {}
+    /// Turns the screen by hand.
+    fn turn(&mut self) {}
 }
 
 #[derive(Debug, PartialEq)]
@@ -83,12 +85,24 @@ impl Message {
     }
 }
 
+/// Where the mod turns the phone, a landscape picture lies on its side and fills
+/// it. Elsewhere it keeps its shape, in the middle of the upright one.
+pub const ON_ITS_SIDE: bool = cfg!(unix);
+
+fn point(size: (i32, i32), x: i32, y: i32, down: bool) -> Option<(i32, i32)> {
+    place(size, x, y, down, ON_ITS_SIDE)
+}
+
 /// From the upright picture to Android's own. A finger that is already down may
 /// leave a landscape one: it stays at the edge.
-fn point((width, height): (i32, i32), x: i32, y: i32, down: bool) -> Option<(i32, i32)> {
+fn place((width, height): (i32, i32), x: i32, y: i32, down: bool, on_its_side: bool) -> Option<(i32, i32)> {
     let (across, tall) = (WIDTH as i32, HEIGHT as i32);
     if width <= 0 || height <= 0 || !(0..across).contains(&x) || !(0..tall).contains(&y) {
         return None;
+    }
+    if on_its_side && width > height {
+        // Its left edge is at the top.
+        return Some((y * width / tall, (across - 1 - x) * height / across));
     }
     let shown = if width > height { (across * height / width / 2 * 2).max(2) } else { tall };
     let y = y - (tall - shown) / 2;
@@ -189,6 +203,11 @@ impl<A: Android> Hands<A> {
                 self.android.microphone();
                 return Ok(());
             }
+            19 => {
+                self.lift()?;
+                self.android.turn();
+                return Ok(());
+            }
             4 => Button::Back,
             5 => Button::Home,
             7 => Button::VolumeUp,
@@ -250,14 +269,18 @@ impl Drop for Input {
 
 #[test]
 fn touches_follow_the_picture() {
-    assert_eq!(point((464, 1024), 288, 512, false), Some((232, 512)));
-    assert_eq!(point((464, 1024), 575, 1023, false), Some((463, 1023)));
+    assert_eq!(place((464, 1024), 288, 512, false, false), Some((232, 512)));
+    assert_eq!(place((464, 1024), 575, 1023, false, false), Some((463, 1023)));
     // Landscape: 576x260 in the middle, from row 382.
-    assert_eq!(point((1024, 464), 288, 512, false), Some((512, 232)));
-    assert_eq!(point((1024, 464), 288, 381, false), None);
-    assert_eq!(point((1024, 464), 288, 381, true), Some((512, 0)));
-    assert_eq!(point((1024, 464), 0, 900, true), Some((0, 462)));
-    assert_eq!(point((0, 0), 5, 5, false), None);
+    assert_eq!(place((1024, 464), 288, 512, false, false), Some((512, 232)));
+    assert_eq!(place((1024, 464), 288, 381, false, false), None);
+    assert_eq!(place((1024, 464), 288, 381, true, false), Some((512, 0)));
+    assert_eq!(place((1024, 464), 0, 900, true, false), Some((0, 462)));
+    assert_eq!(place((0, 0), 5, 5, false, false), None);
+    // On its side: the left edge at the top, the top at the right.
+    assert_eq!(place((1024, 464), 575, 0, false, true), Some((0, 0)));
+    assert_eq!(place((1024, 464), 0, 1023, false, true), Some((1023, 463)));
+    assert_eq!(place((464, 1024), 575, 1023, false, true), Some((463, 1023)));
 }
 
 #[test]
