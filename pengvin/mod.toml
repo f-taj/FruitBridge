@@ -1,0 +1,7 @@
+name = "FruitBridge"
+version = "0.2.0"
+author = "ftaj"
+library = "libfruitbridge.so"
+requires = ["vise"]
+network = true
+description = "Use Android inside iFruit: your own phone on USB, or Virtual Android on this PC. For Virtual Android run setup-android.sh once, from this mod's folder."
