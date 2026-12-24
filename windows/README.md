@@ -39,6 +39,7 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 | **Up / Down, Enter** | Choose in the FruitBridge menu |
 | **Tab** or **D-pad up** | Back to the menu |
 | **8** | Touch cursor on or off. Left button: touch. Right button: back. Wheel button: home |
+| **Mouse** or **right stick** | While an app uses a camera: look around. With the touch cursor or the large window, hold the right button and move |
 | **F12** | Virtual Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |
 | **F5** | PC microphone on or off, for Virtual Android |

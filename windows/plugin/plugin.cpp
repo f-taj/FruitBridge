@@ -27,12 +27,13 @@ constexpr uint32_t kWidth = 576, kHeight = 1024, kBytes = kWidth * kHeight * 4;
 constexpr unsigned kRing = 8;
 
 const vise_host_api_v1* host;
-vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle, large_handle, pad_handle, text_handle, mic_handle;
+vise_handle_t tick_handle, open_handle, close_handle, touch_handle, media_handle, large_handle, pad_handle, text_handle, mic_handle, around_handle;
 static_assert(touch::kWidth == 576 && touch::kHeight == 1024); // The picture's size.
 vise_gameui_api_v1 ui;
 HANDLE quit;
 HANDLE notes = INVALID_HANDLE_VALUE; // Android's notifications arrive here.
 std::atomic<bool> filming{}; // An app uses the front camera: Android is drawn on the game's own screen.
+std::atomic<bool> around{}; // The back one goes around the character: the same.
 std::thread receiver_thread, reader_thread;
 std::filesystem::path folder;
 
@@ -141,6 +142,7 @@ void supervise() {
             let_go = true;
             WaitForSingleObject(quit, 100); // Until the reader has noticed.
             switching = filming = false;
+            touch::look(false);
             retry = alive ? 0 : GetTickCount64() + (emulator ? 10000 : 3000);
         }
         switching = false;
@@ -262,7 +264,7 @@ void read() {
         if (changed) std::memcpy(raw.data(), shared.view + kHeader, kBytes);
         ReleaseMutex(shared.mutex);
         const auto now = GetTickCount64();
-        if (const bool other = tone.set(brightness, touch::large || filming); changed || (other && last)) {
+        if (const bool other = tone.set(brightness, touch::large || filming || around); changed || (other && last)) {
             if (changed) { last = head[3]; seen = now; }
             tone.convert(raw.data(), work.data());
             {
@@ -306,6 +308,7 @@ void hear() {
         // Which camera and whether the microphone is in use, again and again while one is.
         if (text[0] == 1 && size == 3 && text[1] >= '0' && text[1] <= '2' && text[2] >= '0' && text[2] <= '3') {
             filming = text[1] == '2'; // The back one shares the game as it is.
+            touch::look(visible && text[1] != '0');
             emit("fruitbridge.live", std::format("{{\"lens\":{},\"mic\":{}}}", text[1], text[2]));
             continue;
         }
@@ -318,6 +321,8 @@ void hear() {
 
 void VISE_CALL tick(void*, double) {
     hear();
+    if (const int x = touch::look_x.exchange(0), y = touch::look_y.exchange(0); x || y)
+        emit("fruitbridge.look", std::format("{{\"x\":{},\"y\":{}}}", x, y));
     if (static bool once; !once) {
         once = true;
         log(VISE_LOG_INFO, std::format("FruitBridge: mouse readers filtered: {}", touch::filter()));
@@ -377,6 +382,7 @@ void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
 }
 void VISE_CALL closed(void*, vise_str_view_t, vise_str_view_t) {
     visible = false;
+    touch::look(false);
     ResetEvent(shown_event);
     touch::set(false);
 }
@@ -394,6 +400,10 @@ void VISE_CALL enlarged(void*, vise_str_view_t, vise_str_view_t) {
 }
 
 // Seven numbers in one text, only when something changed.
+void VISE_CALL turned(void*, vise_str_view_t, vise_str_view_t json) {
+    around = json.data && std::string_view(json.data, json.len).find("\"1\"") != std::string_view::npos;
+}
+
 void VISE_CALL padded(void*, vise_str_view_t, vise_str_view_t json) {
     if (!json.data) return;
     const std::string text(json.data, json.len);
@@ -462,7 +472,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     constexpr vise_str_view_t open{"fruitbridge.screen.open", 23}, close{"fruitbridge.screen.close", 24},
         toggle{"fruitbridge.touch.toggle", 24}, keys{"fruitbridge.media", 17},
         window{"fruitbridge.large.toggle", 24}, controller{"fruitbridge.pad", 15},
-        text{"fruitbridge.text", 16}, microphone{"fruitbridge.microphone", 22};
+        text{"fruitbridge.text", 16}, microphone{"fruitbridge.microphone", 22}, circle{"fruitbridge.around", 18};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, open, opened, nullptr, &open_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, close, closed, nullptr, &close_handle);
@@ -472,6 +482,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, controller, padded, nullptr, &pad_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, text, texted, nullptr, &text_handle);
     if (status == VISE_OK) status = host->subscribe_event(host->ctx, microphone, listened, nullptr, &mic_handle);
+    if (status == VISE_OK) status = host->subscribe_event(host->ctx, circle, turned, nullptr, &around_handle);
     quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     notes = CreateMailslotW(std::format(L"\\\\.\\mailslot\\FruitBridge_Notes_{}", GetCurrentProcessId()).c_str(), 1024, 0, nullptr);
     shown_event = CreateEventW(nullptr, TRUE, FALSE, std::format(L"Local\\FruitBridge_Visible_{}", GetCurrentProcessId()).c_str());
@@ -499,6 +510,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unsubscribe_event(host->ctx, pad_handle);
     host->unsubscribe_event(host->ctx, text_handle);
     host->unsubscribe_event(host->ctx, mic_handle);
+    host->unsubscribe_event(host->ctx, around_handle);
     stop();
     if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
         HMODULE self{};

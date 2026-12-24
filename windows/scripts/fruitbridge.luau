@@ -249,6 +249,7 @@ local function endFilm()
     local f = film
     film = nil
     if not f then return end
+    if f.lens == 1 then vise.events.emit("fruitbridge.around", {s="0"}) end
     if f.look and vise.native.handle_valid(f.ped) then invoke("TASK::TASK_CLEAR_LOOK_AT", "h->", f.ped) end
     if f.hidden and vise.native.handle_valid(f.hidden) then invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", f.hidden, true) end
     if f.cam then
@@ -270,28 +271,73 @@ local function filmShift(w, h, wide)
     local x = math.min((w - across) / 2, free - across)
     return (w / 2 - (x + across / 2)) / (h / 2)
 end
--- Only for the front camera. The back one shares the game as it is.
+-- With the phone out the game does not look around: the way of the mouse comes from
+-- the plugin, and only while an app uses a camera.
+local mouse = {x=0, y=0}
+vise.events.on("fruitbridge.look", function(p)
+    if type(p) ~= "table" then return end
+    mouse.x += math.clamp(tonumber(p.x) or 0, -400, 400)
+    mouse.y += math.clamp(tonumber(p.y) or 0, -400, 400)
+end)
+-- To the right and down, in radians. The right stick does it too, unless it is Android's.
+local function turned(s, dt)
+    local x, y = mouse.x * .0022, mouse.y * .0022
+    mouse.x, mouse.y = 0, 0
+    if not s.large and vise.input.pad_connected() then
+        x += vise.input.pad_axis("RX") * dt * 2
+        y -= vise.input.pad_axis("RY") * dt * 1.5
+    end
+    return x, y
+end
+-- How much of the way from one point to another is free, for the camera.
+local function free(ped, kinds, from, to)
+    local ok, ray = pcall(vise.native.call, "SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32",
+        from[1], from[2], from[3], to[1], to[2], to[3], kinds, ped, 4)
+    if not ok or not ray or ray == 0 then return 1 end
+    local hit, at, normal, entity = buffer.create(16), buffer.create(32), buffer.create(32), buffer.create(32)
+    local done, status = pcall(vise.native.call, "SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->i32", ray, hit, at, normal, entity, false)
+    if not done or status ~= 2 or buffer.readi32(hit, 0) == 0 then return 1 end
+    local way, whole = 0, 0
+    for i = 1, 3 do
+        way += (buffer.readf32(at, i * 4 - 4) - from[i])^2
+        whole += (to[i] - from[i])^2
+    end
+    return math.clamp(math.sqrt(way / whole) - .06, .12, 1)
+end
+-- The front camera films the character. The back one shares the game as it is,
+-- until the player looks around: the game holds its own camera at the phone, so
+-- this one goes around the character instead, as the game's does without a phone.
+local wish = 0
 local function updateFilm(s, lens, dt)
-    if lens ~= 2 then endFilm(); return end
+    if film and film.lens ~= lens then endFilm() end
+    if lens == 0 then wish = 0; return end
+    local x, y = turned(s, dt)
+    if lens == 1 and not film then
+        wish = math.max(0, wish - dt * .03) + math.abs(x) + math.abs(y)
+        if wish < .08 then return end
+        wish = 0
+    end
     local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
     if not ped or not vise.native.handle_valid(ped) then endFilm(); return end
     local rx, ry, rz = vector("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
-    local x, y, z = facePosition(ped)
+    local hx, hy, hz = facePosition(ped)
     local fx, fy = vector("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ped)
     local length = if fx then math.sqrt(fx*fx + fy*fy) else 0
-    if not x or not rx or length < .1 then endFilm(); return end
+    if not hx or not rx or length < .1 then endFilm(); return end
     fx, fy = fx/length, fy/length
-    local f = film or {ped=ped, shift=0}
+    local front = lens == 2
+    local f = film or {ped=ped, lens=lens, shift=0, turn=0, rise=if front then 0 else .15, free=1}
     if f.failed then return end
     -- Relative to the character: right, ahead and up. Only slow changes of
     -- posture are followed; the engine carries the camera along.
-    local now = {right=(x-rx)*fy - (y-ry)*fx, ahead=(x-rx)*fx + (y-ry)*fy, up=z-rz}
+    local now = {right=(hx-rx)*fy - (hy-ry)*fx, ahead=(hx-rx)*fx + (hy-ry)*fy, up=hz-rz}
     f.at = f.at or now
     for key, value in now do f.at[key] += (value-f.at[key])*math.min(1, dt*2.5) end
     local at = f.at
     if not f.cam then
+        local side = if front then .54 else -2.4
         local cam = invoke("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32",
-            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), x + fx*.54, y + fy*.54, z, 0, 0, math.atan2(fx, -fy), 40, true, 2)
+            vise.joaat("DEFAULT_SCRIPTED_CAMERA"), hx + fx*side, hy + fy*side, hz, 0, 0, if front then math.atan2(fx, -fy) else math.atan2(-fx, fy), if front then 40 else 50, true, 2)
         film = f
         if not cam or cam == 0 or cam == -1 then
             f.failed = true
@@ -300,23 +346,53 @@ local function updateFilm(s, lens, dt)
         end
         f.cam = cam
     end
-    -- Nearer than this the lens can end up inside the head while walking.
-    -- Slightly above the eyes, the hand with the phone stays out of the picture.
-    local reach = .54
-    invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, at.right - .04, at.ahead + reach, at.up + .07, true)
-    -- Aiming to the character's left moves the face left on the screen.
-    invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped,
-        at.right - f.shift*math.tan(math.rad(20))*reach, at.ahead, at.up, true)
-    lookAtLens(f, ped, at.right - .04, at.ahead + reach, at.up + .07)
+    local car = invoke("PED::IS_PED_IN_ANY_VEHICLE", "h,b->b", ped, false) == true
+    if front then
+        -- Nearer than this the lens can end up inside the head while walking.
+        -- Slightly above the eyes, the hand with the phone stays out of the picture.
+        local reach = .54
+        -- It goes around the face, as far as an arm could hold it. A car has less room.
+        local most = if car then .5 else 1.1
+        f.turn = math.clamp(f.turn + x, -most, most)
+        f.rise = math.clamp(f.rise + y, -.45, .6)
+        local level = math.cos(f.rise) * reach
+        local right, ahead, up = at.right - .04 + math.sin(f.turn)*level, at.ahead + math.cos(f.turn)*level, at.up + .07 + math.sin(f.rise)*reach
+        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, right, ahead, up, true)
+        -- Aiming to the character's left moves the face left on the screen.
+        local aside = f.shift*math.tan(math.rad(20))*reach
+        invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped,
+            at.right - aside*math.cos(f.turn), at.ahead + aside*math.sin(f.turn), at.up, true)
+        lookAtLens(f, ped, right, ahead, up)
+    else
+        -- All the way around, further away from a car, and never behind a wall.
+        f.turn = (f.turn + x) % (2 * math.pi)
+        f.rise = math.clamp(f.rise + y, if car then -.05 else -.35, 1.2)
+        local far = if car then 6.5 else 2.6
+        local sin, cos = math.sin(f.turn), math.cos(f.turn)
+        -- Over the shoulder on foot.
+        local side = if car then 0 else .4
+        local right, ahead, up = at.right + side*cos, at.ahead - side*sin, at.up + (if car then .5 else .1)
+        local level = math.cos(f.rise)
+        local function world(r, a, u) return {rx + r*fy + a*fx, ry - r*fx + a*fy, rz + u} end
+        local function place(part) return right - sin*level*far*part, ahead - cos*level*far*part, up + math.sin(f.rise)*far*part end
+        -- The world, and on foot objects too. Its own car would always be in the way.
+        local open = free(ped, if car then 1 else 1 + 16, world(right, ahead, up), world(place(1)))
+        -- At once towards the character, slowly away again.
+        f.free = if open < f.free then open else f.free + (open - f.free) * math.min(1, dt*3)
+        local cr, ca, cu = place(f.free)
+        invoke("CAMERA::ATTACH_CAM_TO_ENTITY", "i32,h,v3,b->", f.cam, ped, cr, ca, cu, true)
+        invoke("CAMERA::POINT_CAM_AT_ENTITY", "i32,h,v3,b->", f.cam, ped, right, ahead, up, true)
+    end
     if not f.shown then
         invoke("CAMERA::SET_CAM_ACTIVE", "i32,b->", f.cam, true)
         invoke("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", true, false, 0, true, false, 0)
         f.shown = true
-        if s.entity and vise.native.handle_valid(s.entity) then
+        if front and s.entity and vise.native.handle_valid(s.entity) then
             f.hidden = s.entity
             invoke("ENTITY::SET_ENTITY_VISIBLE", "h,b->", f.hidden, false)
         end
-        vise.log("FruitBridge: front camera opened")
+        if not front then vise.events.emit("fruitbridge.around", {s="1"}) end
+        vise.log("FruitBridge: " .. (if front then "front camera opened" else "looking around with the back camera"))
     end
 end
 

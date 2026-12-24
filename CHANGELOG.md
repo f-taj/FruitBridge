@@ -12,6 +12,9 @@ A first version for Windows ports with VISE. The Linux version stays at 0.1.7.
 - New: Android's notifications show in the game while the phone is put away.
 - New: calls and texts that other VISE mods send to the in-game phone reach Virtual Android. "Call me" in the menu asks for a call.
 - Minecraft and 12 other games use OpenGL in Virtual Android: with Vulkan, opening Minecraft again could freeze all of Android. An experimental setting brings Vulkan back.
+- Virtual Android's sound has less delay, which was heard most in games, and the delay no longer grows while an app plays. Apps that do not let their sound be recorded keep the longer way.
+- While an app uses a camera, the mouse or the right stick looks around: with the back camera in the game, with the front one around your character. While the mouse is Android's, hold its right button.
+- Virtual Android works on a PC whose graphics driver has no Vulkan: apps that asked for it used to hang. The emulator's own software Vulkan stands in.
 - An installer that keeps the previous version, and a setup that gets Google's Android files after you accept Google's terms.
 
 ## 0.1.7

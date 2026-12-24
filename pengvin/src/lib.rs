@@ -45,6 +45,9 @@ fn emit(name: &CStr, json: &str) {
     }
 }
 
+/// A press that moved less than this did not want to turn the camera.
+const CLICK: i32 = 12;
+
 pub struct App {
     host: Host,
     places: Places,
@@ -82,6 +85,12 @@ pub struct App {
     microphone: Mutex<Option<(u8, Instant)>>,
     /// The camera that an app uses: 0 none, 1 back, 2 front.
     lens: AtomicU8,
+    /// How far the mouse turned the camera since the script was told.
+    look: [AtomicI32; 2],
+    /// The back camera goes around the character: Android is shown beside it.
+    around: AtomicBool,
+    /// The right button is down and turns the camera: how far so far, or -1.
+    turning: AtomicI32,
     cursor: AtomicBool,
     cursor_before: AtomicBool,
     held: AtomicBool,
@@ -165,9 +174,9 @@ impl App {
         self.turn() & 1 == 1 && !self.on(&self.turned)
     }
 
-    /// Android is on the game's own screen too: large, or beside the character for the front camera.
+    /// Android is on the game's own screen too: large, or beside what a camera films.
     fn own_window(&self) -> bool {
-        self.on(&self.large) || self.lens.load(Relaxed) == 2 || self.beside()
+        self.on(&self.large) || self.lens.load(Relaxed) == 2 || self.on(&self.around) || self.beside()
     }
 
     fn usable(&self) -> bool {
@@ -207,6 +216,7 @@ impl App {
                 }
             }
             "fruitbridge.handset" => *self.phone.lock().unwrap() = Some(handset::reference(value)),
+            "fruitbridge.around" => self.around.store(value == "1", Relaxed),
             "fruitbridge.turn" if self.usable() && self.on(&self.emulated) => self.input.send(Kind::Turn, 0, 0),
             "fruitbridge.touch.toggle" => self.set_cursor(!self.on(&self.cursor) && self.usable()),
             "fruitbridge.large.toggle" => self.set_large(!self.on(&self.large) && self.on(&self.emulated) && self.usable()),
@@ -284,6 +294,10 @@ impl App {
         if std::mem::replace(&mut told.large, large) != large {
             emit(c"fruitbridge.large", if large { r#"{"on":true}"# } else { r#"{"on":false}"# });
             self.host.log(LogLevel::Info, if large { "FruitBridge: large window open" } else { "FruitBridge: large window closed" });
+        }
+        let [x, y] = [&self.look[0], &self.look[1]].map(|look| look.swap(0, Relaxed));
+        if x != 0 || y != 0 {
+            emit(c"fruitbridge.look", &format!(r#"{{"x":{x},"y":{y}}}"#));
         }
         if !self.on(&self.visible) {
             return;
@@ -552,6 +566,9 @@ impl NativeMod for FruitBridge {
             place: Mutex::default(),
             microphone: Mutex::default(),
             lens: AtomicU8::new(0),
+            look: [const { AtomicI32::new(0) }; 2],
+            turning: AtomicI32::new(-1),
+            around: AtomicBool::new(false),
             cursor: AtomicBool::new(false),
             cursor_before: AtomicBool::new(false),
             held: AtomicBool::new(false),
@@ -656,8 +673,37 @@ impl NativeMod for FruitBridge {
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, _: i32) -> bool {
         let app = self.app;
         let before = app.buttons.swap(buttons, Relaxed);
+        let pressed = |bit: u8| buttons & bit != 0 && before & bit == 0;
+        let filming = app.lens.load(Relaxed) != 0 && app.on(&app.visible);
+        let look = || {
+            app.look[0].fetch_add(dx, Relaxed);
+            app.look[1].fetch_add(dy, Relaxed);
+        };
         if !app.on(&app.cursor) {
+            app.turning.store(-1, Relaxed);
+            // With the phone out the game does not look around by itself.
+            if filming {
+                look();
+            }
             return false;
+        }
+        // The mouse is Android's: the camera turns while the right button is down.
+        // Without a movement it is the usual button.
+        if filming && pressed(2) {
+            app.turning.store(0, Relaxed);
+            return true;
+        }
+        let far = app.turning.load(Relaxed);
+        if far >= 0 {
+            if buttons & 2 != 0 {
+                app.turning.store(far.saturating_add(dx.abs() + dy.abs()), Relaxed);
+                look();
+                return true;
+            }
+            app.turning.store(-1, Relaxed);
+            if far < CLICK {
+                app.input.send(Kind::Back, 0, 0);
+            }
         }
         // The cursor lives in the upright picture, but moves as the player sees it.
         let (dx, dy) = match app.turn() {
@@ -671,7 +717,6 @@ impl NativeMod for FruitBridge {
             new
         };
         let (x, y) = (limit(&app.x, dx, WIDTH), limit(&app.y, dy, HEIGHT));
-        let pressed = |bit: u8| buttons & bit != 0 && before & bit == 0;
         if pressed(1) {
             app.held.store(true, Relaxed);
             app.input.send(Kind::Down, x, y);

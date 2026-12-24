@@ -10,6 +10,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -32,6 +33,15 @@ inline std::array<bool, 256> kept{}; // Presses the game never saw. Only the hoo
 inline std::atomic<int> keeping{};
 inline std::atomic<int> x{kWidth / 2}, y{kHeight / 2};
 inline HANDLE quit{}, changed{};
+// An app uses a camera: the mouse turns it, because with the phone out the game
+// does not look around by itself. While the cursor is on, only with the right button.
+inline std::atomic<bool> looking{};
+inline std::atomic<int> look_x{}, look_y{};
+inline int turning = -1; // How far, while that button is down. Only the hook's thread uses it.
+constexpr int kClick = 12; // A press that moved less did not want to turn the camera.
+inline void look(bool value) {
+    if (looking.exchange(value) != value && changed) SetEvent(changed);
+}
 inline std::mutex lock;
 inline std::condition_variable wake;
 inline std::deque<Packet> queue;
@@ -142,6 +152,20 @@ inline bool press(DWORD vk, DWORD scan, bool extended, bool down, bool alt) {
 
 // Returns true when Android takes the event and the game must not see it.
 inline bool handle(UINT message, int dx, int dy) {
+    if (looking && message == WM_RBUTTONDOWN) {
+        turning = 0;
+        return true;
+    }
+    if (turning >= 0 && message == WM_MOUSEMOVE) {
+        turning += std::abs(dx) + std::abs(dy);
+        look_x += dx;
+        look_y += dy;
+        return true;
+    }
+    if (turning >= 0 && message == WM_RBUTTONUP) {
+        if (std::exchange(turning, -1) < kClick) push(Back);
+        return true;
+    }
     switch (message) {
     case WM_MOUSEMOVE:
         x = std::clamp(x + dx, 0, kWidth - 1);
@@ -173,6 +197,12 @@ inline LRESULT CALLBACK hook(int code, WPARAM message, LPARAM data) {
         if (!focused()) set(false);
         else if (!(mouse.flags & LLMHF_INJECTED) && GetCursorPos(&at) &&
                  handle(UINT(message), mouse.pt.x - at.x, mouse.pt.y - at.y)) return 1;
+    } else if (code == HC_ACTION && looking && message == WM_MOUSEMOVE) {
+        // Nothing is taken from anybody.
+        turning = -1;
+        const auto& at = reinterpret_cast<const MSLLHOOKSTRUCT*>(data)->pt;
+        POINT was{};
+        if (focused() && GetCursorPos(&was)) { look_x += at.x - was.x; look_y += at.y - was.y; }
     }
     return CallNextHookEx(nullptr, code, message, data);
 }
@@ -196,10 +226,10 @@ inline void listen() {
         if (result == WAIT_OBJECT_0) break;
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {}
-        if (on && !installed) {
+        if ((on || looking) && !installed) {
             installed = SetWindowsHookExW(WH_MOUSE_LL, hook, GetModuleHandleW(nullptr), 0);
-            if (!installed) on = false;
-        } else if (!on && installed) {
+            if (!installed) on = looking = false;
+        } else if (!on && !looking && installed) {
             UnhookWindowsHookEx(installed);
             installed = nullptr;
         }

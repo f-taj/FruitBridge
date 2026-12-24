@@ -43,6 +43,12 @@ int main() {
     handle(WM_RBUTTONDOWN, 0, 0);
     handle(WM_MBUTTONDOWN, 0, 0);
     handle(WM_LBUTTONDOWN, 0, 0);
+    // While an app uses a camera, the right button turns it. Only a click goes back.
+    looking = true;
+    const int place = x;
+    check(handle(WM_RBUTTONDOWN, 0, 0) && handle(WM_MOUSEMOVE, 30, -7) && handle(WM_RBUTTONUP, 0, 0), "turning the camera stays away from the game");
+    check(look_x.exchange(0) == 30 && look_y.exchange(0) == -7 && x == place, "the cursor waits while the camera turns");
+    looking = false;
     raw_data = fake_data;
     RAWINPUT r; UINT size = sizeof r;
     game_data(nullptr, RID_INPUT, &r, &size, sizeof r.header);
