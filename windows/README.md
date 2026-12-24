@@ -75,7 +75,7 @@ Android on the in-game phone, on Windows. Use your own phone over USB, or an And
 
 ## If something goes wrong
 
-- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. After it, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
+- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. On my PC it has not come back since I added the line `LARP_RT_WHOLE=1` to LarpCity's `user.env`, in a little over an hour of play. That is a good sign, not a promise. After such a crash, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
 - **"Setup required".** A file is missing. Run the installer again, or `setup-android.ps1` for Virtual Android.
 - **"VISE is too old".** Update VISE.
 - **Virtual Android never starts.** See `virtual.log` in `plugins\FruitBridge`, and `emulator.log` in `plugins\FruitBridge\android\home`. Look at them before you share them: they can name your user folder.
