@@ -8,7 +8,7 @@ use std::net::{Ipv4Addr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -421,11 +421,13 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     })?;
     let _calls = mic.as_ref().map(|mic| mic.calls(adb.clone()));
     let _notes = game.teller().map(|tell| Notes::start(adb.clone(), tell));
-    // What is copied in Android can be pasted on the PC. The first is old.
-    let mut first = true;
+    // What is copied in Android can be pasted on the PC, while Android is seen. It
+    // starts with nothing copied, so nothing old comes.
+    let looked = Arc::new(AtomicBool::new(false));
+    let out = Arc::clone(&looked);
     let _clips = Subscription::start(GRPC_PORT, token.into(), "streamClipboard", Vec::new(), move |clip| {
         let text = grpc::find_bytes(&clip, 1).and_then(|text| std::str::from_utf8(text).ok()).unwrap_or("");
-        if !std::mem::take(&mut first) && !text.is_empty() && os::copied().as_deref() != Some(text) {
+        if out.load(Ordering::Relaxed) && !text.is_empty() && os::copied().as_deref() != Some(text) {
             os::copy(text);
         }
     });
@@ -441,6 +443,7 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     // When the back camera was last in use.
     let mut shared = None::<Instant>;
     pictures::show(game, &mut screen, &newest, |message| grpc::find_bytes(message, 4), |visible| {
+        looked.store(visible, Ordering::Relaxed);
         if !emulator.running() {
             return Err(io::Error::other("The emulator stopped. See emulator.log"));
         }

@@ -48,4 +48,6 @@ The microphone and the sound of the call go on in both cases.
 
 Change them in **PengVIn → Mods → FruitBridge**.
 
+Android's notifications show in the title with their text while the phone is put away. If you stream, turn them off: write the line `Notifications=0` in `~/.local/share/fruitbridge/FruitBridge.ini` (make the file if it is not there).
+
 FruitBridge's own code: GPL-3.0-or-later. See `LICENSE` and the `notices` folder.

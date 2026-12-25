@@ -1,5 +1,14 @@
 # FruitBridge
 
+## 0.2.2 for Linux (PengVIn)
+
+Also from gw1337's review. Thank you again!
+
+- Fixed: when a USB phone was unplugged while the game's phone was put away, keys 3 to 7 stayed Android's.
+- Fixed: the first text copied in Virtual Android after each start did not reach the PC.
+- Changed: what you copy in Virtual Android reaches the PC's clipboard only while Android is shown in the game, as with a USB phone.
+- The guides say how to turn off Android's notifications in the game.
+
 ## 0.2.1 for Linux (PengVIn)
 
 Two faults of 0.2.0, found by gw1337 while reviewing it. Thank you!

@@ -15,7 +15,7 @@ I wrote the Linux version again so that it shares most of its code with the Wind
 - **One mod instead of two.** FruitBridge Supervisor is gone. Python, the helper packages and Android Studio are not needed any more: one script prepares Android.
 - **Copy and paste** between the PC and Android.
 - **Your phone over USB has the large window too**, with your PC's keyboard, mouse and controller. Tried with a second Android in place of a phone, not with a real one yet.
-- **Android's notifications** show as cards in the game while the phone is put away.
+- **Android's notifications** show as cards in the game, with their text, while the phone is put away. If you stream, you can [turn them off](PRIVACY.md).
 - **Calls and texts from other mods** reach Virtual Android. **Call me** in the menu asks for a call.
 - **The back camera shares the game's screen, the front one shows your character.** Look around with the mouse or the right stick while a camera is open.
 - **Less sound delay** in Virtual Android. You notice it most in games.

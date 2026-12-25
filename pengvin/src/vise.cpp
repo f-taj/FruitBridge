@@ -43,7 +43,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = VISE_ABI_MINOR;
     info->name = {"FruitBridge", 11};
-    info->version = {"0.2.1", 5};
+    info->version = {"0.2.2", 5};
     info->author = {"ftaj", 4};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     for (size_t i = 0; status == VISE_OK && i < std::size(names); ++i)

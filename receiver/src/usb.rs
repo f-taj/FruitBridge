@@ -22,7 +22,8 @@ pub const SERVER: &str = "tools/scrcpy/scrcpy-server";
 const COPIED: usize = 16_000;
 pub const ON_PHONE: &str = "/data/local/tmp/fruitbridge-server.jar";
 
-/// Connects again and again until the game ends.
+/// Waits for a phone and shows it until it is gone. The mod starts this again then:
+/// the end tells it that no phone is there, also while the game's one is put away.
 pub fn run(game: &Game) -> io::Result<()> {
     std::env::set_current_dir(os::home()?)?;
     for tool in os::TOOLS.iter().chain(&[SERVER]) {
@@ -31,17 +32,20 @@ pub fn run(game: &Game) -> io::Result<()> {
     let mut last = String::new();
     while !stopping() {
         // A missing phone gives the same message every time: once is enough.
-        if let Err(error) = session(game)
-            && last != error.to_string()
-        {
-            last = error.to_string();
-            println!("[USB] {last}");
+        match session(game) {
+            Ok(()) => return Ok(()),
+            Err(error) if last != error.to_string() => {
+                last = error.to_string();
+                println!("[USB] {last}");
+            }
+            Err(_) => {}
         }
         pause(Duration::from_secs(2));
     }
     Ok(())
 }
 
+/// An error: there was no connection.
 fn session(game: &Game) -> io::Result<()> {
     let mut phone = Phone::start(Tool::usb()?)?;
     println!("[USB] Connected");
@@ -73,8 +77,8 @@ fn session(game: &Game) -> io::Result<()> {
     phone.disconnect();
     drop((sound, input, decoder));
     let _ = clips.join();
-    println!("[USB] Disconnected");
-    result
+    println!("[USB] Disconnected{}", result.err().map_or(String::new(), |error| format!(": {error}")));
+    Ok(())
 }
 
 /// ADB for one phone.

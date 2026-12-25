@@ -12,7 +12,7 @@ local homeActions = {
 -- PengVIn paints Android itself, over the screen that shows these in the middle.
 local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 local options = {
     {name="Physical Android", note="USB device", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},

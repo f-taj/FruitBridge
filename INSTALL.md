@@ -2,7 +2,7 @@
 
 [Español](INSTALL.es.md) · [What FruitBridge does](https://github.com/f-taj/FruitBridge/blob/main/README.md)
 
-FruitBridge 0.2.1 puts Android on the 3D phone in PengVIn. You can set up **Virtual Android**, which runs on your PC, **your own phone over USB**, or both.
+FruitBridge 0.2.2 puts Android on the 3D phone in PengVIn. You can set up **Virtual Android**, which runs on your PC, **your own phone over USB**, or both.
 
 - [1. Check your PC](#1-check-your-pc)
 - [2. Install the mod](#2-install-the-mod)
@@ -41,14 +41,14 @@ I only tested this on Nobara. Other distributions should work if the check above
 
 Close the game and PengVIn first. Then choose one way.
 
-**From PengVIn:** open **Mods → Browse**, install **FruitBridge** and turn it on. Check that it says version 0.2.1. If it still shows an older one, use the download below.
+**From PengVIn:** open **Mods → Browse**, install **FruitBridge** and turn it on. Check that it says version 0.2.2. If it still shows an older one, use the download below.
 
-**From the download:** get `FruitBridge-PengVIn-0.2.1.tar.gz` and `SHA256SUMS` from the [releases page](https://github.com/f-taj/FruitBridge/releases/latest) into the same folder. Open a terminal in that folder and type:
+**From the download:** get `FruitBridge-PengVIn-0.2.2.tar.gz` and `SHA256SUMS` from the [releases page](https://github.com/f-taj/FruitBridge/releases/latest) into the same folder. Open a terminal in that folder and type:
 
 ```bash
 sha256sum -c SHA256SUMS
-tar -xzf FruitBridge-PengVIn-0.2.1.tar.gz
-./FruitBridge-PengVIn-0.2.1/install.sh
+tar -xzf FruitBridge-PengVIn-0.2.2.tar.gz
+./FruitBridge-PengVIn-0.2.2/install.sh
 ```
 
 The first line must answer `OK`. Then turn on **FruitBridge** and **VISE** in PengVIn's **Mods** page.
@@ -102,15 +102,15 @@ You do not need a Google account to check that it works.
 
 ## Update from 0.1
 
-Install 0.2.1 as in step 2 and then run step 3. Your old files are only read:
+Install 0.2.2 as in step 2 and then run step 3. Your old files are only read:
 
 - From the download, `install.sh` puts 0.1 and FruitBridge Supervisor in `~/.local/share/fruitbridge/previous`. To go back, close PengVIn and run `./install.sh undo` from the extracted folder.
-- From **Browse**, turn off **FruitBridge Supervisor** and remove it. 0.2.1 does not need it, and it does nothing on its own.
+- From **Browse**, turn off **FruitBridge Supervisor** and remove it. 0.2.2 does not need it, and it does nothing on its own.
 - `setup-android.sh` uses the Android tools that you have, without downloading them again. It asks whether to **copy your Android** with its apps and accounts. Say yes to keep them. The old one stays as it is, so the copy needs as much free space as it takes.
 - Keys that you changed in 0.1 stay changed.
 - The microphone list is gone. FruitBridge uses the input that is chosen in your desktop's sound settings.
 
-When you are happy with 0.2.1, you can delete `~/.local/share/fruitbridge-pengvin` and `~/.local/share/fruitbridge/previous` to free their space. The first one holds your old Android, with its apps and accounts, so be sure that you copied it.
+When you are happy with 0.2.2, you can delete `~/.local/share/fruitbridge-pengvin` and `~/.local/share/fruitbridge/previous` to free their space. The first one holds your old Android, with its apps and accounts, so be sure that you copied it.
 
 ## Remove it
 
