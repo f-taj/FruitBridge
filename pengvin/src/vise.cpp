@@ -15,7 +15,8 @@ void (*ticked)();
 vise_handle_t tick_handle{};
 constexpr const char* names[]{"fruitbridge.screen.open", "fruitbridge.screen.close", "fruitbridge.touch.toggle", "fruitbridge.media",
     "fruitbridge.large.toggle", "fruitbridge.pad", "fruitbridge.text", "fruitbridge.microphone", "fruitbridge.place",
-    "fruitbridge.turn", "fruitbridge.handset", "fruitbridge.around", "fruitbridge.paused"};
+    "fruitbridge.turn", "fruitbridge.handset", "fruitbridge.around", "fruitbridge.paused",
+    "fruitbridge.microphones", "fruitbridge.microphone.pick"};
 vise_handle_t handles[std::size(names)]{};
 
 void VISE_CALL event(void* which, vise_str_view_t, vise_str_view_t json) {

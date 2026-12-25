@@ -19,6 +19,16 @@ One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT,
 | USB mode with a stand-in phone: picture on the 3D phone, large window, typing | Works |
 | The Supervisor of 0.1 left installed and on | Starts its idle helper and disturbs nothing |
 
+## Changed in 0.2.2
+
+| What | Result |
+|---|---|
+| In the game: a stand-in USB phone disconnected while the game's phone is put away | Keys 3 and 6 go to the game again. Connected again, it works again |
+| In the game: picking a made-up microphone, F5, and another one while it is on | Only the picked one is opened, and the pick is kept |
+| In the game: F5 while Virtual Android starts | Goes to the game, no microphone is opened |
+| A picked microphone that is not connected | NO MICROPHONE. No other one is opened |
+| Text copied in Virtual Android | Reaches the PC while Android is shown, also the first one after a start, and not while the phone is put away |
+
 ## Changed in 0.2.1
 
 | What | Result |
