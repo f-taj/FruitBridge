@@ -77,7 +77,8 @@ impl Hotkeys {
     }
 }
 
-fn plain(text: &str) -> String {
+/// Text that is safe in JSON.
+pub fn plain(text: &str) -> String {
     let text: String = text.chars().filter(|c| !c.is_control()).collect();
     text.replace('\\', "\\\\").replace('"', "\\\"")
 }

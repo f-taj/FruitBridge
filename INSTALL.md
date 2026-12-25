@@ -108,7 +108,6 @@ Install 0.2.2 as in step 2 and then run step 3. Your old files are only read:
 - From **Browse**, turn off **FruitBridge Supervisor** and remove it. 0.2.2 does not need it, and it does nothing on its own.
 - `setup-android.sh` uses the Android tools that you have, without downloading them again. It asks whether to **copy your Android** with its apps and accounts. Say yes to keep them. The old one stays as it is, so the copy needs as much free space as it takes.
 - Keys that you changed in 0.1 stay changed.
-- The microphone list is gone. FruitBridge uses the input that is chosen in your desktop's sound settings.
 
 When you are happy with 0.2.2, you can delete `~/.local/share/fruitbridge-pengvin` and `~/.local/share/fruitbridge/previous` to free their space. The first one holds your old Android, with its apps and accounts, so be sure that you copied it.
 
@@ -142,7 +141,7 @@ Virtual Android sees a physical keyboard. Inside Android, open **Settings → Sy
 | The cameras show nothing | FFmpeg needs `libx264` or a working `libopenh264`. `setup-android.sh` says so when both are missing. On Fedora, turn on [RPM Fusion](https://rpmfusion.org/Configuration) and run `sudo dnf swap ffmpeg-free ffmpeg --allowerasing` |
 | **Waiting for your phone** | Unlock it and accept USB debugging. Try another cable or port |
 | Clicks go to the game | Press **8** above the letters, not on the number pad |
-| No microphone | Choose it in your desktop's sound settings, press **F5** and allow the microphone in the Android app |
+| No microphone | Choose it under **Microphone** in FruitBridge's menu, press **F5** and allow the microphone in the Android app |
 | The call sounds bad | Use Fluxer in Chrome inside Android, not its app |
 | Minecraft or another game is slow or odd | Turn off **Vulkan for Android games** in the mod's settings, if you turned it on, and start PengVIn again |
 | Android should use the main graphics card | Start PengVIn with `FRUITBRIDGE_ANDROID_GPU=main` |

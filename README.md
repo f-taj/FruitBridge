@@ -16,7 +16,7 @@ I wrote the Linux version again so that it shares most of its code with the Wind
 - **Copy and paste** between the PC and Android.
 - **Your phone over USB has the large window too**, with your PC's keyboard, mouse and controller. Tried with a second Android in place of a phone, not with a real one yet.
 - **Android's notifications** show as cards in the game, with their text, while the phone is put away. If you stream, you can [turn them off](PRIVACY.md).
-- **Calls and texts from other mods** reach Virtual Android. **Call me** in the menu asks for a call.
+- **Calls and texts from other mods** reach Virtual Android.
 - **The back camera shares the game's screen, the front one shows your character.** Look around with the mouse or the right stick while a camera is open.
 - **Less sound delay** in Virtual Android. You notice it most in games.
 - **Calls in the browser keep your microphone** when you go to another Android app, without a setting.
@@ -78,7 +78,7 @@ The [installation guide](INSTALL.md) has every step, also for a USB phone. If yo
 
 Virtual Android is an Android 16 with Google Play. Its apps, accounts and files stay between sessions. It starts when you open it and powers off with the game.
 
-**Microphone.** It is always off at the start. Press **F5** to turn it on. FruitBridge uses the input that is chosen in your desktop's sound settings. **MIC ON** stays on the screen while it is on, also with the phone put away.
+**Microphone.** It is always off at the start. Press **F5** to turn it on. Choose one under **Microphone** in FruitBridge's menu. **System default** is the one from your desktop's sound settings. **MIC ON** stays on the screen while it is on, also with the phone put away.
 
 ## Controls
 

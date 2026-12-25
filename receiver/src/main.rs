@@ -49,12 +49,21 @@ fn pause(time: Duration) {
     }
 }
 
-/// fruitbridge --managed <game's process> [--virtual <Android SDK> <data folder>]
+/// fruitbridge --managed <game's process> [--virtual <Android SDK> <data folder> [--vulkan]]
+/// fruitbridge --microphones: lists them, for the mod's menu.
 fn main() -> io::Result<()> {
     let usage = || io::Error::other("FruitBridge is started by its mod");
     let mut args = std::env::args_os().skip(1);
-    if args.next().is_none_or(|arg| arg != "--managed") {
-        return Err(usage());
+    match args.next() {
+        #[cfg(unix)]
+        Some(arg) if arg == "--microphones" => {
+            for (name, text) in os::microphones()? {
+                println!("{name}\t{text}");
+            }
+            return Ok(());
+        }
+        Some(arg) if arg == "--managed" => {}
+        _ => return Err(usage()),
     }
     let game = args.next().and_then(|pid| pid.to_str()?.parse().ok()).ok_or_else(usage)?;
     match args.next() {

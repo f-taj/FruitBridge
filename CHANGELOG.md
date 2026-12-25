@@ -2,7 +2,10 @@
 
 ## 0.2.2 for Linux (PengVIn)
 
-Also from gw1337's review. Thank you again!
+- New: **Microphone** in FruitBridge's menu lets you choose which one to use, as in 0.1.7. The choice is kept.
+- Removed: **Call me**. Calls and texts from other mods still arrive.
+
+From gw1337's review, thank you again:
 
 - Fixed: when a USB phone was unplugged while the game's phone was put away, keys 3 to 7 stayed Android's.
 - Fixed: the first text copied in Virtual Android after each start did not reach the PC.

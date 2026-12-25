@@ -76,8 +76,8 @@ fn packet(kind: Kind, x: i32, y: i32) -> [u8; 16] {
 
 /// Where Virtual Android lives. FruitBridge.ini may name other folders, as on Windows.
 pub struct Places {
-    data: PathBuf,
-    program: PathBuf,
+    pub data: PathBuf,
+    pub program: PathBuf,
 }
 
 impl Places {

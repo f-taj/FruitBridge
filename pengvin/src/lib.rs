@@ -8,6 +8,7 @@ mod film;
 mod handset;
 mod hotkeys;
 mod keys;
+mod microphones;
 #[path = "../../receiver/src/meeting.rs"]
 mod meeting;
 mod paint;
@@ -113,6 +114,7 @@ pub struct App {
     paused: AtomicBool,
     pad: Mutex<[i32; 7]>,
     told: Mutex<Told>,
+    microphones: Mutex<microphones::List>,
 }
 
 #[derive(Default)]
@@ -287,6 +289,16 @@ impl App {
                 }
             }
             "fruitbridge.microphone" if self.on(&self.wanted) && self.on(&self.emulated) => self.input.send(Kind::Microphone, 0, 0),
+            "fruitbridge.microphones" => microphones::list(self.host),
+            "fruitbridge.microphone.pick" => {
+                let picked = value.parse().is_ok_and(|at| microphones::pick(self, at));
+                let on = self.microphone.lock().unwrap().is_some_and(|(state, at)| state > 0 && at.elapsed() < Duration::from_secs(2));
+                // Off and on again: it is opened only then.
+                if picked && on && self.on(&self.emulated) {
+                    self.input.send(Kind::Microphone, 0, 0);
+                    self.input.send(Kind::Microphone, 0, 0);
+                }
+            }
             "shutdown" => {
                 self.visible.store(false, Relaxed);
                 self.screen.show(false);
@@ -316,6 +328,7 @@ impl App {
     /// On the thread of the scripts.
     fn tick(&self) {
         self.hear();
+        microphones::tell(self);
         if self.on(&self.cursor) && !self.usable() {
             self.set_cursor(false);
         }
@@ -634,6 +647,7 @@ impl NativeMod for FruitBridge {
             paused: AtomicBool::new(true),
             pad: Mutex::default(),
             told: Mutex::default(),
+            microphones: Mutex::default(),
         };
         APP.set(app).map_err(|_| "FruitBridge is loaded twice")?;
         let app = APP.get().unwrap();

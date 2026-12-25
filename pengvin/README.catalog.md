@@ -42,7 +42,7 @@ The microphone and the sound of the call go on in both cases.
 | **Tab** or **D-pad up** | FruitBridge's menu, with all the keys |
 | **8** | Touch cursor. Left button: touch, right: back, wheel: home |
 | **F12** | Virtual Android in a large window with your keyboard, mouse and controller. Again, or both sticks for 4 seconds, to leave |
-| **F5** | Microphone on or off. Always off at the start |
+| **F5** | Microphone on or off. Always off at the start. Choose which one in FruitBridge's menu |
 | **9** | Turn Virtual Android by hand |
 | **3 / 4**, **5 / 6 / 7** | Volume, previous / play / next |
 

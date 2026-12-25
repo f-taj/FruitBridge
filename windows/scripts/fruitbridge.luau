@@ -16,9 +16,16 @@ local VERSION = "0.2.2"
 local options = {
     {name="Physical Android", note="USB device", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
-    {name="Call me", note="Virtual Android rings in 10 seconds", call=true},
 }
 local selected = 1
+-- The PC's microphones, where the mod can list them. Picked: 0 if it is not connected.
+local mics = {picked=1}
+vise.events.on("fruitbridge.microphones.list", function(p)
+    if type(p) ~= "table" or type(p.s) ~= "string" then return end
+    if #mics == 0 then table.insert(options, {name="Microphone", microphones=true}) end
+    mics = {picked=tonumber(p.picked) or 0}
+    for text in string.gmatch(p.s, "[^\n]+") do table.insert(mics, text) end
+end)
 local provider = nil -- Kept while the phone is stowed. Android goes on running.
 -- The usual keys. Where the player can change them, the mod tells which ones they are
 -- and when one is pressed: see "fruitbridge.keys". The script then reads none itself.
@@ -69,6 +76,7 @@ local buttons = {
     up = {key="UP", pad="DPAD_UP", actions={0x911CB09E, 0x0DC15ADD, 0x6319DB71}},
     down = {key="DOWN", pad="DPAD_DOWN", actions={0x4403F97F, 0xB1DA5574, 0x05CA7C52}},
     accept = {key="ENTER", pad="A", actions={0x43DBF61F, 0x37933367, 0xC7B5340A}},
+    leave = {key="TAB", pad="Y", actions={}}, -- The list of microphones.
 }
 local reported = {}
 local function readButtons(s)
@@ -217,7 +225,6 @@ end
 -- What the game's own phone gets from other scripts, Virtual Android gets too.
 local mirrored = {} -- The game has shown these already.
 local paused = nil
-local ringing = nil -- Seconds until the call that the user asked for.
 vise.events.on("vise.phone.sms_received", function(p)
     if provider ~= "virtual" or type(p) ~= "table" or type(p.body) ~= "string" then return end
     mirrored[p.body] = 20
@@ -489,20 +496,33 @@ local function menu(s)
     vise.events.emit("fruitbridge.screen.close", {})
 end
 
-local function drawMenu(w, brightness)
+local function drawMenu(s, w)
+    local brightness = s.brightness
     local paper, ink, muted = tone(paper, brightness), tone(ink, brightness), tone(muted, brightness)
     local left, width = w * .08, w * .84
     Draw.rect(0, 0, w, 1080, paper)
     Draw.rect(left, 82, 44, 4, tone({196,96,76,1}, brightness))
     Draw.text("FruitBridge", left, 112, {size=48, face="bold", color=ink, max_width=width})
+    if s.picking then
+        Draw.text("Microphone", left, 190, {size=33, face="bold", color=ink, max_width=width})
+        local first = math.max(1, math.min(s.picking - 3, #mics - 6))
+        for i = first, math.min(first + 6, #mics) do
+            local y, on = 250 + (i - first) * 92, i == s.picking
+            Draw.round_rect(left, y, width, 82, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
+            Draw.text(mics[i], left + 24, y + 12, {size=24, face=if on then "bold" else nil, color=ink, max_width=width - 48})
+            if i == mics.picked then Draw.text("In use", left + 24, y + 46, {size=19, color=muted, max_width=width - 48}) end
+        end
+        Draw.text("Enter   Use it     Tab   Back", left, 962, {size=22, color=muted, max_width=width})
+        return
+    end
     for i, option in options do
         local y = 200 + (i - 1) * 108
         local on = i == selected
-        local ready = option.provider or provider == "virtual"
+        local note = if option.microphones then mics[mics.picked] or "Not connected: pick another" else option.note
         Draw.round_rect(left, y, width, 98, 16, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
         if on then Draw.rect(left + 12, y + 18, 5, 62, ink) end
-        Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=if ready then ink else muted, max_width=width - 50})
-        Draw.text(if option.call and ringing then "Put the phone away, or wait here" elseif ready then option.note else "Start Virtual Android first", left + 30, y + 59, {size=22, color=muted, max_width=width - 50})
+        Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=ink, max_width=width - 50})
+        Draw.text(note, left + 30, y + 59, {size=22, color=muted, max_width=width - 50})
     end
     Draw.text("Controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
@@ -585,7 +605,7 @@ local function draw(s, dt)
         local w = Draw.width()
         local p = s.picture
         if not s.showing then
-            drawMenu(w, s.brightness)
+            drawMenu(s, w)
         elseif s.state == "live" and p and not p.key then
             Draw.rect(0, 0, w, 1080, {0,0,0,1})
             for i, color in markColors do Draw.rect(w * (i - 1) / #markColors, 530, w / #markColors, 20, color) end
@@ -652,13 +672,6 @@ vise.on_tick(function(dt)
         pcall(drawMicrophone)
         Draw.end_frame()
     end
-    if ringing then
-        ringing -= dt
-        if ringing <= 0 then
-            ringing = nil
-            if provider == "virtual" then send("2", "FruitBridge") end
-        end
-    end
     -- In the large window they are typed into Android. PengVIn's VISE sees them all the same.
     if provider and not (session and session.large) then
         for _, name in mediaKeys do
@@ -669,6 +682,7 @@ vise.on_tick(function(dt)
     if opened and opened > 0 and not session then
         session = {elapsed=0, frames=0, state="waiting", brightness=75, stats=newStats(), showing=false, held={}}
         if provider then show(session) end
+        vise.events.emit("fruitbridge.microphones", {})
         vise.log("FruitBridge: opened")
     end
     local s = session
@@ -705,14 +719,23 @@ vise.on_tick(function(dt)
         elseif (provider == "virtual" or canTurn) and hit("large") then -- The plugin for Windows only knows the virtual one.
             vise.events.emit("fruitbridge.large.toggle", {})
         end
+    elseif s.attached and s.picking then
+        s.picking = math.min(s.picking, #mics)
+        if pressed.up then s.picking = math.max(s.picking - 1, 1)
+        elseif pressed.down then s.picking = math.min(s.picking + 1, #mics)
+        elseif pressed.accept then
+            vise.events.emit("fruitbridge.microphone.pick", {s=tostring(s.picking)})
+            s.picking = nil
+        elseif pressed.leave then s.picking = nil end
     elseif s.attached then
         if pressed.up then selected = math.max(selected - 1, 1)
         elseif pressed.down then selected = math.min(selected + 1, #options)
         elseif pressed.accept and options[selected].provider then
             provider = options[selected].provider
             show(s)
-        elseif pressed.accept and options[selected].call and provider == "virtual" then
-            ringing = ringing or 10
+        elseif pressed.accept and options[selected].microphones then
+            s.picking = math.max(mics.picked, 1)
+            vise.events.emit("fruitbridge.microphones", {}) -- One may have come or gone.
         end
     end
     s.elapsed += dt

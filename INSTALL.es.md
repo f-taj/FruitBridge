@@ -108,7 +108,6 @@ Instala la 0.2.2 como en el paso 2 y después haz el paso 3. Tus archivos anteri
 - Con **Browse**, desactiva **FruitBridge Supervisor** y quítalo. La 0.2.2 no lo necesita, y solo no hace nada.
 - `setup-android.sh` usa las herramientas de Android que ya tienes, sin descargarlas otra vez. Pregunta si quieres **copiar tu Android** con sus apps y cuentas. Di que sí para conservarlas. El anterior queda como está, así que la copia necesita tanto espacio libre como el que ocupa.
 - Las teclas que cambiaste en la 0.1 siguen cambiadas.
-- La lista de micrófonos ya no está. FruitBridge usa la entrada elegida en los ajustes de sonido de tu escritorio.
 
 Cuando la 0.2.2 te convenza, puedes borrar `~/.local/share/fruitbridge-pengvin` y `~/.local/share/fruitbridge/previous` para liberar espacio. La primera contiene tu Android anterior, con sus apps y cuentas: asegúrate antes de haberlo copiado.
 
@@ -142,7 +141,7 @@ El Android virtual detecta un teclado físico. Dentro de Android, abre **Setting
 | Las cámaras no muestran nada | FFmpeg necesita `libx264` o un `libopenh264` que funcione. `setup-android.sh` avisa si faltan los dos. En Fedora, activa [RPM Fusion](https://rpmfusion.org/Configuration) y ejecuta `sudo dnf swap ffmpeg-free ffmpeg --allowerasing` |
 | **Waiting for your phone** | Desbloquéalo y acepta la depuración USB. Prueba otro cable o puerto |
 | Los clics van al juego | Pulsa el **8** de encima de las letras, no el del teclado numérico |
-| No hay micrófono | Elígelo en los ajustes de sonido de tu escritorio, pulsa **F5** y permite el micrófono en la app de Android |
+| No hay micrófono | Elígelo en **Microphone**, en el menú de FruitBridge, pulsa **F5** y permite el micrófono en la app de Android |
 | La llamada suena mal | Usa Fluxer en Chrome dentro de Android, no su app |
 | Minecraft u otro juego va lento o raro | Apaga **Vulkan for Android games** en los ajustes del mod, si lo encendiste, e inicia PengVIn otra vez |
 | Quieres que Android use la tarjeta principal | Inicia PengVIn con `FRUITBRIDGE_ANDROID_GPU=main` |

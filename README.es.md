@@ -16,7 +16,7 @@ Escribí de nuevo la versión de Linux para que comparta casi todo su código co
 - **Copiar y pegar** entre el PC y Android.
 - **Tu teléfono por USB también tiene la ventana grande**, con el teclado, el ratón y el mando del PC. Probado con un segundo Android en lugar de un teléfono, todavía no con uno real.
 - **Las notificaciones de Android** salen como tarjetas en el juego, con su texto, mientras el teléfono está guardado. Si transmites, puedes apagarlas: escribe `Notifications=0` en `~/.local/share/fruitbridge/FruitBridge.ini`.
-- **Las llamadas y mensajes de otros mods** llegan al Android virtual. **Call me**, en el menú, pide una llamada.
+- **Las llamadas y mensajes de otros mods** llegan al Android virtual.
 - **La cámara trasera comparte la pantalla del juego y la frontal muestra a tu personaje.** Con una cámara abierta puedes mirar alrededor con el ratón o el stick derecho.
 - **Menos retraso en el sonido** del Android virtual. Se nota sobre todo en los juegos.
 - **Las llamadas en el navegador conservan tu micrófono** cuando pasas a otra app de Android, sin activar nada.
@@ -78,7 +78,7 @@ La [guía de instalación](INSTALL.es.md) tiene todos los pasos, también para u
 
 El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivos se conservan entre sesiones. Arranca cuando lo abres y se apaga con el juego.
 
-**Micrófono.** Siempre empieza apagado. Pulsa **F5** para encenderlo. FruitBridge usa la entrada elegida en los ajustes de sonido de tu escritorio. Mientras está encendido, **MIC ON** queda en la pantalla, también con el teléfono guardado.
+**Micrófono.** Siempre empieza apagado. Pulsa **F5** para encenderlo. Elige uno en **Microphone**, en el menú de FruitBridge. **System default** es el de los ajustes de sonido de tu escritorio. Mientras está encendido, **MIC ON** queda en la pantalla, también con el teléfono guardado.
 
 ## Controles
 

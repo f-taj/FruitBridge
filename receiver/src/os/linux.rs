@@ -291,7 +291,43 @@ impl From<Feed> for File {
     }
 }
 
-/// The PC's usual microphone, 16 bit mono.
+/// The PC's microphones: the name to open one, and the one to show. What the speakers
+/// play is never one.
+pub fn microphones() -> io::Result<Vec<(String, String)>> {
+    let list = Command::new("pactl").args(["list", "sources"]).env("LC_ALL", "C").stdin(Stdio::null()).output()?;
+    if !list.status.success() {
+        return Err(io::Error::other("The sound server does not answer"));
+    }
+    Ok(sources(&String::from_utf8_lossy(&list.stdout)))
+}
+
+fn sources(list: &str) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for line in list.lines() {
+        // One tab: what lies deeper belongs to a port or a property.
+        if let Some(name) = line.strip_prefix("\tName: ") {
+            found.push((name.into(), name.into()));
+        } else if let (Some(text), Some(last)) = (line.strip_prefix("\tDescription: "), found.last_mut()) {
+            last.1 = text.into();
+        }
+    }
+    found.retain(|(name, _)| !name.ends_with(".monitor"));
+    found
+}
+
+#[test]
+fn only_microphones_are_listed() {
+    let list = "Source #1\n\tState: IDLE\n\tName: out.monitor\n\tDescription: Monitor of Out\nSource #2\n\tName: in.usb\n\tDescription: Headset, Mono\n\tProperties:\n\t\tdevice.description = \"x\"\n\t\tName: no\nSource #3\n\tName: bare\n";
+    assert_eq!(sources(list), [("in.usb".into(), "Headset, Mono".into()), ("bare".into(), "bare".into())]);
+}
+
+/// The one that the player picked in the mod's menu, which writes it there.
+fn picked() -> Option<String> {
+    let name = std::fs::read_to_string(home().ok()?.join("microphone")).ok()?;
+    Some(name.trim().to_string()).filter(|name| !name.is_empty())
+}
+
+/// The picked microphone, or the PC's usual one, 16 bit mono.
 pub struct Recorder {
     program: Child,
     from: ChildStdout,
@@ -301,15 +337,25 @@ impl Recorder {
     const PIECE: usize = mic::RATE as usize * 2 / 50; // 20 ms.
 
     pub fn open() -> io::Result<Self> {
-        let usual = Command::new("pactl").arg("get-default-source").stdin(Stdio::null()).output()?;
-        let usual = String::from_utf8_lossy(&usual.stdout).trim().to_string();
+        let usual = || {
+            let usual = Command::new("pactl").arg("get-default-source").stdin(Stdio::null()).output()?;
+            Ok::<_, io::Error>(String::from_utf8_lossy(&usual.stdout).trim().to_string())
+        };
+        let name = match picked() {
+            // The sound server would open another one instead, unasked.
+            Some(name) if !microphones()?.iter().any(|(other, _)| *other == name) => {
+                return Err(io::Error::other("The picked microphone is not connected"));
+            }
+            Some(name) => name,
+            None => usual()?,
+        };
         // What the speakers play is never a microphone.
-        if usual.is_empty() || usual.ends_with(".monitor") {
+        if name.is_empty() || name.ends_with(".monitor") {
             return Err(io::Error::other("No microphone is chosen in the sound settings"));
         }
         let mut command = Command::new("parec");
         command.args(["--raw", "--format=s16le", "--channels=1", "--latency-msec=20", "--client-name=FruitBridge", "--stream-name=Microphone"]);
-        command.arg(format!("--rate={}", mic::RATE)).arg(format!("--device={usual}"));
+        command.arg(format!("--rate={}", mic::RATE)).arg(format!("--device={name}"));
         let mut program = quiet(&mut command).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let from = program.stdout.take().unwrap();
         Ok(Self { program, from })
