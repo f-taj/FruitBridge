@@ -1,4 +1,4 @@
-# What was tested in 0.2.0 for PengVIn
+# What was tested in 0.2 for PengVIn
 
 One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT, Wayland. PengVIn `d0a98a4987b6`, VISE 0.9.7-pengvin.2 and 0.9.7-pengvin.9, Android Emulator 37.3.10, Android 16 with Google Play, revision 7. The records of 0.1 are in the history of this file.
 
@@ -18,6 +18,15 @@ One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT,
 | Minecraft in the large window | Playable |
 | USB mode with a stand-in phone: picture on the 3D phone, large window, typing | Works |
 | The Supervisor of 0.1 left installed and on | Starts its idle helper and disturbs nothing |
+
+## Changed in 0.2.1
+
+| What | Result |
+|---|---|
+| Cameras with FFmpeg's `libx264`, and with it hidden so that `libopenh264` is used | The picture arrives in Android's camera app, at 17 and 16 pictures a second |
+| Neither encoder | No cameras. The log and the setup say why |
+| In the game: keys 3 and 6 with no USB phone connected, and 3 while Virtual Android starts | Go to the game |
+| In the game: keys 3 and 4 while Virtual Android runs, also with the phone put away | Go to Android |
 
 ## Without the game
 
