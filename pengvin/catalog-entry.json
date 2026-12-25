@@ -1,7 +1,7 @@
 {
   "id": "fruitbridge",
   "name": "FruitBridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "ftaj",
   "category": "Phone Apps",
   "summary": "Real Android on the iFruit screen: your own phone over USB, or one that runs on this PC.",
@@ -13,7 +13,7 @@
     "vise"
   ],
   "hotkeys": "Tab / D-pad up: menu; 8: touch cursor; 9: turn Virtual Android; F12: large window (F12 again, or hold both sticks 4 seconds, to leave); F5: microphone; 3 / 4: volume; 5 / 6 / 7: media. Rebind them in PengVIn > Mods > FruitBridge.",
-  "notes": "Before the first use, close PengVIn and run setup-android.sh from the installed mod's folder (Virtual Android, 2.3 GB from Google after you accept its terms, needs KVM and about 16 GB free), or setup-usb.sh (USB phone only). Host tools: ffmpeg, parec, pacat, pactl, curl, unzip, and wl-clipboard or xclip. Updating from 0.1: FruitBridge Supervisor is not needed any more and can be removed; setup-android.sh offers to copy your Android. F5 is also a default key of Protagonist Swap and Mission Replay, and Tab switches tabs in Karma Control's menu: rebind one if you use both. For Fluxer calls, use Fluxer in Chrome inside Android.",
+  "notes": "Before the first use, close PengVIn and run setup-android.sh from the installed mod's folder (Virtual Android, 2.3 GB from Google after you accept its terms, needs KVM and about 16 GB free), or setup-usb.sh (USB phone only). Host tools: ffmpeg (with libx264 or libopenh264, for the cameras), parec, pacat, pactl, curl, unzip, and wl-clipboard or xclip. Updating from 0.1: FruitBridge Supervisor is not needed any more and can be removed; setup-android.sh offers to copy your Android. F5 is also a default key of Protagonist Swap and Mission Replay, and Tab switches tabs in Karma Control's menu: rebind one if you use both. For Fluxer calls, use Fluxer in Chrome inside Android.",
   "upstream": "https://github.com/f-taj/FruitBridge",
   "path": "fruitbridge",
   "license": "GPL-3.0-or-later"

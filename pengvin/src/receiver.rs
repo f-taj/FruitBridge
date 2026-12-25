@@ -197,6 +197,7 @@ pub fn supervise(host: Host, app: &crate::App) {
             running = None;
             app.let_go.store(true, Ordering::Relaxed);
             thread::sleep(Duration::from_millis(100));
+            app.alive.store(false, Ordering::Relaxed);
             retry = Instant::now() + if alive { Duration::ZERO } else { Duration::from_secs(if emulator { 10 } else { 3 }) };
         }
         app.switching.store(false, Ordering::Relaxed);

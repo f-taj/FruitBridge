@@ -1,5 +1,12 @@
 # FruitBridge
 
+## 0.2.1 for Linux (PengVIn)
+
+Two faults of 0.2.0, found by gw1337 while reviewing it. Thank you!
+
+- Fixed: the cameras did not work where FFmpeg comes without `libx264`, as on a stock Fedora. `libopenh264` is used there again, as in 0.1.7. If FFmpeg has neither, the setup and the log say so.
+- Fixed: after choosing an Android that was not set up or not connected, the volume and playback keys (3 to 7) were kept from the game until it was closed. The same happened with the microphone key (F5). They are now Android's only while it runs.
+
 ## 0.2.0 for Linux (PengVIn)
 
 Written again to share its code with the Windows version. Both look and work nearly the same.

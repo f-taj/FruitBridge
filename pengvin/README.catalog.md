@@ -20,7 +20,7 @@ Close PengVIn, open a terminal and run one of these.
 "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge/setup-usb.sh"
 ```
 
-Your system also needs `ffmpeg`, `parec`, `pacat`, `pactl`, and `wl-clipboard` or `xclip`.
+Your system also needs `ffmpeg` (with `libx264` or `libopenh264`, for the cameras), `parec`, `pacat`, `pactl`, and `wl-clipboard` or `xclip`.
 
 Then turn on **FruitBridge** and **VISE**, start PengVIn, take out the phone and open **FruitBridge**.
 

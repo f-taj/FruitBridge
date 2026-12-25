@@ -99,6 +99,8 @@ fi
 sh "$(dirname "$0")/setup-usb.sh" || echo "Sound will have more delay until setup-usb.sh has worked."
 
 for tool in ffmpeg parec pacat; do command -v $tool >/dev/null || echo "Missing: $tool. Sound, cameras or USB phones need it."; done
+h264() { ffmpeg -loglevel quiet -f lavfi -i color=s=320x240 -frames:v 1 -pix_fmt yuv420p -c:v "$1" -f null - </dev/null; }
+! command -v ffmpeg >/dev/null || h264 libx264 || h264 libopenh264 || echo "Your FFmpeg cannot make H.264 video (libx264 or libopenh264). The cameras need it."
 command -v wl-copy >/dev/null || command -v xclip >/dev/null || echo "Missing: wl-clipboard (or xclip on X11). Copy and paste need it."
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
     echo "Virtual Android is ready."

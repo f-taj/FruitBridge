@@ -67,6 +67,8 @@ pub struct App {
     switching: AtomicBool,
     let_go: AtomicBool,
     state: AtomicU8,
+    /// Android runs: it has shown a picture since it was started. Also while the phone is put away.
+    alive: AtomicBool,
     brightness: AtomicU32,
     /// The newest picture for the phone, and whether it is not painted yet.
     ready: Mutex<(Vec<u8>, bool)>,
@@ -205,12 +207,12 @@ impl App {
             return matches!(hotkey, hotkeys::LARGE | hotkeys::MICROPHONE);
         }
         match hotkey {
-            hotkeys::MICROPHONE => emulated,
+            hotkeys::MICROPHONE => emulated && self.on(&self.alive),
             hotkeys::MENU => self.on(&self.visible),
             hotkeys::TOUCH => self.usable(),
             hotkeys::ROTATE => emulated && self.usable(),
             hotkeys::LARGE => self.usable(),
-            _ => true,
+            _ => self.on(&self.alive),
         }
     }
 
@@ -222,6 +224,7 @@ impl App {
                 let emulator = value == "virtual";
                 if self.emulated.swap(emulator, Relaxed) != emulator {
                     self.switching.store(true, Relaxed);
+                    self.alive.store(false, Relaxed);
                 }
                 *self.ready.lock().unwrap() = Default::default();
                 if !self.painter.lock().unwrap().open(self.host) {
@@ -427,9 +430,11 @@ impl App {
                 std::mem::swap(&mut ready.0, &mut painted);
                 ready.1 = true;
                 self.state.store(LIVE, Relaxed);
+                self.alive.store(true, Relaxed);
             } else if seen.elapsed() > Duration::from_secs(2) && self.state.load(Relaxed) == LIVE {
                 // A living receiver repeats a still picture twice a second.
                 self.state.store(WAITING, Relaxed);
+                self.alive.store(false, Relaxed);
             }
             thread::sleep(Duration::from_millis(3));
         }
@@ -600,6 +605,7 @@ impl NativeMod for FruitBridge {
             switching: AtomicBool::new(false),
             let_go: AtomicBool::new(false),
             state: AtomicU8::new(WAITING),
+            alive: AtomicBool::new(false),
             brightness: AtomicU32::new(75),
             ready: Mutex::default(),
             painter: Mutex::default(),

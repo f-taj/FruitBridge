@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -61,8 +61,9 @@ pub struct Cameras {
 }
 
 impl Cameras {
-    /// Must exist before the emulator starts. None: this system cannot do it yet.
+    /// Must exist before the emulator starts. None: this system cannot do it.
     pub fn new(window: Window) -> Option<Self> {
+        codec().ok()?;
         let shared = Arc::new(Shared::default());
         let names = ["Back", "Front"].map(|lens| os::feed(lens));
         let mut workers = Vec::new();
@@ -127,17 +128,46 @@ struct Encoder {
     reader: Sender<(File, usize)>,
 }
 
+/// The H.264 encoders that will do, best first. The emulator reads no VP8.
+const CODECS: [(&str, &[&str]); 2] = [
+    ("libx264", &["-preset", "ultrafast", "-tune", "zerolatency", "-g", "45", "-crf", "20"]),
+    // Fedora's FFmpeg comes without x264.
+    ("libopenh264", &["-g", "45", "-b:v", "4M"]),
+];
+
+/// The first one that encodes a picture. Being listed is not enough: Fedora has an
+/// empty stand-in for OpenH264.
+fn codec() -> io::Result<&'static (&'static str, &'static [&'static str])> {
+    static FOUND: OnceLock<Option<usize>> = OnceLock::new();
+    let works = |name: &str| {
+        let mut command = Command::new(os::FFMPEG);
+        command.args(["-loglevel", "quiet", "-f", "lavfi", "-i", "color=s=320x240", "-frames:v", "1", "-pix_fmt", "yuv420p", "-c:v", name, "-f", "null", "-"]);
+        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        Family::start(&mut command).and_then(|mut program| program.child.wait()).is_ok_and(|status| status.success())
+    };
+    let found = FOUND.get_or_init(|| {
+        let found = CODECS.iter().position(|(name, _)| works(name));
+        match found {
+            Some(at) => println!("[Camera] Encoder: {}", CODECS[at].0),
+            None => println!("[Camera] No cameras: FFmpeg is missing, or has neither libx264 nor libopenh264"),
+        }
+        found
+    });
+    found.map(|at| &CODECS[at]).ok_or_else(|| io::Error::other("FFmpeg cannot encode H.264"))
+}
+
 fn plain() -> Vec<u8> {
     [24, 26, 23, 255].repeat(PICTURE / 4)
 }
 
 impl Encoder {
     fn start() -> io::Result<Self> {
+        let (codec, options) = codec()?;
         let size = |(width, height): (u32, u32)| format!("{width}x{height}");
         let mut command = Command::new(os::FFMPEG);
         command.args(["-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size(SHOWN), "-r", &RATE.to_string(), "-i", "-"]);
         command.args(["-an", "-vf", &format!("pad={}:{}", FULL.0, FULL.1)]);
-        command.args(["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-g", "45", "-crf", "20", "-pix_fmt", "yuv420p"]);
+        command.args(["-c:v", codec]).args(*options).args(["-pix_fmt", "yuv420p"]);
         command.args(["-flush_packets", "1", "-cluster_time_limit", "1", "-f", "matroska", "-"]);
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut program = Family::start(&mut command)?;
