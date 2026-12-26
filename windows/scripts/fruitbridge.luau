@@ -298,14 +298,14 @@ local function write(text, size, face, x, y, color, room)
         while #list > 0 and total + advance(dots) > room do total -= advance(table.remove(list)) end
         table.insert(list, dots)
     end
-    local rows = math.ceil(own.count / 32)
+    local rows = math.ceil(own.count / 34)
     local high = rows * 2
     for _, l in list do
         if l.code ~= 32 then
             local i = own.at[l.code]
-            local column, row = i % 32, i // 32 + (if title then rows else 0)
-            Draw.image(own.picture, x - 2 * squeeze, y + size * (if title then .92 else .93) - 38 * scale, 46 * squeeze, 50 * scale, color,
-                {column / 32, row / high, (column + 1) / 32, (row + 1) / high})
+            local column, row = i % 34, i // 34 + (if title then rows else 0)
+            Draw.image(own.picture, x - 5 * squeeze, y + size * (if title then .92 else .93) - 41 * scale, 50 * squeeze, 54 * scale, color,
+                {column / 34, row / high, (column + 1) / 34, (row + 1) / high})
         end
         x += advance(l)
     end
@@ -970,7 +970,7 @@ local function twoLines(text, size, width)
     return first, string.sub(text, at)
 end
 local function drawCard(c, x, y, newest)
-    local width, inside = 470, 470 - 40 - 24
+    local width, inside = 470, 470 - 24 - 24
     local actions, rows = {}, 0
     if newest then
         local answerKeys, declineKeys = chord("answer"), c.call and chord("decline")
@@ -991,17 +991,8 @@ local function drawCard(c, x, y, newest)
     x += 40 * (1 - math.min(1, c.age / .18))
     Draw.round_rect(x - 1.5, y - 1.5, width + 3, height + 3, 17, {74,68,82,.9})
     Draw.round_rect(x, y, width, height, 16, {27,23,30,1})
-    -- From pink to blue.
-    local steps, top, long = 12, y + 16, height - 32
-    for i = 0, steps - 1 do
-        local t = i / (steps - 1)
-        local color = {255 - 165 * t, 61 + 62 * t, 139 + 116 * t, 1}
-        if i == 0 then Draw.shape("circle", x + 14, top - 3, 6, 6, color) end
-        if i == steps - 1 then Draw.shape("circle", x + 14, top + long - 3, 6, 6, color) end
-        Draw.rect(x + 14, top + long * i / steps, 6, long / steps + .5, color)
-    end
     if icon then Draw.image({key=icon, name="fruitbridge_windows_icon"}, x + width - 54, y + 14, 40, 40) end
-    local left = x + 40
+    local left = x + 24
     write(c.title, 32, "condensed", left, y + 13, {255,255,255,1}, inside - 44)
     local at = y + 53
     for _, line in {first or "", second or ""} do
