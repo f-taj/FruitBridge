@@ -4,7 +4,7 @@
 
 **FaZeBuns and Pocket-iOS contributors** inspired the idea of integrating a phone into the game. The rotation of the 3D phone for landscape apps (`handset.rs`) is adapted from their `src/victory-mods/phone_bridge.rs`: the game function it hooks, the rotation and its offsets. That file is a change to **LarpCity** (`larpcity/larp`) and is licensed GPL-3.0-or-later. No Pocket-iOS artwork is included. [Pocket-iOS](https://github.com/FaZeBuns)
 
-**bwcon** and [vice-real-phone](https://github.com/bwcon/vice-real-phone) (GPL-3.0) gave the idea of keys that open a notification and answer an incoming call. FruitBridge has its own code for them.
+**bwcon** and [vice-real-phone](https://github.com/bwcon/vice-real-phone) (GPL-3.0) gave the idea of keys that open a notification and answer an incoming call, and the look of the cards that show them. FruitBridge has its own code and pictures for them.
 
 **letilav0 and VISE contributors**, and **PengVIn and mod SDK contributors**, provide the host APIs and bridge. FruitBridge adapts the installed VISE phone-folder target attachment and restoration sequence and uses its drawing API. Input action identifiers were consulted in VISE scripts. The native plugin links PengVIn mod and bridge crates. These are concrete implementation dependencies. [VISE](https://github.com/letilav0/VISE) · PengVIn (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`)
 

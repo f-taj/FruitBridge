@@ -73,10 +73,16 @@ impl Hotkeys {
         (0..COUNT).filter(move |at| pressed & 1 << at != 0).map(|at| (at, ALL[at].2))
     }
 
-    /// For the script: "name=key", one in each line, as text for JSON.
+    /// For the script, one in each line, as text for JSON: "name=key" in PengVIn's words, and
+    /// "name#=key:modifiers:buttons" in numbers, to draw them.
     pub fn list(&self, host: Host) -> String {
         let ids = self.ids.get().into_iter().flatten();
-        let lines = ids.zip(ALL).map(|(id, all)| format!("{}={}", all.2, plain(&host.actions_ext().format_binding(*id).unwrap_or_default())));
+        let lines = ids.zip(ALL).map(|(id, all)| {
+            let actions = host.actions_ext();
+            let (key, pad) = actions.get_binding(*id).unwrap_or((KeyChord::UNBOUND, PadChord::UNBOUND));
+            let words = plain(&actions.format_binding(*id).unwrap_or_default());
+            format!("{0}={words}\\n{0}#={1}:{2}:{3}", all.2, key.vk, key.modifiers, pad.buttons)
+        });
         lines.collect::<Vec<_>>().join("\\n")
     }
 }

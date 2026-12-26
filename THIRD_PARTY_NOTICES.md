@@ -9,6 +9,7 @@ In the package:
 | PengVIn mod SDK (`pengvin-mod`) and `vise-bridge`, linked into `libfruitbridge.so` | GPL-3.0-or-later, and MIT for the headers that come from VISE. PengVIn contributors. Source: [pengvin-mod](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f58d381fc7feef11a93ff18288a7ea825ea3aca4/sdk/pengvin-mod), [vise-bridge](https://git.gtahub.st/pengvin-community/pengvin-community-mods/src/commit/f58d381fc7feef11a93ff18288a7ea825ea3aca4/vise-bridge) |
 | VISE headers, and the phone-folder lifecycle adapted in `scripts/fruitbridge.luau` | MIT, Copyright (c) 2026 letilav0, text below. [Source](https://github.com/letilav0/VISE) |
 | Pocket-iOS 1.1.12 (`1da299c`) by FaZeBuns, `src/victory-mods/phone_bridge.rs`, adapted in `pengvin/src/handset.rs` | GPL-3.0-or-later, itself a change to LarpCity (`larpcity/larp`, GPL-3.0-or-later). The changes are listed at the top of `handset.rs`. [Source](https://github.com/FaZeBuns) |
+| Letters with accents, Greek and Cyrillic on the cards (`fruitbridge-letters.png`), a picture made from Noto Sans | SIL Open Font License 1.1, Copyright The Noto Project Authors. [Source](https://github.com/notofonts/latin-greek-cyrillic) |
 | Rust's standard library | MIT or Apache-2.0. [Source](https://github.com/rust-lang/rust) |
 | Icon | Supplied by ftaj, made with AI. ftaj confirmed its use in FruitBridge |
 

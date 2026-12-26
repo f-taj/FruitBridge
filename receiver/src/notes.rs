@@ -240,7 +240,10 @@ impl Desk {
         }
         let Some(now) = now else { return };
         if let Some(known) = known {
-            for note in now.iter().filter(|note| !note.ringing && (note.when == 0 || note.when >= self.since) && !known.contains(note)) {
+            let mut new: Vec<_> = now.iter().filter(|note| !note.ringing && (note.when == 0 || note.when >= self.since) && !known.contains(note)).collect();
+            // Android lists them by importance. The newest is told last, and the key opens it.
+            new.sort_by_key(|note| note.when);
+            for note in new {
                 *self.last.lock().unwrap() = Some(note.clone());
                 tell(&format!("{}\n{}", note.title, note.text));
             }

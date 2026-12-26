@@ -48,11 +48,16 @@ local function writeHints()
     }
 end
 writeHints()
+local bound = {} -- The same keys in numbers, and those of the controller.
 vise.events.on("fruitbridge.keys", function(p)
     if type(p) ~= "table" or type(p.s) ~= "string" then return end
     told = told or {}
     if p.s == keys.all then return end
     keys.all = p.s
+    bound = {}
+    for name, key, held, buttons in string.gmatch(p.s, "([%w_]+)#=(%d+):(%d+):(%d+)") do
+        bound[name] = {key=tonumber(key), held=tonumber(held), buttons=tonumber(buttons)}
+    end
     for name, key in string.gmatch(p.s, "([%w_]+)=([^\n]*)") do keys[name] = if key == "" then "-" else key end
     writeHints()
 end)
@@ -241,9 +246,107 @@ vise.events.on("vise.phone.call_ended", function(p)
     if provider == "virtual" and type(p) == "table" and p.direction == "in" then send("3", "") end
 end)
 local function plain(hex) return (string.gsub(hex, "%x%x", function(pair) return string.char(tonumber(pair, 16)) end)) end
--- `hint`: the key that opens it. It goes first: the card shows only two lines.
+-- The cards of notifications and calls, newest first. FruitBridge draws them itself:
+-- the game's own cards have no place for a key. Their look follows vice-real-phone by bwcon.
+local cards = {}
+local ring = nil -- The call that rings.
+local function hasCards() return #cards > 0 or (ring and ring.shown) end
+local letters = nil -- What the game's font can draw. It lacks many letters with an accent.
+-- For a text with one of those: Noto Sans, a picture that assets/letters.py makes, with the widths of its letters.
+local own = {picture=nil, at={}, count=0, ranges={{33,126}, {161,383}, {0x218,0x21B}, {0x386,0x3CE}, {0x401,0x45F}, {0x490,0x491}, {0x1EA0,0x1EF9}, {0x2013,0x2026}, {0x20AC,0x20AC}, {0x2116,0x2116}, {0x2122,0x2122}},
+    plain="16>;EA022;;1315;;;;;;;;;;11;;;7G>>>A;:AA42=:GBC=C=;;A=H<;;353;72;=8=;4==11:1H====685=:C::85;5;1;;;;;9<D4:;(D97;442=>1045:BCC7>>>>>>F>;;;;4444ABCCCCC;CAAAA;=>;;;;;;F8;;;;1111=======;=====:=:>;>;>;>8>8>8>8A=A=;;;;;;;;;;A=A=A=A=A=A=4141414141=:21=:::1:1:1:2:1B=B=B=@B=C=C=C=HH=6=6=6;8;8;8;8;5;5;5A=A=A=A=A=A=HC;:;;8;8;83;8;5@1AG:<G<CE4>>9>;;AC4==GB=CA=<;;;E<DA4;=8=4<==:<88=<4::=:9=?<9=9<A<BC4<=<C;A:>;222JKA=B=A>=>:A;G<BB>@GABA=>;=D<A?KK@E=>J>;<;7=;B9==:<B=<==98:A:=<GG=B;9C<;;=798111EF=:=:=:7>;>;>;>;>;>;>;>;>;>;>;>;;;;;;;;;;;;;;;;;4141C=C=C=C=C=C=C=C=C=C=C=C=A=A=C?C?C?C?C?;:;:;:;:9JJ;6..1.557599559:C;KB",
+    condensed="18>;FA133:;2316;;;;;;;;;;12;;;8G??>A;:AB53>;HCC=C>;;B>I>=<363;64<=9=<5=>22<2I>===796>;E;;95;5;2;;;;;9<D5<;(D96;554>>1155<DED8??????H>;;;;5555ACCCCCC;CBBBB==?<<<<<<G9<<<<2222=>=====;=>>>>;=;?<?<?<>9>9>9>9A=A>;<;<;<;<;<A=A=A=A=B>B>5252525252@<32><<;2;2;2;4;2C>C>C>BC>C=C=C=II>7>7>7;9;9;9;9;6;6;6B>B>B>B>B>B>IE=;=<9<9<95;9;6B1BI=<H<FG5??:?;<BC5>>HC=CB=<<;=F>EA5=>9>5=>=;=98>=5<;?;:=A=9>:=C=DE5===E;B;>;333KLB?C>B?>>;B;I<CC?AHBBB=>;>F>B@LLAG>>J?<=<8=<E9??<=D>=>=:9;C;>=HH>D<:E<<<>8:9222FG><?;>;9?<?<?<?<?<?<?<?<?<?<?<?<;<;<;<;<;<;<;<;<5252C=C=C=C=C=C=C=D?D?D?D?D?B>B>EAEAEAEAEA=;=;=;=;9JJ;6//1/66969:559;E;KB"}
+for _, range in own.ranges do
+    for code = range[1], range[2] do own.at[code] = own.count; own.count += 1 end
+end
+local function lettersOf(text)
+    local list = {}
+    for letter in string.gmatch(text, "[%z\1-\127\192-\255][\128-\191]*") do -- VISE has no utf8 library.
+        local code = string.byte(letter)
+        if code >= 192 then
+            code = code % (if code >= 240 then 8 elseif code >= 224 then 16 else 32)
+            for i = 2, #letter do code = code * 64 + string.byte(letter, i) % 64 end
+        end
+        table.insert(list, {code=code, text=letter})
+    end
+    return list
+end
+local function lacking(list)
+    if own.picture then
+        for _, l in list do
+            if l.code ~= 32 and not (letters and letters[l.code]) then return true end
+        end
+    end
+    return false
+end
+-- Draws a text of a card, or only measures it without `x`. Returns its width.
+local function write(text, size, face, x, y, color, room)
+    local list = lettersOf(text)
+    if not lacking(list) then
+        if x then Draw.text(text, x, y, {size=size, face=face, color=color, max_width=room}) end
+        return Draw.measure(text, size, face)
+    end
+    local widths, title = own[face], face == "condensed"
+    local scale = size / 34 * (if title then .84 else .92)
+    local squeeze = if title then scale * .86 else scale
+    local function advance(l) return (if l.code == 32 then 9 else string.byte(widths, own.at[l.code] + 1) - 40) * squeeze end
+    local total = 0
+    for _, l in list do total += advance(l) end
+    if not x then return total end
+    if room and total > room then
+        local dots = {code=0x2026}
+        while #list > 0 and total + advance(dots) > room do total -= advance(table.remove(list)) end
+        table.insert(list, dots)
+    end
+    local rows = math.ceil(own.count / 32)
+    local high = rows * 2
+    for _, l in list do
+        if l.code ~= 32 then
+            local i = own.at[l.code]
+            local column, row = i % 32, i // 32 + (if title then rows else 0)
+            Draw.image(own.picture, x - 2 * squeeze, y + size * (if title then .92 else .93) - 38 * scale, 46 * squeeze, 50 * scale, color,
+                {column / 32, row / high, (column + 1) / 32, (row + 1) / high})
+        end
+        x += advance(l)
+    end
+    return total
+end
+-- The text without what the font lacks, such as emoji, and how much of it that was.
+local function readable(text)
+    if not letters then
+        local ok, atlas = pcall(function() return vise.gameui.game_atlas() end)
+        if ok and type(atlas) == "table" and type(atlas.fonts) == "table" then
+            letters = {}
+            for _, font in atlas.fonts do
+                for i = 1, #font.glyphs, 7 do letters[font.glyphs[i]] = true end
+            end
+        end
+    end
+    local kept, all, lost = {}, 0, 0
+    if not own.picture then
+        local ok, key = pcall(vise.gameui.picture_load, "lib/fruitbridge-letters.png", "fruitbridge_letters")
+        if ok and key then own.picture = {key=key, name="fruitbridge_letters"} end
+    end
+    for _, l in lettersOf((string.gsub(text, "%s+", " "))) do
+        all += 1
+        if l.code == 32 or (letters and letters[l.code]) or (own.picture and own.at[l.code]) or (not letters and l.code < 127) then
+            table.insert(kept, l.text)
+        else
+            lost += 1
+        end
+    end
+    return (string.gsub(table.concat(kept), "^%s+", "")), if all > 0 then lost / all else 0
+end
 local function card(title, body, hint)
     if title == "" then title = "Android" end
+    local head, lostHead = readable(title)
+    local text, lostText = readable(body)
+    if Draw.backend() ~= "overlay" and lostHead < .4 and lostText < .4 and head ~= "" then
+        table.insert(cards, 1, {title=head, body=text, age=0, left=7})
+        cards[3] = nil
+        return
+    end
+    -- Another alphabet: the game's own card can show it.
     if #body > 120 then
         local cut = 117
         -- Never in the middle of a letter with an accent.
@@ -251,7 +354,6 @@ local function card(title, body, hint)
         body = string.sub(body, 1, cut) .. "..."
     end
     if hint then body = "[" .. hint .. "] " .. body end
-    -- The only one of the game's notices with both a title and a text.
     local shown, why = vise.gameui.notice("card", title, body, icon or nil, 6)
     if not shown then vise.log("FruitBridge: notice refused: " .. tostring(why)) end -- Never the text itself.
 end
@@ -265,12 +367,11 @@ vise.events.on("fruitbridge.note", function(p)
 end)
 -- A call in Android. It is told again and again while it rings, and once more without
 -- a text when it is over. The phone itself can be answered from here, an app only opened.
-local ring = nil
 vise.events.on("fruitbridge.ring", function(p)
     if type(p) ~= "table" or type(p.s) ~= "string" then return end
     local kind, title, body = string.match(plain(p.s), "^([pa])([^\n]*)\n(.*)$")
     if not kind then ring = nil; return end
-    ring = ring or {card=0}
+    ring = ring or {card=0, hidden=0}
     ring.phone, ring.title, ring.body, ring.age = kind == "p", title, body, 0
 end)
 local function updateRing(dt)
@@ -278,15 +379,21 @@ local function updateRing(dt)
     if not r then return end
     r.age += dt
     r.card -= dt
+    r.hidden -= dt
     if r.age > 5 then ring = nil; return end
     -- The game's own phone rings for this one already.
-    if r.card > 0 or mirrored[r.body] or (session and session.showing) then return end
-    r.card = 7
-    local answer, decline = named("answer"), named("decline")
-    if not r.phone then card(r.title, r.body, answer); return end
-    -- Only the keys: the card shows two lines, and who calls is its title.
-    local lines = (if answer then answer .. ": answer " else "") .. (if decline then decline .. ": decline" else "")
-    card(r.title, if lines == "" then r.body else lines)
+    if r.hidden > 0 or mirrored[r.body] or (session and session.showing) then r.shown = nil; return end
+    if r.shown then
+        r.shown.age += dt
+        return
+    end
+    local head, lost = readable(r.title)
+    if lost < .4 and head ~= "" then
+        r.shown = {title=head, body=readable(r.body), age=0, left=9, call=r.phone}
+    elseif r.card <= 0 then
+        r.card = 7
+        card(r.title, r.body, named("answer"))
+    end
 end
 -- Takes out the game's phone as its own key does, and opens FruitBridge on it.
 local raise = nil
@@ -310,6 +417,8 @@ local function updateRaise(dt)
 end
 local function answer(what)
     vise.events.emit("fruitbridge.answer", {s=what})
+    if ring then ring.hidden = 3 end -- It comes back if the call still rings then.
+    if what == "open" then cards = {} end
     if what == "open" and not session then raise = {left=5, press=.12, wait=0} end
 end
 
@@ -627,6 +736,7 @@ local function drawMenu(s, w)
     Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
     Draw.text("Controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
+        if i > 2 and hasCards() then break end -- Both are too much for one frame.
         Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end
 end
@@ -720,6 +830,209 @@ local function drawMicrophone()
     Draw.text(text, w / 2 - width / 2 + 38, 23, {size=20, face="bold", color={255,255,255,1}})
 end
 
+-- Every key by its Windows number, as short as on a keyboard.
+local caps = {
+    [1]="MOUSE 1", [2]="MOUSE 2", [3]="BREAK", [4]="MOUSE 3", [5]="MOUSE 4", [6]="MOUSE 5", [8]="BKSP", [9]="TAB", [12]="CLEAR",
+    [13]="ENTER", [16]="SHIFT", [17]="CTRL", [18]="ALT", [19]="PAUSE", [20]="CAPS", [27]="ESC", [32]="SPACE", [33]="PGUP",
+    [34]="PGDN", [35]="END", [36]="HOME", [41]="SELECT", [42]="PRINT", [43]="EXEC", [44]="PRTSC", [45]="INS", [46]="DEL", [47]="HELP",
+    [91]="L WIN", [92]="R WIN", [93]="MENU", [95]="SLEEP", [106]="NUM *", [107]="NUM +", [108]="NUM ,", [109]="NUM -",
+    [110]="NUM .", [111]="NUM /", [144]="NUM LOCK", [145]="SCROLL", [160]="L SHIFT", [161]="R SHIFT", [162]="L CTRL", [163]="R CTRL",
+    [164]="L ALT", [165]="R ALT", [166]="BACK", [167]="FORWARD", [168]="REFRESH", [169]="STOP", [170]="SEARCH", [171]="FAVORITES",
+    [172]="WEB", [173]="MUTE", [174]="VOL -", [175]="VOL +", [176]="NEXT", [177]="PREV", [178]="STOP", [179]="PLAY", [180]="MAIL",
+    [181]="MEDIA", [182]="APP 1", [183]="APP 2", [186]=";", [187]="=", [188]=",", [189]="-", [190]=".", [191]="/", [192]="`",
+    [219]="[", [220]="\\", [221]="]", [222]="'", [223]="OEM 8", [226]="<",
+}
+for i = 0, 9 do caps[48 + i] = tostring(i); caps[96 + i] = "NUM " .. i end
+for i = 65, 90 do caps[i] = string.char(i) end
+for i = 1, 24 do caps[111 + i] = "F" .. i end
+-- What the player touched last. The game's own answer to this is always the same.
+local onPad = false
+local touched = {1, 2, 9, 13, 16, 17, 27, 32, 37, 38, 39, 40, 65, 68, 69, 70, 83, 87} -- Mouse, Tab, Enter, Shift, arrows, WASD...
+local function updateHands()
+    local input = vise.input
+    if input.pad_connected and not input.pad_connected() then onPad = false; return end
+    for _, axis in {"LX", "LY", "RX", "RY"} do
+        if math.abs(input.pad_axis(axis)) > .4 then onPad = true; return end
+    end
+    for _, button in {"A", "B", "X", "Y", "LB", "RB", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"} do
+        if input.pad_is_down(button) then onPad = true; return end
+    end
+    if onPad then
+        for _, key in touched do
+            if input.is_key_down(key) then onPad = false; return end
+        end
+    end
+end
+local arrows = {[37]="left", [38]="up", [39]="right", [40]="down"}
+-- The controller's buttons, one bit each, as PengVIn counts them. The game has a picture of each.
+local padIcons = {"menu", "view", "a", "b", "x", "y", "dpad_up", "dpad_down", "dpad_left", "dpad_right", "lb", "rb", "l3", "r3"}
+local padOrder = {11, 12, 13, 14, 2, 1, 7, 8, 9, 10, 3, 4, 5, 6} -- What is held goes first: LB + X.
+-- Some of them as keys: A, B, X, Y, RB, LB, LT, RT, the D-pad, Menu, View and the sticks.
+local padKeys = {[195]="a", [196]="b", [197]="x", [198]="y", [199]="rb", [200]="lb", [201]="lt", [202]="rt", [203]="dpad_up",
+    [204]="dpad_down", [205]="dpad_left", [206]="dpad_right", [207]="menu", [208]="view", [209]="l3", [210]="r3",
+    [211]="ls_up", [212]="ls_down", [213]="ls_right", [214]="ls_left", [215]="rs_up", [216]="rs_down", [217]="rs_right", [218]="rs_left"}
+-- What to draw for a hotkey: a list of keys that are pressed together, or nil if it has none.
+-- With both a key and a button, the one of what is in the player's hands.
+local function chord(name)
+    local b = bound[name]
+    if not b then
+        local text = named(name)
+        return if text then {{cap=string.upper(text)}} else nil
+    end
+    local key, pad = nil, nil
+    if b.key > 0 then
+        key = {}
+        for bit, text in {"CTRL", "SHIFT", "ALT"} do
+            if bit32.btest(b.held, bit32.lshift(1, bit - 1)) then table.insert(key, {cap=text}) end
+        end
+        table.insert(key, if arrows[b.key] then {arrow=arrows[b.key]} elseif padKeys[b.key] then {button="btn_" .. padKeys[b.key]}
+            else {cap=caps[b.key] or string.format("KEY %d", b.key)})
+    end
+    if b.buttons > 0 then
+        pad = {}
+        for _, i in padOrder do
+            if bit32.btest(b.buttons, bit32.lshift(1, i - 1)) then table.insert(pad, {button="btn_" .. padIcons[i]}) end
+        end
+        if #pad == 0 then pad = nil end
+    end
+    if key and pad then return if onPad then pad else key end
+    return key or pad
+end
+-- A stroke of dots. The game turns a leaning rectangle the other way on some builds.
+local function stroke(x1, y1, x2, y2, size, color)
+    local steps = math.max(1, math.ceil(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / (size * .4)))
+    for i = 0, steps do
+        Draw.shape("circle", x1 + (x2 - x1) * i / steps - size / 2, y1 + (y2 - y1) * i / steps - size / 2, size, size, color)
+    end
+end
+-- A handset in a box of 24: lifted to answer, lying down to decline.
+local handsets = {
+    answer = {{6,5}, {6.5,10}, {10,15}, {14.5,18}, {19,18.5}},
+    decline = {{3.5,15}, {6.5,11}, {12,9.5}, {17.5,11}, {20.5,15}},
+}
+local function drawHandset(name, x, y, color)
+    local points = handsets[name]
+    for i, p in points do
+        local size = 8
+        if i == 1 or i == #points then Draw.shape("circle", x + p[1] - size / 2, y + p[2] - size / 2, size, size, color) end
+        local q = points[i + 1]
+        if q then stroke(x + p[1], y + p[2], x + q[1], y + q[2], 4.4, color) end
+    end
+end
+local tips = {up={0,-1}, down={0,1}, left={-1,0}, right={1,0}}
+-- Keys as they look, and what they do. Returns how wide that is. Without `y` it only measures.
+local function drawAction(action, x, y)
+    local start, white = x, {255,255,255,1}
+    for i, part in action.keys do
+        if i > 1 then
+            if y then Draw.text("+", x, y + 5, {size=19, face="heavy", color={178,174,184,1}}) end
+            x += Draw.measure("+", 19, "heavy") + 6
+        end
+        if part.button then
+            local w, h = Draw.button_size(part.button, 32)
+            if y then Draw.icon(part.button, x, y + (32 - h) / 2, w, h) end
+            x += w + 6
+        else
+            local width = if part.arrow then 34 else math.max(34, Draw.measure(part.cap, 19, "heavy") + 22)
+            if y then
+                Draw.round_rect(x, y, width, 32, 7, {88,84,94,1})
+                if part.arrow then
+                    local cx, cy, dx, dy = x + 17, y + 16, tips[part.arrow][1], tips[part.arrow][2]
+                    local tx, ty = cx + dx * 8, cy + dy * 8
+                    stroke(cx - dx * 8, cy - dy * 8, tx, ty, 3, white)
+                    for side = -1, 1, 2 do stroke(tx, ty, tx - dx * 6 + dy * side * 6, ty - dy * 6 + dx * side * 6, 3, white) end
+                else
+                    Draw.text(part.cap, x + width / 2, y + 6, {size=19, face="heavy", color=white, align="center"})
+                end
+            end
+            x += width + 6
+        end
+    end
+    x += 3
+    if action.handset then
+        if y then drawHandset(action.handset, x, y + 4, if action.handset == "answer" then {76,230,120,1} else {255,92,98,1}) end
+        x += 31
+    end
+    if y then Draw.text(action.what, x, y + 4, {size=23, face="condensed", color=white}) end
+    return x + Draw.measure(action.what, 23, "condensed") - start
+end
+-- Two lines at most. The second one is cut where the card ends.
+local function twoLines(text, size, width)
+    if write(text, size, "plain") <= width then return text, nil end
+    local first, at = "", 1
+    while true do
+        local space = string.find(text, " ", at, true)
+        local try = string.sub(text, 1, (space or #text + 1) - 1)
+        if not space or write(try, size, "plain") > width then break end
+        first, at = try, space + 1
+    end
+    if first == "" then return text, nil end -- One long word.
+    return first, string.sub(text, at)
+end
+local function drawCard(c, x, y, newest)
+    local width, inside = 470, 470 - 40 - 24
+    local actions, rows = {}, 0
+    if newest then
+        local answerKeys, declineKeys = chord("answer"), c.call and chord("decline")
+        if answerKeys then table.insert(actions, {keys=answerKeys, handset=c.call and "answer", what=if c.call then "ANSWER" else "OPEN"}) end
+        if declineKeys then table.insert(actions, {keys=declineKeys, handset="decline", what="DECLINE"}) end
+        rows = #actions
+        -- Side by side when both fit.
+        if rows == 2 then
+            actions[2].x = drawAction(actions[1], 0) + 24
+            if actions[2].x + drawAction(actions[2], 0) <= inside then rows = 1 else actions[2].x = nil end
+        end
+    end
+    -- All scripts share the sprites of a frame. The keys matter more than the text.
+    local first, second = nil, nil
+    if c.body ~= "" and Draw.count() + #c.title + math.min(#c.body, 90) < 285 then first, second = twoLines(c.body, 23, inside) end
+    local height = 62 + (if first then 30 else 0) + (if second then 30 else 0) + (if rows > 0 then 12 + rows * 40 else 0)
+    Draw.set_alpha(math.min(1, c.age / .18, c.left / .3))
+    x += 40 * (1 - math.min(1, c.age / .18))
+    Draw.round_rect(x - 1.5, y - 1.5, width + 3, height + 3, 17, {74,68,82,.9})
+    Draw.round_rect(x, y, width, height, 16, {27,23,30,1})
+    -- From pink to blue.
+    local steps, top, long = 12, y + 16, height - 32
+    for i = 0, steps - 1 do
+        local t = i / (steps - 1)
+        local color = {255 - 165 * t, 61 + 62 * t, 139 + 116 * t, 1}
+        if i == 0 then Draw.shape("circle", x + 14, top - 3, 6, 6, color) end
+        if i == steps - 1 then Draw.shape("circle", x + 14, top + long - 3, 6, 6, color) end
+        Draw.rect(x + 14, top + long * i / steps, 6, long / steps + .5, color)
+    end
+    if icon then Draw.image({key=icon, name="fruitbridge_windows_icon"}, x + width - 54, y + 14, 40, 40) end
+    local left = x + 40
+    write(c.title, 32, "condensed", left, y + 13, {255,255,255,1}, inside - 44)
+    local at = y + 53
+    for _, line in {first or "", second or ""} do
+        if line ~= "" then write(line, 23, "plain", left, at, {178,174,184,1}, inside); at += 30 end
+    end
+    at += 9
+    for i, action in actions do
+        drawAction(action, left + (action.x or 0), at + (if i == 2 and rows == 2 then 40 else 0))
+    end
+    Draw.set_alpha(1)
+    return height
+end
+local function updateCards(dt)
+    for i = #cards, 1, -1 do
+        cards[i].age += dt
+        cards[i].left -= dt
+        if cards[i].left <= 0 then table.remove(cards, i) end
+    end
+    if session and session.showing then cards = {} end
+end
+local function drawCards()
+    local x, y = screenSize() - 470 - 44, 210
+    local call = ring and ring.shown
+    if call then y += drawCard(call, x, y, true) + 14 end
+    for i, c in cards do
+        if (i == 2 or call) and session then break end
+        if i == 2 and call then break end
+        y += drawCard(c, x, y, i == 1 and not call) + 14
+    end
+end
+
 local function draw(s, dt)
     Draw.begin_frame(dt)
     Draw.set_screen(WIDTH, HEIGHT)
@@ -763,6 +1076,7 @@ local function draw(s, dt)
     vise.native.call(set, "i32->", default)
     if ok and (s.large or film or s.beside) and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
     if ok and live.mic > 0 then pcall(drawMicrophone) end
+    if ok and hasCards() then pcall(drawCards) end
     Draw.end_frame()
     return ok
 end
@@ -802,15 +1116,21 @@ vise.on_tick(function(dt)
     live.age += dt
     if live.age > 2 then live.lens, live.mic = 0, 0 end
     updateRing(dt)
+    updateCards(dt)
+    updateHands()
     updateRaise(dt)
     if provider and keys.all and not (session and session.large) then
         if hit("answer") then answer(if ring and ring.phone then "accept" else "open") end
         if hit("decline") then answer("decline") end
     end
     if provider == "virtual" and hit("microphone") then vise.events.emit("fruitbridge.microphone", {}) end
-    if live.mic > 0 and not session then
+    if (live.mic > 0 or hasCards()) and not session then
         Draw.begin_frame(dt)
-        pcall(drawMicrophone)
+        if live.mic > 0 then pcall(drawMicrophone) end
+        if hasCards() then
+            local ok, why = pcall(drawCards)
+            if not ok then cards = {}; vise.log("FruitBridge: card failed: " .. tostring(why)) end
+        end
         Draw.end_frame()
     end
     -- In the large window they are typed into Android. PengVIn's VISE sees them all the same.

@@ -16,6 +16,7 @@ cp "$here/build.rs" "$here/Cargo.toml" "$here/mod.toml" "$here/setup-android.sh"
 cp -r "$root/receiver/src" "$root/receiver/Cargo.toml" "$root/receiver/Cargo.lock" "$mod/crates/receiver/"
 cp "$root/windows/scripts/fruitbridge.luau" "$mod/scripts/"
 cp "$root/assets/fruitbridge-icon-256.png" "$mod/scripts/lib/fruitbridge-icon.png"
+cp "$root/assets/letters.png" "$mod/scripts/lib/fruitbridge-letters.png"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$root/CREDITS.md" "$mod/"
 cp "$here/README.catalog.md" "$mod/README.md"
 # The notices are kept out of an installed mod unless they are in a folder.

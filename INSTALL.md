@@ -111,7 +111,7 @@ You do not need a Google account to check that it works.
 
 **Video calls:** the front camera shows your character only while the phone is open. The back camera shares your game and goes on when you put the phone away. [More about the cameras](https://github.com/f-taj/FruitBridge/blob/main/README.md#cameras-in-video-calls).
 
-**Change the keys:** pause menu → **PengVIn → Mods → FruitBridge**. Choose an action and press the new key. Backspace or Delete leaves it without one.
+**Change the keys:** pause menu → **PengVIn → Mods → FruitBridge**. Choose an action and press the new key, or a button of your controller. The cards show the one that you chose. Backspace or Delete leaves it without one.
 
 **Notifications and calls:** while the phone is put away, they show as cards. **Page Up** opens the notification or answers the call, **Page Down** declines the call. To turn the cards off, write the line `Notifications=0` in `~/.local/share/fruitbridge/FruitBridge.ini` (make the file if it is not there).
 

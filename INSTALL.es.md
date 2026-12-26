@@ -111,7 +111,7 @@ No necesitas una cuenta de Google para comprobar que funciona.
 
 **Videollamadas:** la cámara frontal muestra a tu personaje solo mientras el teléfono está abierto. La trasera comparte tu juego y sigue cuando guardas el teléfono. [Más sobre las cámaras](https://github.com/f-taj/FruitBridge/blob/main/README.es.md#cámaras-en-videollamadas).
 
-**Cambiar las teclas:** menú de pausa → **PengVIn → Mods → FruitBridge**. Elige una acción y pulsa la tecla nueva. Retroceso o Supr la dejan sin tecla.
+**Cambiar las teclas:** menú de pausa → **PengVIn → Mods → FruitBridge**. Elige una acción y pulsa la tecla nueva, o un botón de tu mando. Las tarjetas muestran la que elegiste. Retroceso o Supr la dejan sin tecla.
 
 **Notificaciones y llamadas:** con el teléfono guardado, salen como tarjetas. **RePág** (Page Up) abre la notificación o contesta la llamada, **AvPág** (Page Down) la rechaza. Para apagar las tarjetas, escribe la línea `Notifications=0` en `~/.local/share/fruitbridge/FruitBridge.ini` (crea el archivo si no existe).
 

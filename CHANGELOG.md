@@ -6,11 +6,12 @@
 - New: **notifications of your own phone** show as cards in the game, as those of Virtual Android do.
 - New: **Page Up** takes out the phone and opens the notification that the card shows.
 - New: an incoming call shows a card while it rings. **Page Up** answers it, **Page Down** declines it. A call from an app is opened, and you answer it on its screen.
+- The cards are new: the message, and below it a picture of the key that opens it. They show the key or the controller button that you chose, combinations too, and change with what you are using. In **PengVIn → Mods → FruitBridge** each action takes a key and a controller button.
 - Notifications that Do Not Disturb silences in Android do not show in the game.
 - If a phone on Wi-Fi goes out of reach, FruitBridge notices in about 12 seconds and looks for it again.
 - 12 hotkeys that you can change, instead of 10.
 
-The idea of keys for notifications and incoming calls comes from [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon. Thank you!
+The idea of keys for notifications and incoming calls, and the look of the cards, come from [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon. Thank you!
 
 ## 0.2.2 for Linux (PengVIn)
 

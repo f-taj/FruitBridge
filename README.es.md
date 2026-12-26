@@ -12,7 +12,7 @@ Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi
 
 - **Tu propio teléfono sin cable**, por el Wi-Fi de tu casa. Escribes un código una sola vez, dentro del juego. [Cómo se hace](INSTALL.es.md#sin-cable).
 - **Las notificaciones de tu propio teléfono** también salen en el juego, no solo las del Android virtual.
-- **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza.
+- **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza. La tarjeta muestra la tecla, o el botón del mando si eliges uno.
 
 Probado en el juego con un segundo Android en lugar de un teléfono, todavía no con uno real. Si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). Esto es para Linux. La versión de Windows aún no lo tiene.
 

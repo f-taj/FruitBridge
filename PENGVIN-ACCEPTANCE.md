@@ -31,6 +31,8 @@ A second Virtual Android, reached over Wi-Fi debugging, stood in for a phone.
 | In the game, over Wi-Fi: Page Up while a call rings | Android answers it |
 | In the game, Virtual Android: the same card, Page Up on it and on a call, Page Down on a call | Work |
 | Without the game, over a stand-in cable: picture, a text message told and opened, a call told and declined, clean end | Work |
+| In the game: cards with keys, arrows, combinations and controller buttons, accents and Cyrillic | Drawn right. Emoji are left out. Other alphabets use the game's own card, not tried |
+| In the game, with a made-up controller: LB + X opens a message, RB + B declines a call | Work. The card changes between key and button with what is used |
 | Wrong code | Refused, and nothing is remembered |
 | The phone stops answering | Noticed after about 12 s, the connection ends |
 

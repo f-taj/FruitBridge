@@ -12,7 +12,7 @@ Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or a
 
 - **Your own phone without a cable**, over your home Wi-Fi. You type a pairing code once, in the game. [How to](INSTALL.md#without-a-cable).
 - **Your own phone's notifications** show in the game too, not only those of Virtual Android.
-- **Page Up opens the notification** on the card. When someone calls, it answers, and **Page Down** declines.
+- **Page Up opens the notification** on the card. When someone calls, it answers, and **Page Down** declines. The card shows the key, or the controller button if you choose one.
 
 Tried in the game with a second Android in place of a phone, not with a real one yet. If you try it with yours, please [tell me](https://github.com/f-taj/FruitBridge/issues). These are for Linux. The Windows version does not have them yet.
 
