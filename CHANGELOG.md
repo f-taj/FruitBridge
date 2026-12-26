@@ -10,6 +10,7 @@
 - Notifications that Do Not Disturb silences in Android do not show in the game.
 - If a phone on Wi-Fi goes out of reach, FruitBridge notices in about 12 seconds and looks for it again.
 - 12 hotkeys that you can change, instead of 10.
+- Smoother video calls: the game no longer stutters while an app uses a camera, and Android gets up to 30 pictures a second from it instead of about 16. A web page in Virtual Android's Chrome still gets 16, a limit of the emulator's camera.
 
 The idea of keys for notifications and incoming calls, and the look of the cards, come from [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon. Thank you!
 

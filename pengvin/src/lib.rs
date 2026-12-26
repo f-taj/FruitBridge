@@ -100,6 +100,7 @@ pub struct App {
     microphone: Mutex<Option<(u8, Instant)>>,
     /// The camera that an app uses: 0 none, 1 back, 2 front.
     lens: AtomicU8,
+    film: film::Film,
     /// How far the mouse turned the camera since the script was told.
     look: [AtomicI32; 2],
     /// The back camera goes around the character: Android is shown beside it.
@@ -495,6 +496,17 @@ impl App {
     }
 }
 
+impl App {
+    /// Takes the pictures for Android's cameras, off the game's threads.
+    fn film(&self) {
+        let mut desk = film::Desk::default();
+        while !self.on(&self.quit) {
+            let busy = self.film.take(self.host, &mut desk, &self.camera);
+            thread::sleep(Duration::from_millis(if busy { 2 } else { 20 }));
+        }
+    }
+}
+
 extern "C" fn fruitbridge_event(name: *const c_char, json: *const c_char, length: usize) {
     let json = unsafe { std::slice::from_raw_parts(json.cast::<u8>(), length) };
     if let (Some(app), Ok(name)) = (APP.get(), unsafe { CStr::from_ptr(name) }.to_str()) {
@@ -511,7 +523,6 @@ extern "C" fn fruitbridge_tick() {
 struct FruitBridge {
     bridge: ViseBridgeMod,
     app: &'static App,
-    film: Mutex<film::Film>,
     /// The picture on the game's own screen: PengVIn's number for it, and ours.
     canvas: Mutex<(Option<u32>, u32, u8)>,
     turning: Mutex<Turning>,
@@ -674,6 +685,7 @@ impl NativeMod for FruitBridge {
             place: Mutex::default(),
             microphone: Mutex::default(),
             lens: AtomicU8::new(0),
+            film: film::Film::default(),
             look: [const { AtomicI32::new(0) }; 2],
             turning: AtomicI32::new(-1),
             around: AtomicBool::new(false),
@@ -695,8 +707,8 @@ impl NativeMod for FruitBridge {
         APP.set(app).map_err(|_| "FruitBridge is loaded twice")?;
         let app = APP.get().unwrap();
         let bridge = ViseBridgeMod::build(host, "fruitbridge", Some(vise_plugin_init), Some(vise_plugin_shutdown), Some("scripts"), None);
-        let threads = vec![thread::spawn(|| APP.get().unwrap().read()), thread::spawn(move || receiver::supervise(host, APP.get().unwrap()))];
-        Ok(Self { bridge, app, film: Mutex::default(), canvas: Mutex::default(), turning: Mutex::default(), threads: Mutex::new(threads) })
+        let threads = vec![thread::spawn(|| APP.get().unwrap().read()), thread::spawn(|| APP.get().unwrap().film()), thread::spawn(move || receiver::supervise(host, APP.get().unwrap()))];
+        Ok(Self { bridge, app, canvas: Mutex::default(), turning: Mutex::default(), threads: Mutex::new(threads) })
     }
 
     fn register(&self, host: Host) -> Result<(), String> {
@@ -744,7 +756,7 @@ impl NativeMod for FruitBridge {
         // The front camera needs the phone in the hand. The back one goes on sharing the game.
         let lens = app.lens.load(Relaxed);
         let lens = if lens == 2 && !app.on(&app.visible) { 0 } else { lens };
-        self.film.lock().unwrap().tick(app.host, lens, app.screen.turned(), &app.camera);
+        app.film.ask(app.host, lens, app.screen.turned());
     }
 
     fn overlay(&self, surface: &Overlay) {
@@ -857,7 +869,6 @@ impl NativeMod for FruitBridge {
         for thread in self.threads.lock().unwrap().drain(..) {
             let _ = thread.join();
         }
-        self.film.lock().unwrap().close(self.app.host);
     }
 }
 

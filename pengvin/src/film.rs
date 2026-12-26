@@ -1,5 +1,6 @@
 //! The game's picture for Android's cameras. PengVIn hands it over after the
 //! frame is on its way: nothing here waits for the graphics card.
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use pengvin_mod::Host;
@@ -12,22 +13,40 @@ const DOWN: usize = SHOWN.1 as usize;
 const INTERVAL: Duration = Duration::from_millis(33);
 /// How long to wait for a picture that was asked for.
 const ABANDON: Duration = Duration::from_secs(1);
+/// A picture comes some frames after it was asked for. Waiting for each before the
+/// next one gave only 16 a second at 60 fps, and fewer in a slower game.
+const ON_THE_WAY: usize = 4;
 
+/// What was asked for: its number, when, and whether it is only for its size.
+type Asked = (u32, Instant, bool);
+
+/// The game's thread only asks. Another one takes the pictures and makes them
+/// smaller: that needs some milliseconds, which the player would notice.
 #[derive(Default)]
 pub struct Film {
-    /// The one picture that is asked for, and whether it is only for its size.
-    asked: Option<(u32, Instant, bool)>,
-    last: Option<Instant>,
+    plan: Mutex<Plan>,
+}
+
+#[derive(Default)]
+struct Plan {
+    asked: Vec<Asked>,
+    /// When the next one is due.
+    next: Option<Instant>,
     number: u32,
+    /// The camera, and Android's quarter turns.
+    now: (u8, u8),
+}
+
+/// The memory of the thread that takes them.
+#[derive(Default)]
+pub struct Desk {
     scaled: Vec<u8>,
     small: Vec<u8>,
-    /// The camera, and whether Android is in landscape.
-    now: (u8, bool),
 }
 
 struct Taken<'a> {
     number: u32,
-    wanted: u32,
+    wanted: &'a [Asked],
     lens: u8,
     turn: u8,
     scaled: &'a mut Vec<u8>,
@@ -41,7 +60,7 @@ unsafe extern "C" fn take(
     let taken = unsafe { &mut *(user as *mut Taken) };
     taken.number = number;
     // Other mods share the capture: only what was asked for is ours.
-    if number == taken.wanted && !rgba.is_null() {
+    if taken.wanted.iter().any(|&(wanted, _, only_size)| number == wanted && !only_size) && !rgba.is_null() {
         let from = unsafe { std::slice::from_raw_parts(rgba, length) };
         let shape = if taken.turn & 1 == 1 { (DOWN, ACROSS) } else { (ACROSS, DOWN) };
         taken.good = fit(from, (width as usize, height as usize), shape, taken.scaled);
@@ -91,42 +110,61 @@ fn place(picture: &[u8], turn: u8, lens: u8, to: &mut Vec<u8>) {
 }
 
 impl Film {
-    /// `turn`: Android's quarter turns.
-    pub fn tick(&mut self, host: Host, lens: u8, turn: u8, camera: &Slots) {
+    /// On the game's thread. `turn`: Android's quarter turns.
+    pub fn ask(&self, host: Host, lens: u8, turn: u8) {
+        let mut plan = self.plan.lock().unwrap();
         // What was asked for the back camera must never reach the front one.
-        if std::mem::replace(&mut self.now, (lens, turn & 1 == 1)) != self.now {
-            self.asked = None;
+        if std::mem::replace(&mut plan.now, (lens, turn)) != (lens, turn) {
+            plan.asked.clear();
         }
         if lens == 0 {
-            self.asked = None;
+            plan.next = None;
             return;
         }
+        plan.asked.retain(|(_, since, _)| since.elapsed() < ABANDON);
+        let now = Instant::now();
+        let due = plan.next.unwrap_or(now);
+        if plan.asked.len() >= ON_THE_WAY || now < due {
+            return;
+        }
+        // At an even pace, whatever the game's own is.
+        plan.next = Some(if now - due < INTERVAL { due + INTERVAL } else { now + INTERVAL });
+        // Far from the numbers of other mods, which usually count from 1.
+        plan.number = if plan.number == 0 { 0x4000_0000 | std::process::id() << 8 } else { plan.number.wrapping_add(1).max(1) };
+        // The back camera shares the whole game. For the front one, the first
+        // picture would show too much: it only tells how large it is.
         let gpu = host.gpu_ext();
-        if let Some((wanted, since, only_size)) = self.asked {
-            let mut taken = Taken { number: 0, wanted, lens, turn, scaled: &mut self.scaled, small: &mut self.small, good: false };
-            let any = unsafe { gpu.card_grab_take_cropped_raw(take, &raw mut taken as usize) };
-            let (number, good) = (taken.number, taken.good);
-            if any && good && !only_size {
-                camera.publish(&self.small);
-            }
-            if (any && number == wanted) || since.elapsed() > ABANDON {
-                self.asked = None;
-            }
-        }
-        if self.asked.is_none() && self.last.is_none_or(|last| last.elapsed() >= INTERVAL) {
-            // Far from the numbers of other mods, which usually count from 1.
-            self.number = if self.number == 0 { 0x4000_0000 | std::process::id() << 8 } else { self.number.wrapping_add(1).max(1) };
-            // The back camera shares the whole game. For the front one, the first
-            // picture would show too much: it only tells how large it is.
-            let part = (lens == FRONT).then(|| gpu.card_grab_last_extent().map(|(width, height)| crop(width, height, turn & 1 == 1)));
-            gpu.card_grab_request_cropped(self.number, part.flatten());
-            let now = Instant::now();
-            (self.asked, self.last) = (Some((self.number, now, part == Some(None))), Some(now));
-        }
+        let part = (lens == FRONT).then(|| gpu.card_grab_last_extent().map(|(width, height)| crop(width, height, turn & 1 == 1)));
+        let asked = (plan.number, now, part == Some(None));
+        plan.asked.push(asked);
+        drop(plan);
+        gpu.card_grab_request_cropped(asked.0, part.flatten());
     }
 
-    pub fn close(&mut self, _: Host) {
-        self.asked = None;
+    /// On a thread of its own. False: nothing is on its way.
+    pub fn take(&self, host: Host, desk: &mut Desk, camera: &Slots) -> bool {
+        let (wanted, now) = {
+            let plan = self.plan.lock().unwrap();
+            (plan.asked.clone(), plan.now)
+        };
+        if wanted.is_empty() {
+            return false;
+        }
+        let mut taken = Taken { number: 0, wanted: &wanted, lens: now.0, turn: now.1, scaled: &mut desk.scaled, small: &mut desk.small, good: false };
+        if !unsafe { host.gpu_ext().card_grab_take_cropped_raw(take, &raw mut taken as usize) } {
+            return true;
+        }
+        let (number, good) = (taken.number, taken.good);
+        let mut plan = self.plan.lock().unwrap();
+        // They come in order: older ones that did not come were left out.
+        if let Some(at) = plan.asked.iter().position(|asked| asked.0 == number) {
+            plan.asked.drain(..=at);
+            // Still the same camera: `ask` would have forgotten it otherwise.
+            if good {
+                camera.publish(&desk.small);
+            }
+        }
+        true
     }
 }
 

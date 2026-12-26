@@ -249,7 +249,7 @@ fn watch(shared: &Shared, window: &Window) {
         };
         // The mod needs a moment to point the game's camera.
         thread::sleep(Duration::from_millis(350));
-        let mut count = 0u32;
+        let (mut count, start) = (0u32, Instant::now());
         let filmed = window.film(lens == Lens::Back, PICTURE, &mut |picture| {
             if let Some(picture) = picture {
                 count += 1;
@@ -261,7 +261,7 @@ fn watch(shared: &Shared, window: &Window) {
             println!("[Camera] {error}");
         }
         *shared.picture.lock().unwrap() = None;
-        println!("[Camera] {lens:?}: {count} pictures");
+        println!("[Camera] {lens:?}: {count} pictures, {:.0} a second", f64::from(count) / start.elapsed().as_secs_f64().max(0.1));
         if count == 0 {
             thread::sleep(Duration::from_secs(1));
         }
