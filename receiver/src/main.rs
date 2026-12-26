@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Brings Android to the game: a phone on USB, or our own Android on this PC.
+//! Brings Android to the game: the player's phone, or our own Android on this PC.
 //! The mod starts one of these for its game and reads the pictures from it.
 //! Everything that depends on the operating system is in `os`.
 /// The usual one ends this program when nobody listens any more. The game may be
@@ -27,6 +27,7 @@ mod pictures;
 mod sound;
 mod turn;
 mod usb;
+mod wireless;
 
 use std::io;
 use std::path::PathBuf;

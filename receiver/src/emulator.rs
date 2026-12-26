@@ -16,10 +16,10 @@ use crate::camera::Cameras;
 use crate::games;
 use crate::grpc::{self, Client, Subscription};
 use crate::inner::Inner;
-use crate::input::{Android, Button, Input, Message, Touch};
+use crate::input::{Android, Answer, Button, Input, Message, Touch};
 use crate::mic::Mic;
 use crate::turn::{Turn, Watch};
-use crate::notes::{self, Notes};
+use crate::notes::{self, Desk, Notes};
 use crate::os::{self, Family, Game};
 use crate::pad::Pad;
 use crate::pictures::{self, HEIGHT, Newest, WIDTH};
@@ -63,6 +63,7 @@ struct Control {
     turn: Arc<Turn>,
     token: String,
     adb: PathBuf,
+    desk: Arc<Desk>,
     /// Counts the calls, so that only the newest is ended.
     calls: Arc<AtomicU32>,
     /// Who called last.
@@ -169,6 +170,10 @@ impl Android for Control {
         self.turn.flip();
     }
 
+    fn answer(&mut self, answer: Answer) {
+        self.desk.answer(answer);
+    }
+
     fn message(&mut self, message: Message) {
         let _ = match message {
             Message::Text { from, text } => {
@@ -199,6 +204,7 @@ impl Android for Control {
                 });
                 result
             }
+            Message::Pair(_) => Ok(()),
         };
     }
 }
@@ -406,6 +412,10 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
     let mut screen = pictures::screen(game)?;
     let adb = adb(sdk);
     let turn = Turn::new(adb.clone());
+    let desk = Desk::new(notes::now(), {
+        let adb = adb.clone();
+        move |line| notes::shell(&adb, line)
+    });
     let input = Input::start(game, Control {
         turn: Arc::clone(&turn),
         client: Client::connect(GRPC_PORT, token)?,
@@ -416,11 +426,12 @@ fn stream(game: &Game, emulator: &mut Emulator, sdk: &Path, token: &str, cameras
         mic: mic.clone(),
         token: token.into(),
         adb: adb.clone(),
+        desk: Arc::clone(&desk),
         calls: Arc::default(),
         caller: String::new(),
     })?;
     let _calls = mic.as_ref().map(|mic| mic.calls(adb.clone()));
-    let _notes = game.teller().map(|tell| Notes::start(adb.clone(), tell));
+    let _notes = game.teller().map(|tell| Notes::start(desk, tell));
     // What is copied in Android can be pasted on the PC, while Android is seen. It
     // starts with nothing copied, so nothing old comes.
     let looked = Arc::new(AtomicBool::new(false));

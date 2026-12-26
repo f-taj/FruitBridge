@@ -59,6 +59,15 @@ pub trait Android: Send + 'static {
     fn microphone(&mut self) {}
     /// Turns the screen by hand.
     fn turn(&mut self) {}
+    /// The player's answer to a notification or a call that the game showed.
+    fn answer(&mut self, _answer: Answer) {}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Answer {
+    Open,
+    Accept,
+    Decline,
 }
 
 #[derive(Debug, PartialEq)]
@@ -66,6 +75,8 @@ pub enum Message {
     Text { from: String, text: String },
     Call { from: String },
     HangUp,
+    /// The code that a phone shows to be paired over Wi-Fi.
+    Pair(String),
 }
 
 /// Longer texts are cut: nobody sends them.
@@ -80,6 +91,7 @@ impl Message {
             1 => text.split_once('\n').map(|(from, text)| Self::Text { from: from.into(), text: text.into() }),
             2 => Some(Self::Call { from: text.into() }),
             3 => Some(Self::HangUp),
+            4 => Some(Self::Pair(text.into())),
             _ => None,
         }
     }
@@ -195,6 +207,10 @@ impl<A: Android> Hands<A> {
                 self.android.turn();
                 return Ok(());
             }
+            20..=22 => {
+                self.android.answer([Answer::Open, Answer::Accept, Answer::Decline][kind as usize - 20]);
+                return Ok(());
+            }
             4 => Button::Back,
             5 => Button::Home,
             7 => Button::VolumeUp,
@@ -307,4 +323,5 @@ fn texts_arrive_whole() {
     assert_eq!(Message::new(2, b"Ana\0"), Some(Message::Call { from: "Ana".into() }));
     assert_eq!(Message::new(1, b"no text"), None);
     assert_eq!(Message::new(3, b""), Some(Message::HangUp));
+    assert_eq!(Message::new(4, b"012345\0\0"), Some(Message::Pair("012345".into())));
 }

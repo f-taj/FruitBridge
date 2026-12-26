@@ -16,7 +16,7 @@ vise_handle_t tick_handle{};
 constexpr const char* names[]{"fruitbridge.screen.open", "fruitbridge.screen.close", "fruitbridge.touch.toggle", "fruitbridge.media",
     "fruitbridge.large.toggle", "fruitbridge.pad", "fruitbridge.text", "fruitbridge.microphone", "fruitbridge.place",
     "fruitbridge.turn", "fruitbridge.handset", "fruitbridge.around", "fruitbridge.paused",
-    "fruitbridge.microphones", "fruitbridge.microphone.pick"};
+    "fruitbridge.microphones", "fruitbridge.microphone.pick", "fruitbridge.answer", "fruitbridge.pair"};
 vise_handle_t handles[std::size(names)]{};
 
 void VISE_CALL event(void* which, vise_str_view_t, vise_str_view_t json) {
@@ -44,7 +44,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = VISE_ABI_MINOR;
     info->name = {"FruitBridge", 11};
-    info->version = {"0.2.2", 5};
+    info->version = {"0.3.0", 5};
     info->author = {"ftaj", 4};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     for (size_t i = 0; status == VISE_OK && i < std::size(names); ++i)

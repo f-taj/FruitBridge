@@ -14,7 +14,9 @@ pub const MICROPHONE: usize = 1;
 pub const MENU: usize = 2;
 pub const TOUCH: usize = 3;
 pub const ROTATE: usize = 4;
-const COUNT: usize = 10;
+pub const ANSWER: usize = 10;
+pub const DECLINE: usize = 11;
+const COUNT: usize = 12;
 
 /// PengVIn's name for it, the player's, the script's, and the usual key.
 const ALL: [(&str, &str, &str, u8); COUNT] = [
@@ -28,6 +30,8 @@ const ALL: [(&str, &str, &str, u8); COUNT] = [
     ("previous", "Android previous track", "previous", 0x35),
     ("play-pause", "Android play / pause", "play_pause", 0x36),
     ("next", "Android next track", "next", 0x37),
+    ("answer", "Open Android notification / answer call", "answer", 0x21),
+    ("decline", "Decline Android call", "decline", 0x22),
 ];
 
 #[derive(Default)]

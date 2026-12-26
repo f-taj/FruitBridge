@@ -12,9 +12,9 @@ local homeActions = {
 -- PengVIn paints Android itself, over the screen that shows these in the middle.
 local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
-local VERSION = "0.2.2"
+local VERSION = "0.3.0"
 local options = {
-    {name="Physical Android", note="USB device", provider="physical"},
+    {name="Physical Android", note="USB or Wi-Fi", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
 }
 local selected = 1
@@ -30,7 +30,7 @@ local provider = nil -- Kept while the phone is stowed. Android goes on running.
 -- The usual keys. Where the player can change them, the mod tells which ones they are
 -- and when one is pressed: see "fruitbridge.keys". The script then reads none itself.
 local keys = {menu="Tab / D-pad up", large="F12", touch="8", rotate="9", microphone="F5",
-    volume_down="3", volume_up="4", previous="5", play_pause="6", next="7"}
+    volume_down="3", volume_up="4", previous="5", play_pause="6", next="7", answer="PAGEUP", decline="PAGEDOWN"}
 local mediaKeys = {"volume_down", "volume_up", "previous", "play_pause", "next"}
 local told = nil -- Those the mod has told about since the last frame.
 local hints
@@ -43,8 +43,8 @@ local function writeHints()
         "Mouse   Left: touch, right: back, wheel: home",
         k.volume_down .. "   Volume down     " .. k.volume_up .. "   Volume up",
         k.previous .. " Previous   " .. k.play_pause .. " Play/pause   " .. k.next .. " Next",
-        k.microphone .. "   Microphone on or off",
-        "Ctrl+V   Paste from the PC",
+        k.microphone .. "   Microphone     Ctrl+V   Paste from the PC",
+        k.answer .. "   Answer, open message",
     }
 end
 writeHints()
@@ -113,8 +113,8 @@ end
 local oldVise = {"VISE is too old", "FruitBridge needs a newer VISE.", "Update it and start the game again."}
 local messages = {
     physical = {
-        waiting = {"Waiting for your phone", "Connect it with USB, unlock it and", "allow USB debugging."},
-        missing = {"Setup required", "USB mode is not installed completely.", "See the installation guide."},
+        waiting = {"Waiting for your phone", "Connect it with USB and unlock it,", "or press Enter to use Wi-Fi."},
+        missing = {"Setup required", "The phone's tools are not installed.", "See the installation guide."},
     },
     virtual = {
         waiting = {"Starting Android", "This takes about 20 seconds.", "The first time takes a minute."},
@@ -240,11 +240,9 @@ end)
 vise.events.on("vise.phone.call_ended", function(p)
     if provider == "virtual" and type(p) == "table" and p.direction == "in" then send("3", "") end
 end)
-vise.events.on("fruitbridge.note", function(p)
-    if type(p) ~= "table" or type(p.s) ~= "string" or (session and session.showing) then return end
-    local text = string.gsub(p.s, "%x%x", function(pair) return string.char(tonumber(pair, 16)) end)
-    local title, body = string.match(text, "^([^\n]*)\n(.*)$")
-    if not title or mirrored[body] then return end
+local function plain(hex) return (string.gsub(hex, "%x%x", function(pair) return string.char(tonumber(pair, 16)) end)) end
+-- `hint`: the key that opens it. It goes first: the card shows only two lines.
+local function card(title, body, hint)
     if title == "" then title = "Android" end
     if #body > 120 then
         local cut = 117
@@ -252,10 +250,107 @@ vise.events.on("fruitbridge.note", function(p)
         while cut > 0 and bit32.band(string.byte(body, cut + 1), 0xC0) == 0x80 do cut -= 1 end
         body = string.sub(body, 1, cut) .. "..."
     end
+    if hint then body = "[" .. hint .. "] " .. body end
     -- The only one of the game's notices with both a title and a text.
     local shown, why = vise.gameui.notice("card", title, body, icon or nil, 6)
     if not shown then vise.log("FruitBridge: notice refused: " .. tostring(why)) end -- Never the text itself.
+end
+-- Only a mod that tells about its keys knows these two.
+local function named(name) return if keys.all and keys[name] ~= "-" and string.find(keys.all, name .. "=", 1, true) then keys[name] else nil end
+vise.events.on("fruitbridge.note", function(p)
+    if type(p) ~= "table" or type(p.s) ~= "string" or (session and session.showing) then return end
+    local title, body = string.match(plain(p.s), "^([^\n]*)\n(.*)$")
+    if not title or mirrored[body] then return end
+    card(title, body, named("answer"))
 end)
+-- A call in Android. It is told again and again while it rings, and once more without
+-- a text when it is over. The phone itself can be answered from here, an app only opened.
+local ring = nil
+vise.events.on("fruitbridge.ring", function(p)
+    if type(p) ~= "table" or type(p.s) ~= "string" then return end
+    local kind, title, body = string.match(plain(p.s), "^([pa])([^\n]*)\n(.*)$")
+    if not kind then ring = nil; return end
+    ring = ring or {card=0}
+    ring.phone, ring.title, ring.body, ring.age = kind == "p", title, body, 0
+end)
+local function updateRing(dt)
+    local r = ring
+    if not r then return end
+    r.age += dt
+    r.card -= dt
+    if r.age > 5 then ring = nil; return end
+    -- The game's own phone rings for this one already.
+    if r.card > 0 or mirrored[r.body] or (session and session.showing) then return end
+    r.card = 7
+    local answer, decline = named("answer"), named("decline")
+    if not r.phone then card(r.title, r.body, answer); return end
+    -- Only the keys: the card shows two lines, and who calls is its title.
+    local lines = (if answer then answer .. ": answer " else "") .. (if decline then decline .. ": decline" else "")
+    card(r.title, if lines == "" then r.body else lines)
+end
+-- Takes out the game's phone as its own key does, and opens FruitBridge on it.
+local raise = nil
+local function updateRaise(dt)
+    local r = raise
+    if not r then return end
+    r.left -= dt
+    if session or r.left <= 0 or not phone.open_app then
+        if not session then vise.log("FruitBridge: the phone did not come out") end
+        raise = nil
+    elseif phone.is_open() then
+        r.wait -= dt
+        if r.wait <= 0 then
+            r.wait = .2
+            phone.open_app(tile) -- Refused until the phone's own screen is there.
+        end
+    elseif r.press > 0 then
+        r.press -= dt
+        invoke("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", 0, 0x4CF871D0, 1)
+    end
+end
+local function answer(what)
+    vise.events.emit("fruitbridge.answer", {s=what})
+    if what == "open" and not session then raise = {left=5, press=.12, wait=0} end
+end
+
+-- Pairing a phone over Wi-Fi: the player types the six digits that it shows.
+local pairSteps = {["1"]="Pairing...", ["2"]="Paired. Connecting...", ["3"]="Not accepted. Look at the code again.",
+    ["4"]="No phone found. Is its code still shown?"}
+vise.events.on("fruitbridge.paired", function(p)
+    local pairing = session and session.pairing
+    if not pairing or type(p) ~= "table" then return end
+    pairing.step = tostring(p.s)
+    if pairing.step == "3" or pairing.step == "4" then pairing.digits = "" end
+end)
+local digitKeys = {0x08}
+for i = 0, 9 do table.insert(digitKeys, 0x30 + i); table.insert(digitKeys, 0x60 + i) end
+local function newPairing()
+    local p = {digits="", next=0, held={}}
+    for _, key in digitKeys do p.held[key] = true end -- Until it is seen up.
+    return p
+end
+local function updatePairing(p, pressed)
+    local digit = nil
+    for _, key in digitKeys do
+        local down = vise.input.is_key_down(key)
+        if down and not p.held[key] then
+            if key == 0x08 then p.digits = string.sub(p.digits, 1, -2) else digit = key % 16 end
+        end
+        p.held[key] = down
+    end
+    if p.step == "1" or p.step == "2" then return end
+    -- With a controller: down changes the digit, A takes it.
+    if pressed.down then p.next = (p.next + 1) % 10 elseif pressed.up then p.next = (p.next + 9) % 10 end
+    if pressed.accept then digit = p.next end
+    if digit and #p.digits < 6 then
+        p.digits ..= tostring(digit)
+        p.next, p.step = 0, nil
+        if #p.digits == 6 then
+            p.step = "1"
+            vise.events.emit("fruitbridge.pair", {s=p.digits})
+        end
+    end
+end
 
 -- What Android's apps use now: the camera (1 back, 2 front) and the microphone.
 -- The receiver repeats it, so nothing stays on without one.
@@ -494,7 +589,7 @@ local function show(s)
     vise.events.emit("fruitbridge.screen.open", {provider=provider})
 end
 local function menu(s)
-    s.showing, s.picture, s.cursor, s.large = false, nil, nil, false
+    s.showing, s.picture, s.cursor, s.large, s.pairing = false, nil, nil, false, nil
     vise.events.emit("fruitbridge.screen.close", {})
 end
 
@@ -534,6 +629,27 @@ local function drawMenu(s, w)
     for i, line in hints do
         Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end
+end
+
+local function drawPairing(s, w)
+    local p, brightness = s.pairing, s.brightness
+    local paper, ink, muted = tone(paper, brightness), tone(ink, brightness), tone(muted, brightness)
+    local left, width = w * .08, w * .84
+    Draw.rect(0, 0, w, 1080, paper)
+    Draw.text("Pair over Wi-Fi", left, 105, {size=40, face="bold", color=ink, max_width=width})
+    for i, line in {"Only the first time. On your phone, open", "Developer options, Wireless debugging,", "Pair device with pairing code.", "Then type its six digits here:"} do
+        Draw.text(line, left, 160 + i * 38, {size=24, color=ink, max_width=width})
+    end
+    local size = width / 6
+    for i = 1, 6 do
+        local on = i == #p.digits + 1
+        Draw.round_rect(left + (i - 1) * size + 4, 390, size - 8, 100, 12, tone(if on then {178,204,170,1} else {228,226,213,1}, brightness))
+        local digit = if on then tostring(p.next) else string.sub(p.digits, i, i)
+        if digit ~= "" then Draw.text(digit, left + (i - .5) * size - 12, 414, {size=44, face="bold", color=if on then muted else ink}) end
+    end
+    if p.step then Draw.text(pairSteps[p.step] or "", left, 540, {size=26, face="bold", color=ink, max_width=width}) end
+    Draw.text("Phone and PC must be on the same network.", left, 620, {size=22, color=muted, max_width=width})
+    Draw.text("Backspace   Delete     " .. keys.menu .. "   Back", left, 960, {size=22, color=muted, max_width=width})
 end
 
 local function drawCursor(s, x, y, width, height, scale)
@@ -630,6 +746,8 @@ local function draw(s, dt)
                 Draw.image(p, 0, 0, w, 1080, dim)
             end
             if not dim then drawCursor(s, 0, 0, w, 1080, 1) end
+        elseif s.pairing then
+            drawPairing(s, w)
         else
             local text = if s.state == "old" then oldVise else messages[provider][s.state] or messages[provider].waiting
             local left, width = w * .08, w * .84
@@ -683,6 +801,12 @@ vise.on_tick(function(dt)
     end
     live.age += dt
     if live.age > 2 then live.lens, live.mic = 0, 0 end
+    updateRing(dt)
+    updateRaise(dt)
+    if provider and keys.all and not (session and session.large) then
+        if hit("answer") then answer(if ring and ring.phone then "accept" else "open") end
+        if hit("decline") then answer("decline") end
+    end
     if provider == "virtual" and hit("microphone") then vise.events.emit("fruitbridge.microphone", {}) end
     if live.mic > 0 and not session then
         Draw.begin_frame(dt)
@@ -690,7 +814,7 @@ vise.on_tick(function(dt)
         Draw.end_frame()
     end
     -- In the large window they are typed into Android. PengVIn's VISE sees them all the same.
-    if provider and not (session and session.large) then
+    if provider and not (session and (session.large or session.pairing)) then
         for _, name in mediaKeys do
             if hit(name) then vise.events.emit("fruitbridge.media", {key=name}) end
         end
@@ -705,7 +829,7 @@ vise.on_tick(function(dt)
     local s = session
     if not s then return end
     if not phone.is_open() then close("phone closed"); return end
-    local back = vise.input.is_key_down(0x08) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B")
+    local back = (vise.input.is_key_down(0x08) and not s.pairing) or vise.input.is_key_down(0x1B) or vise.input.pad_is_down("B")
     if s.leaving then s.leaving = back or vise.input.pad_is_down("LS") or vise.input.pad_is_down("RS") end
     if back and not s.large and not s.leaving then close(); return end
     local pressed = readButtons(s) -- Before the phone's actions are turned off for this frame.
@@ -721,12 +845,21 @@ vise.on_tick(function(dt)
     for _, action in homeActions do
         Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
     end
-    if s.cursor then
+    if s.cursor or s.pairing then -- The digits must not choose a weapon.
         for _, action in mouseActions do
             Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
         end
     end
-    if s.attached and s.showing then
+    if s.state == "live" then s.pairing = nil end
+    if s.attached and s.pairing then
+        updatePairing(s.pairing, pressed)
+        if (pushed and hit("menu")) or ((not pushed or keys.buttons == "script") and pressed.menu) then
+            s.pairing = nil
+            s.leaving = true
+        end
+    elseif s.attached and s.showing and provider == "physical" and s.state == "waiting" and pressed.accept then
+        s.pairing = newPairing()
+    elseif s.attached and s.showing then
         if (pushed and hit("menu") and not s.large) or ((not pushed or keys.buttons == "script") and pressed.menu) then
             menu(s)
         elseif not s.large and hit("touch") then

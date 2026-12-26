@@ -28,11 +28,18 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 | scrcpy's own window and its libraries | Dropped from the Windows package | Never used there |
 | PengVIn plugin and Python provider of 0.1 | Dropped in 0.2.0 | The receiver does their work. They are in the history, up to 0.1.7 |
 
+## Your own phone over Wi-Fi, notifications and calls
+
+- `receiver/src/usb.rs` waits for a phone on USB, then for a paired one on Wi-Fi. After that both are the same. `wireless.rs` finds and pairs phones with ADB's own commands (`mdns services`, `pair`, `connect`) and notices one that is gone.
+- `receiver/src/notes.rs` reads notifications and calls through ADB, for both Androids. Text to the mod: title and text, or a first byte of 3 (pairing) or 4 (a call rings).
+- The mod sends three more kinds of packet: open, accept, decline. The script shows the cards and takes out the phone.
+
 ## State
 
-- **PengVIn (Linux):** everything in the README, tried in the game.
+- **PengVIn (Linux):** 0.3.0. What was tried is in `PENGVIN-ACCEPTANCE.md`.
 - **Windows:** 0.2.2 is released. It has everything that the Linux version 0.2.2 has. The 3D phone turns
   through VISE's own hooks (`windows/plugin/handset.hpp`, the same as `pengvin/src/handset.rs`).
+- Not in the Windows plugin yet: Wi-Fi pairing, cards for your own phone, and the keys for notifications and calls. The receiver and the script have them.
 - Not tried on Windows yet: a PC without a Vulkan driver.
 - The plugin for Windows decides which keys are Android's (`takes`, as in `pengvin/src/lib.rs`). Its settings are in
   `FruitBridge.ini`, and its page in VISE's own menu (`windows/plugin/menu.hpp`) changes them.

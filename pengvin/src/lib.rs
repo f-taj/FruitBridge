@@ -49,6 +49,11 @@ fn emit(name: &CStr, json: &str) {
     }
 }
 
+/// How long after a notification its key opens it. The card shows for half of it.
+const OPENS: Duration = Duration::from_secs(12);
+/// The receiver repeats a call while it rings.
+const RINGS: Duration = Duration::from_secs(5);
+
 /// A press that moved less than this did not want to turn the camera.
 const CLICK: i32 = 12;
 
@@ -70,6 +75,10 @@ pub struct App {
     state: AtomicU8,
     /// Android runs: it has shown a picture since it was started. Also while the phone is put away.
     alive: AtomicBool,
+    /// When a notification was last shown.
+    noted: Mutex<Option<Instant>>,
+    /// When a call last rang, and whether it is one of the phone itself.
+    rang: Mutex<Option<(Instant, bool)>>,
     brightness: AtomicU32,
     /// The newest picture for the phone, and whether it is not painted yet.
     ready: Mutex<(Vec<u8>, bool)>,
@@ -214,8 +223,15 @@ impl App {
             hotkeys::TOUCH => self.usable(),
             hotkeys::ROTATE => self.usable(),
             hotkeys::LARGE => self.usable(),
+            hotkeys::ANSWER => self.rings().is_some() || (!self.on(&self.visible) && self.noted.lock().unwrap().is_some_and(|at| at.elapsed() < OPENS)),
+            hotkeys::DECLINE => self.rings() == Some(true),
             _ => self.on(&self.alive),
         }
+    }
+
+    /// A call waits for an answer. True: it can be answered and declined from here.
+    fn rings(&self) -> Option<bool> {
+        self.rang.lock().unwrap().filter(|(at, _)| at.elapsed() < RINGS).map(|(_, phone)| phone)
     }
 
     fn event(&self, name: &str, json: &str) {
@@ -227,6 +243,8 @@ impl App {
                 if self.emulated.swap(emulator, Relaxed) != emulator {
                     self.switching.store(true, Relaxed);
                     self.alive.store(false, Relaxed);
+                    *self.noted.lock().unwrap() = None;
+                    *self.rang.lock().unwrap() = None;
                 }
                 *self.ready.lock().unwrap() = Default::default();
                 if !self.painter.lock().unwrap().open(self.host) {
@@ -289,6 +307,21 @@ impl App {
                 }
             }
             "fruitbridge.microphone" if self.on(&self.wanted) && self.on(&self.emulated) => self.input.send(Kind::Microphone, 0, 0),
+            "fruitbridge.answer" if self.on(&self.wanted) => {
+                *self.noted.lock().unwrap() = None;
+                match value {
+                    "open" => self.input.send(Kind::Open, 0, 0),
+                    "accept" => self.input.send(Kind::Accept, 0, 0),
+                    "decline" => self.input.send(Kind::Decline, 0, 0),
+                    _ => {}
+                }
+            }
+            // The code of a phone that wants to be paired over Wi-Fi.
+            "fruitbridge.pair" if self.on(&self.wanted) && !self.on(&self.emulated) => {
+                if value.len() == 6 && value.bytes().all(|digit| digit.is_ascii_digit()) {
+                    self.input.text(value.as_bytes(), 4);
+                }
+            }
             "fruitbridge.microphones" => microphones::list(self.host),
             "fruitbridge.microphone.pick" => {
                 let picked = value.parse().is_ok_and(|at| microphones::pick(self, at));
@@ -313,13 +346,21 @@ impl App {
     /// Tells the script what the receiver has said.
     fn hear(&self) {
         for hex in std::mem::take(&mut *self.messages.lock().unwrap()) {
-            if !self.on(&self.wanted) || !self.on(&self.emulated) {
+            if !self.on(&self.wanted) {
                 continue;
             }
             // 01, then the camera and the microphone in use, again and again while one is.
             if let Some([b'3', lens @ b'0'..=b'2', b'3', microphone @ b'0'..=b'3']) = hex.strip_prefix("01").map(str::as_bytes) {
                 self.live(lens - b'0', microphone - b'0');
-            } else if self.places.setting("Notifications").as_deref() != Some("0") {
+            } else if let Some(step) = hex.strip_prefix("033") {
+                emit(c"fruitbridge.paired", &format!(r#"{{"s":"{step}"}}"#));
+            } else if self.places.setting("Notifications").as_deref() == Some("0") {
+            } else if let Some(call) = hex.strip_prefix("04") {
+                // 'p' for one of the phone itself, then who calls. Nothing: it is over.
+                *self.rang.lock().unwrap() = (!call.is_empty()).then(|| (Instant::now(), call.starts_with("70")));
+                emit(c"fruitbridge.ring", &format!(r#"{{"s":"{call}"}}"#));
+            } else {
+                *self.noted.lock().unwrap() = Some(Instant::now());
                 emit(c"fruitbridge.note", &format!(r#"{{"s":"{hex}"}}"#));
             }
         }
@@ -619,6 +660,8 @@ impl NativeMod for FruitBridge {
             let_go: AtomicBool::new(false),
             state: AtomicU8::new(WAITING),
             alive: AtomicBool::new(false),
+            noted: Mutex::default(),
+            rang: Mutex::default(),
             brightness: AtomicU32::new(75),
             ready: Mutex::default(),
             painter: Mutex::default(),

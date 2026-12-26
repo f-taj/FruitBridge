@@ -2,7 +2,7 @@
 
 [English](INSTALL.md) · [Qué hace FruitBridge](https://github.com/f-taj/FruitBridge/blob/main/README.es.md)
 
-FruitBridge 0.2.2 pone Android en el teléfono 3D de PengVIn. Puedes preparar el **Android virtual**, que corre en tu PC, **tu propio teléfono por USB**, o los dos.
+FruitBridge 0.3.0 pone Android en el teléfono 3D de PengVIn. Puedes preparar el **Android virtual**, que corre en tu PC, **tu propio teléfono por USB o Wi-Fi**, o los dos.
 
 - [1. Revisa tu PC](#1-revisa-tu-pc)
 - [2. Instala el mod](#2-instala-el-mod)
@@ -41,14 +41,14 @@ Solo lo probé en Nobara. Otras distribuciones deberían funcionar si pasan la r
 
 Primero cierra el juego y PengVIn. Después elige un camino.
 
-**Desde PengVIn:** abre **Mods → Browse**, instala **FruitBridge** y actívalo. Comprueba que diga versión 0.2.2. Si todavía sale una anterior, usa la descarga de abajo.
+**Desde PengVIn:** abre **Mods → Browse**, instala **FruitBridge** y actívalo. Comprueba que diga versión 0.3.0. Si todavía sale una anterior, usa la descarga de abajo.
 
-**Desde la descarga:** baja `FruitBridge-PengVIn-0.2.2.tar.gz` y `SHA256SUMS` de la [página de versiones](https://github.com/f-taj/FruitBridge/releases/latest) a la misma carpeta. Abre una terminal en esa carpeta y escribe:
+**Desde la descarga:** baja `FruitBridge-PengVIn-0.3.0.tar.gz` y `SHA256SUMS` de la [página de versiones](https://github.com/f-taj/FruitBridge/releases/latest) a la misma carpeta. Abre una terminal en esa carpeta y escribe:
 
 ```bash
 sha256sum -c SHA256SUMS
-tar -xzf FruitBridge-PengVIn-0.2.2.tar.gz
-./FruitBridge-PengVIn-0.2.2/install.sh
+tar -xzf FruitBridge-PengVIn-0.3.0.tar.gz
+./FruitBridge-PengVIn-0.3.0/install.sh
 ```
 
 La primera línea debe responder `OK` (o `La suma coincide`). Después activa **FruitBridge** y **VISE** en la página **Mods** de PengVIn.
@@ -82,7 +82,20 @@ Sáltalo si solo quieres el Android virtual.
 2. En el teléfono, abre **Ajustes → Información del teléfono** y toca siete veces **Número de compilación**. Después activa la **Depuración USB** en **Opciones de desarrollador**.
 3. Conecta el teléfono con un cable USB, desbloquéalo y acepta **Permitir depuración USB**.
 
-FruitBridge usa el único teléfono conectado. Si tienes dos, desconecta el otro. Con Android 11 o posterior el sonido va al PC, y el teléfono queda en silencio mientras tanto.
+### Sin cable
+
+Necesitas Android 11 o posterior, y el teléfono y el PC en la misma red. Usa la red de tu casa, no una pública.
+
+1. Haz los pasos 1 y 2 de arriba, pero activa la **Depuración inalámbrica** en lugar de la depuración USB, y permítela en tu red.
+2. En el juego, saca el teléfono, abre **FruitBridge** y elige **Physical Android**. En **Waiting for your phone**, pulsa **Enter**.
+3. En tu teléfono, toca las palabras **Depuración inalámbrica** y después **Vincular dispositivo con código de vinculación**. Deja esa ventana abierta.
+4. Escribe sus seis números en el juego, con las teclas de números. Con mando, cruceta abajo cambia el número y A lo acepta. La imagen llega unos segundos después.
+
+Solo se vincula una vez. Después, activa la **Depuración inalámbrica** y elige **Physical Android**. Android la apaga solo cuando reinicias el teléfono o cambias de red.
+
+### Conviene saber
+
+FruitBridge usa el único teléfono conectado, y el cable va antes que el Wi-Fi. Si tienes dos por USB, desconecta el otro. Con Android 11 o posterior el sonido va al PC, y el teléfono queda en silencio mientras tanto.
 
 Lo que tocas en el juego ocurre en tu teléfono real. Tenlo en cuenta cuando compartas tu pantalla.
 
@@ -100,16 +113,18 @@ No necesitas una cuenta de Google para comprobar que funciona.
 
 **Cambiar las teclas:** menú de pausa → **PengVIn → Mods → FruitBridge**. Elige una acción y pulsa la tecla nueva. Retroceso o Supr la dejan sin tecla.
 
+**Notificaciones y llamadas:** con el teléfono guardado, salen como tarjetas. **RePág** (Page Up) abre la notificación o contesta la llamada, **AvPág** (Page Down) la rechaza. Para apagar las tarjetas, escribe la línea `Notifications=0` en `~/.local/share/fruitbridge/FruitBridge.ini` (crea el archivo si no existe).
+
 ## Actualizar desde la 0.1
 
-Instala la 0.2.2 como en el paso 2 y después haz el paso 3. Tus archivos anteriores solo se leen:
+Instala la 0.3.0 como en el paso 2 y después haz el paso 3. Tus archivos anteriores solo se leen:
 
 - Con la descarga, `install.sh` guarda la 0.1 y FruitBridge Supervisor en `~/.local/share/fruitbridge/previous`. Para volver, cierra PengVIn y ejecuta `./install.sh undo` en la carpeta extraída.
-- Con **Browse**, desactiva **FruitBridge Supervisor** y quítalo. La 0.2.2 no lo necesita, y solo no hace nada.
+- Con **Browse**, desactiva **FruitBridge Supervisor** y quítalo. La 0.3.0 no lo necesita, y solo no hace nada.
 - `setup-android.sh` usa las herramientas de Android que ya tienes, sin descargarlas otra vez. Pregunta si quieres **copiar tu Android** con sus apps y cuentas. Di que sí para conservarlas. El anterior queda como está, así que la copia necesita tanto espacio libre como el que ocupa.
 - Las teclas que cambiaste en la 0.1 siguen cambiadas.
 
-Cuando la 0.2.2 te convenza, puedes borrar `~/.local/share/fruitbridge-pengvin` y `~/.local/share/fruitbridge/previous` para liberar espacio. La primera contiene tu Android anterior, con sus apps y cuentas: asegúrate antes de haberlo copiado.
+Cuando la 0.3.0 te convenza, puedes borrar `~/.local/share/fruitbridge-pengvin` y `~/.local/share/fruitbridge/previous` para liberar espacio. La primera contiene tu Android anterior, con sus apps y cuentas: asegúrate antes de haberlo copiado.
 
 ## Quitarlo
 
@@ -136,10 +151,12 @@ El Android virtual detecta un teclado físico. Dentro de Android, abre **Setting
 | Qué ves | Qué hacer |
 |---|---|
 | FruitBridge no está en el teléfono del juego | Activa FruitBridge y VISE en la página Mods de PengVIn e inicia el juego otra vez |
-| **Setup required** | Haz el paso 3 para el Android virtual, o el 4 para un teléfono por USB |
+| **Setup required** | Haz el paso 3 para el Android virtual, o el 4 para tu propio teléfono |
 | Android no arranca | Revisa KVM como en el paso 1. Cierra otros emuladores de Android. El final de `~/.local/share/fruitbridge/home/emulator.log` suele decir la causa |
 | Las cámaras no muestran nada | FFmpeg necesita `libx264` o un `libopenh264` que funcione. `setup-android.sh` avisa si faltan los dos. En Fedora, activa [RPM Fusion](https://rpmfusion.org/Configuration) y ejecuta `sudo dnf swap ffmpeg-free ffmpeg --allowerasing` |
-| **Waiting for your phone** | Desbloquéalo y acepta la depuración USB. Prueba otro cable o puerto |
+| **Waiting for your phone** | Desbloquéalo y acepta la depuración USB. Prueba otro cable o puerto. Por Wi-Fi, comprueba que la **Depuración inalámbrica** siga activada |
+| **No phone found** al vincular | Deja abierta en el teléfono la ventana con el código. Los dos deben estar en la misma red. Una red de invitados, una VPN o un cortafuegos pueden separarlos |
+| **Not accepted** al vincular | Cierra en el teléfono la ventana con el código, ábrela otra vez y escribe el nuevo |
 | Los clics van al juego | Pulsa el **8** de encima de las letras, no el del teclado numérico |
 | No hay micrófono | Elígelo en **Microphone**, en el menú de FruitBridge, pulsa **F5** y permite el micrófono en la app de Android |
 | La llamada suena mal | Usa Fluxer en Chrome dentro de Android, no su app |

@@ -40,6 +40,9 @@ pub enum Kind {
     TextEnd,
     Microphone,
     Turn,
+    Open,
+    Accept,
+    Decline,
 }
 
 #[derive(Default)]

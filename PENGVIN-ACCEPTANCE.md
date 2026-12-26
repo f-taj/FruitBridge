@@ -1,4 +1,4 @@
-# What was tested in 0.2 for PengVIn
+# What was tested in 0.2 and 0.3 for PengVIn
 
 One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT, Wayland. PengVIn `d0a98a4987b6`, VISE 0.9.7-pengvin.2 and 0.9.7-pengvin.9, Android Emulator 37.3.10, Android 16 with Google Play, revision 7. The records of 0.1 are in the history of this file.
 
@@ -18,6 +18,21 @@ One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT,
 | Minecraft in the large window | Playable |
 | USB mode with a stand-in phone: picture on the 3D phone, large window, typing | Works |
 | The Supervisor of 0.1 left installed and on | Starts its idle helper and disturbs nothing |
+
+## New in 0.3.0
+
+A second Virtual Android, reached over Wi-Fi debugging, stood in for a phone.
+
+| What | Result |
+|---|---|
+| In the game: pairing with Android's real six digits, typed on the phone | Paired and connected. The digits choose no weapon, Backspace deletes one |
+| In the game: pairing with no phone that shows a code | Says so, and a code can be typed again |
+| In the game, over Wi-Fi: picture, card of a text message, Page Up with the phone put away | Work. The phone comes out with that conversation open |
+| In the game, over Wi-Fi: Page Up while a call rings | Android answers it |
+| In the game, Virtual Android: the same card, Page Up on it and on a call, Page Down on a call | Work |
+| Without the game, over a stand-in cable: picture, a text message told and opened, a call told and declined, clean end | Work |
+| Wrong code | Refused, and nothing is remembered |
+| The phone stops answering | Noticed after about 12 s, the connection ends |
 
 ## Changed in 0.2.2
 
@@ -55,6 +70,7 @@ One PC: Nobara 44, Ryzen 7 7700 with its integrated graphics, Radeon RX 9070 XT,
 ## Not tested
 
 - NVIDIA and Intel graphics, X11, other distributions, other PengVIn builds.
-- This version with a real USB phone. Only the stand-in above.
+- 0.2 and 0.3 with a real phone, over USB or Wi-Fi. Only the stand-ins above.
+- Calls from apps, and pairing with a controller.
 - The right stick for looking around.
 - Calls longer than a few minutes, and most apps.

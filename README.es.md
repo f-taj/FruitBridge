@@ -2,11 +2,19 @@
 
 ![Selector de FruitBridge en el teléfono frente al Ocean View Hotel de noche](https://raw.githubusercontent.com/f-taj/FruitBridge/8f2e100873cc3ad940cbb5ecbd9713416918e94e/assets/banner/fruitbridge.png)
 
-Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB, o un Android con Google Play que corre en tu PC. Soy ftaj. Diseñé FruitBridge y lo probé en el juego. La idea surgió de [Pocket-iOS](https://github.com/FaZeBuns).
+Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi-Fi, o un Android con Google Play que corre en tu PC. Soy ftaj. Diseñé FruitBridge y lo probé en el juego. La idea surgió de [Pocket-iOS](https://github.com/FaZeBuns).
 
-[English](README.md) · [Descargar](https://github.com/f-taj/FruitBridge/releases/latest) · [Guía de instalación](INSTALL.es.md) · [Novedades de la 0.2.0](#novedades-de-la-020) · [Cámaras en videollamadas](#cámaras-en-videollamadas) · [Controles](#controles) · [Lo que aún no funciona](#lo-que-aún-no-funciona) · [Cambios](CHANGELOG.md)
+[English](README.md) · [Descargar](https://github.com/f-taj/FruitBridge/releases/latest) · [Guía de instalación](INSTALL.es.md) · [Novedades de la 0.3.0](#novedades-de-la-030) · [Cámaras en videollamadas](#cámaras-en-videollamadas) · [Controles](#controles) · [Lo que aún no funciona](#lo-que-aún-no-funciona) · [Cambios](CHANGELOG.md)
 
 **¿Usas Windows?** Hay una versión experimental aparte para ports de Windows con VISE, con las mismas funciones: [descarga](https://github.com/f-taj/FruitBridge/releases/tag/v0.2.2-windows) · [guía](windows/LEEME.md).
+
+## Novedades de la 0.3.0
+
+- **Tu propio teléfono sin cable**, por el Wi-Fi de tu casa. Escribes un código una sola vez, dentro del juego. [Cómo se hace](INSTALL.es.md#sin-cable).
+- **Las notificaciones de tu propio teléfono** también salen en el juego, no solo las del Android virtual.
+- **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza.
+
+Probado en el juego con un segundo Android en lugar de un teléfono, todavía no con uno real. Si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). Esto es para Linux. La versión de Windows aún no lo tiene.
 
 ## Novedades de la 0.2.0
 
@@ -50,19 +58,19 @@ La cámara trasera envía todo lo que hay en la pantalla del juego, también los
 
 ## Instalación
 
-1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.2.0, o descarga `FruitBridge-PengVIn-0.2.0.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
+1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.3.0, o descarga `FruitBridge-PengVIn-0.3.0.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
 2. Para el Android virtual, ejecuta una vez `setup-android.sh`. Te pide aceptar los términos de Google y descarga tres archivos de Google (2,3 GB). No forman parte de FruitBridge.
 3. Activa **FruitBridge** y **VISE** en la página Mods de PengVIn y juega como siempre.
 
-La [guía de instalación](INSTALL.es.md) tiene todos los pasos, también para un teléfono por USB. Si no tienes mucha experiencia con Linux, un agente de IA puede ayudarte.
+La [guía de instalación](INSTALL.es.md) tiene todos los pasos, también para tu propio teléfono. Si no tienes mucha experiencia con Linux, un agente de IA puede ayudarte.
 
-**Necesitas:** Linux x86_64, PengVIn y VISE. Para el Android virtual: virtualización (KVM), unos 16 GB de espacio libre y 3 GB de memoria libre. Para tu propio teléfono: un cable USB y la depuración USB. FFmpeg y las herramientas de PulseAudio (`parec`, `pacat`, `pactl`) para el sonido, las cámaras y los teléfonos por USB.
+**Necesitas:** Linux x86_64, PengVIn y VISE. Para el Android virtual: virtualización (KVM), unos 16 GB de espacio libre y 3 GB de memoria libre. Para tu propio teléfono: un cable USB y la depuración USB, o Android 11 o posterior y la misma red Wi-Fi. FFmpeg y las herramientas de PulseAudio (`parec`, `pacat`, `pactl`) para el sonido, las cámaras y los teléfonos por USB.
 
 **Probado con:** Nobara 44, Ryzen 7 7700, RX 9070 XT, PengVIn `d0a98a4987b6`, VISE 0.9.7-pengvin.2 y pengvin.9. No se ha probado con tarjetas NVIDIA ni Intel. Si te funciona, o no, cuéntamelo en un [issue](https://github.com/f-taj/FruitBridge/issues).
 
 ## Qué hace
 
-| | Android virtual | Tu teléfono por USB |
+| | Android virtual | Tu propio teléfono |
 |---|---|---|
 | Imagen en el teléfono 3D, toques, Atrás e Inicio | Sí | Sí |
 | El teléfono 3D gira con las apps en horizontal | Sí | Sí |
@@ -73,7 +81,9 @@ La [guía de instalación](INSTALL.es.md) tiene todos los pasos, también para u
 | Cámaras frontal y trasera | Sí | No, tu teléfono usa las suyas |
 | Micrófono del PC | Sí | No, tu teléfono usa el suyo |
 | Copiar y pegar con el PC | Sí | Sí |
-| Notificaciones de Android en el juego | Sí | No |
+| Cable USB o Wi-Fi | No hace falta | Cualquiera de los dos |
+| Notificaciones de Android en el juego, y una tecla para abrirlas | Sí | Sí |
+| Contestar o rechazar una llamada con una tecla | Sí | Sí, pero hablas y escuchas en el propio teléfono |
 | Llamadas y mensajes de otros mods | Sí | No |
 
 El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivos se conservan entre sesiones. Arranca cuando lo abres y se apaga con el juego.
@@ -92,10 +102,12 @@ El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivo
 | **F12** | Android en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
 | **Ctrl + V** | En la ventana grande: pegar lo que copiaste en el PC |
 | **F5** | Micrófono del PC encendido o apagado, para el Android virtual |
+| **RePág** (Page Up) | Abrir la notificación de la tarjeta, o contestar la llamada |
+| **AvPág** (Page Down) | Rechazar la llamada |
 | **3 / 4** | Bajar / subir volumen |
 | **5 / 6 / 7** | Anterior / reproducir o pausar / siguiente |
 
-Usa los números de encima de las letras. **Puedes cambiar los 10 atajos** en el menú de pausa: **PengVIn → Mods → FruitBridge**. La lista del menú de FruitBridge muestra después tus teclas.
+Usa los números de encima de las letras. **Puedes cambiar los 12 atajos** en el menú de pausa: **PengVIn → Mods → FruitBridge**. La lista del menú de FruitBridge muestra después tus teclas.
 
 [![Lista de atajos de FruitBridge](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)
 
@@ -103,6 +115,7 @@ En la misma página hay tres ajustes: el brillo de la pantalla de Android, si el
 
 ## Lo que aún no funciona
 
+- **Las llamadas de apps** no se contestan con la tecla. La tecla las abre, y contestas en su pantalla.
 - **La app de Fluxer suena mal** y FruitBridge no puede cambiarlo. Usa Fluxer en Chrome. Otras apps de llamadas hechas igual pueden tener el mismo problema.
 - **La app de Spotify** no dejó iniciar sesión. El [reproductor web](https://open.spotify.com/) funciona en Chrome.
 - **El sonido aún tiene algo de retraso** en el Android virtual, casi todo dentro del propio Android: unos 0,4 segundos desde un toque hasta su sonido en Minecraft. Los juegos de ritmo se sentirán tarde.
@@ -115,6 +128,8 @@ En la misma página hay tres ajustes: el brillo de la pantalla de Android, si el
 ## Gracias
 
 > **Gracias de corazón a FaZeBuns y a todas las personas detrás de [Pocket-iOS](https://github.com/FaZeBuns).** Me estaba rompiendo la cabeza con el modo horizontal, intentando entender por qué no funcionaba. Su código me mostró el camino, y lo compartieron abiertamente para que otros aprendan. El teléfono gira en FruitBridge gracias a ellos. Si te gusta esta función, visita su proyecto y déjales una estrella.
+
+Gracias también a **bwcon**: su [vice-real-phone](https://github.com/bwcon/vice-real-phone) me dio la idea de las teclas para abrir notificaciones y contestar llamadas.
 
 [Créditos](CREDITS.md) · [Privacidad](PRIVACY.md) · [Avisos de terceros](THIRD_PARTY_NOTICES.md) · [Contribuir](CONTRIBUTING.md) · [Qué se probó](PENGVIN-ACCEPTANCE.md) · [Compilarlo](docs/pengvin-release-build.md)
 

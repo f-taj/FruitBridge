@@ -1,6 +1,6 @@
 # FruitBridge
 
-Real Android on the 3D iFruit phone: your own phone over USB, or a Virtual Android with Google Play that runs on your PC. By ftaj. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) by FaZeBuns for the idea and for the phone that turns sideways.
+Real Android on the 3D iFruit phone: your own phone over USB or Wi-Fi, or a Virtual Android with Google Play that runs on your PC. By ftaj. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) by FaZeBuns for the idea and for the phone that turns sideways, and to [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon for the idea of keys for notifications and calls.
 
 [Full guide](https://github.com/f-taj/FruitBridge/blob/main/INSTALL.md) · [Guía en español](https://github.com/f-taj/FruitBridge/blob/main/INSTALL.es.md) · [What it does](https://github.com/f-taj/FruitBridge)
 
@@ -8,13 +8,13 @@ Real Android on the 3D iFruit phone: your own phone over USB, or a Virtual Andro
 
 Close PengVIn, open a terminal and run one of these.
 
-**Virtual Android** (and USB phones). It asks you to accept Google's terms and downloads 2.3 GB from Google. You need virtualization (KVM) and about 16 GB of free space:
+**Virtual Android** (and your own phone). It asks you to accept Google's terms and downloads 2.3 GB from Google. You need virtualization (KVM) and about 16 GB of free space:
 
 ```bash
 "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge/setup-android.sh"
 ```
 
-**Only your own phone over USB.** Then turn on USB debugging on the phone, connect it, and accept the question on its screen:
+**Only your own phone.** Then turn on USB debugging on the phone, connect it, and accept the question on its screen. Without a cable: [pair it over Wi-Fi](https://github.com/f-taj/FruitBridge/blob/main/INSTALL.md#without-a-cable) (Android 11 or newer, same network).
 
 ```bash
 "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/fruitbridge/setup-usb.sh"
@@ -43,11 +43,13 @@ The microphone and the sound of the call go on in both cases.
 | **8** | Touch cursor. Left button: touch, right: back, wheel: home |
 | **F12** | Virtual Android in a large window with your keyboard, mouse and controller. Again, or both sticks for 4 seconds, to leave |
 | **F5** | Microphone on or off. Always off at the start. Choose which one in FruitBridge's menu |
+| **Page Up** | Open the notification that the card shows, or answer the call |
+| **Page Down** | Decline the call |
 | **9** | Turn Virtual Android by hand |
 | **3 / 4**, **5 / 6 / 7** | Volume, previous / play / next |
 
 Change them in **PengVIn → Mods → FruitBridge**.
 
-Android's notifications show in the title with their text while the phone is put away. If you stream, turn them off: write the line `Notifications=0` in `~/.local/share/fruitbridge/FruitBridge.ini` (make the file if it is not there).
+Android's notifications and calls show in the title with their text while the phone is put away. If you stream, turn them off: write the line `Notifications=0` in `~/.local/share/fruitbridge/FruitBridge.ini` (make the file if it is not there).
 
 FruitBridge's own code: GPL-3.0-or-later. See `LICENSE` and the `notices` folder.

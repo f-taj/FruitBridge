@@ -2,11 +2,19 @@
 
 ![FruitBridge mode selector on the phone outside the Ocean View Hotel at night](https://raw.githubusercontent.com/f-taj/FruitBridge/8f2e100873cc3ad940cbb5ecbd9713416918e94e/assets/banner/fruitbridge.png)
 
-Real Android on the 3D phone in the game: your own phone over USB, or an Android with Google Play that runs on your PC. I'm ftaj. I designed FruitBridge and tested it in game. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) for the idea.
+Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or an Android with Google Play that runs on your PC. I'm ftaj. I designed FruitBridge and tested it in game. Thanks to [Pocket-iOS](https://github.com/FaZeBuns) for the idea.
 
-[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.2.0](#new-in-020) · [Cameras in video calls](#cameras-in-video-calls) · [Controls](#controls) · [What does not work yet](#what-does-not-work-yet) · [Changelog](CHANGELOG.md)
+[Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.3.0](#new-in-030) · [Cameras in video calls](#cameras-in-video-calls) · [Controls](#controls) · [What does not work yet](#what-does-not-work-yet) · [Changelog](CHANGELOG.md)
 
 **On Windows?** There is a separate, experimental version for Windows ports with VISE, with the same functions: [download](https://github.com/f-taj/FruitBridge/releases/tag/v0.2.2-windows) · [guide](windows/README.md).
+
+## New in 0.3.0
+
+- **Your own phone without a cable**, over your home Wi-Fi. You type a pairing code once, in the game. [How to](INSTALL.md#without-a-cable).
+- **Your own phone's notifications** show in the game too, not only those of Virtual Android.
+- **Page Up opens the notification** on the card. When someone calls, it answers, and **Page Down** declines.
+
+Tried in the game with a second Android in place of a phone, not with a real one yet. If you try it with yours, please [tell me](https://github.com/f-taj/FruitBridge/issues). These are for Linux. The Windows version does not have them yet.
 
 ## New in 0.2.0
 
@@ -50,19 +58,19 @@ The back camera sends everything on the game's screen, menus included. While a c
 
 ## Install
 
-1. Get FruitBridge in PengVIn's **Mods → Browse** when 0.2.0 is listed there, or download `FruitBridge-PengVIn-0.2.0.tar.gz` from the [latest release](https://github.com/f-taj/FruitBridge/releases/latest), extract it and run `./install.sh`.
+1. Get FruitBridge in PengVIn's **Mods → Browse** when 0.3.0 is listed there, or download `FruitBridge-PengVIn-0.3.0.tar.gz` from the [latest release](https://github.com/f-taj/FruitBridge/releases/latest), extract it and run `./install.sh`.
 2. For Virtual Android, run `setup-android.sh` once. It asks you to accept Google's terms and gets three files from Google (2.3 GB). They are not part of FruitBridge.
 3. Turn on **FruitBridge** and **VISE** in PengVIn's Mods page and play as usual.
 
-The [installation guide](INSTALL.md) has every step, also for a USB phone. If you don't have much experience with Linux, an AI agent can help you with it.
+The [installation guide](INSTALL.md) has every step, also for your own phone. If you don't have much experience with Linux, an AI agent can help you with it.
 
-**You need:** Linux x86_64, PengVIn and VISE. For Virtual Android: virtualization (KVM), about 16 GB of free space and 3 GB of free memory. For your own phone: a USB cable and USB debugging. FFmpeg and the PulseAudio tools (`parec`, `pacat`, `pactl`) for sound, cameras and USB phones.
+**You need:** Linux x86_64, PengVIn and VISE. For Virtual Android: virtualization (KVM), about 16 GB of free space and 3 GB of free memory. For your own phone: a USB cable and USB debugging, or Android 11 or newer and the same Wi-Fi network. FFmpeg and the PulseAudio tools (`parec`, `pacat`, `pactl`) for sound, cameras and USB phones.
 
 **Tested with:** Nobara 44, Ryzen 7 7700, RX 9070 XT, PengVIn `d0a98a4987b6`, VISE 0.9.7-pengvin.2 and pengvin.9. NVIDIA and Intel cards have not been tried. If yours works, or not, please tell me in an [issue](https://github.com/f-taj/FruitBridge/issues).
 
 ## What it does
 
-| | Virtual Android | Your phone over USB |
+| | Virtual Android | Your own phone |
 |---|---|---|
 | Picture on the 3D phone, touch, Back and Home | Yes | Yes |
 | The 3D phone turns sideways for landscape apps | Yes | Yes |
@@ -73,7 +81,9 @@ The [installation guide](INSTALL.md) has every step, also for a USB phone. If yo
 | Front and back camera | Yes | No, your phone uses its own |
 | PC microphone | Yes | No, your phone uses its own |
 | Copy and paste with the PC | Yes | Yes |
-| Android's notifications in the game | Yes | No |
+| USB cable or Wi-Fi | Not needed | Either |
+| Android's notifications in the game, and a key to open them | Yes | Yes |
+| Answer or decline a call with a key | Yes | Yes, but you talk and listen on the phone itself |
 | Calls and texts from other mods | Yes | No |
 
 Virtual Android is an Android 16 with Google Play. Its apps, accounts and files stay between sessions. It starts when you open it and powers off with the game.
@@ -92,10 +102,12 @@ Virtual Android is an Android 16 with Google Play. Its apps, accounts and files 
 | **F12** | Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |
 | **F5** | PC microphone on or off, for Virtual Android |
+| **Page Up** | Open the notification that the card shows, or answer the call |
+| **Page Down** | Decline the call |
 | **3 / 4** | Volume down / up |
 | **5 / 6 / 7** | Previous / play or pause / next |
 
-Use the number keys above the letters. **You can change all 10 hotkeys** in the pause menu: **PengVIn → Mods → FruitBridge**. The list in FruitBridge's own menu then shows your keys.
+Use the number keys above the letters. **You can change all 12 hotkeys** in the pause menu: **PengVIn → Mods → FruitBridge**. The list in FruitBridge's own menu then shows your keys.
 
 [![FruitBridge hotkey list](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/hotkeys.jpg)
 
@@ -103,6 +115,7 @@ The same page has three settings: the brightness of Android's screen, whether th
 
 ## What does not work yet
 
+- **Calls from apps** cannot be answered with the key. It opens them, and you answer on their screen.
 - **The Fluxer app sounds bad** and FruitBridge cannot change that. Use Fluxer in Chrome. Other calling apps built the same way may do it too.
 - **Spotify's app** failed to sign in. The [web player](https://open.spotify.com/) works in Chrome.
 - **Sound still has some delay** in Virtual Android, most of it inside Android itself: about 0.4 seconds from a tap to its sound in Minecraft. Rhythm games will feel late.
@@ -115,6 +128,8 @@ Something else? See [if something goes wrong](INSTALL.md#if-something-goes-wrong
 ## Thanks
 
 > **Thank you, from the heart, to FaZeBuns and everyone behind [Pocket-iOS](https://github.com/FaZeBuns).** I had been racking my brain over landscape mode, trying to work out why it would not work. Their code showed me the way, and they shared it openly for others to learn from. The phone turns in FruitBridge because of them. If you like this feature, please visit their project and give it a star.
+
+Thanks also to **bwcon**, whose [vice-real-phone](https://github.com/bwcon/vice-real-phone) gave me the idea of keys to open notifications and answer calls.
 
 [Credits](CREDITS.md) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md) · [What was tested](PENGVIN-ACCEPTANCE.md) · [Build it yourself](docs/pengvin-release-build.md)
 

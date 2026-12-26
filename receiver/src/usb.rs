@@ -1,18 +1,20 @@
-//! A phone on USB, through scrcpy's own server and FFmpeg.
+//! The player's own phone, on USB or on Wi-Fi, through scrcpy's own server and FFmpeg.
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::h264::{self, VIDEO_SIZE};
-use crate::input::{Android, Button, Input, Touch};
+use crate::input::{Android, Answer, Button, Input, Touch};
 use crate::inner;
+use crate::notes::{Desk, Notes};
 use crate::os::{self, Game};
 use crate::pad::Pad;
 use crate::pictures::{self, Newest, SIZE};
+use crate::wireless::{Codes, Finder, Pulse, Step};
 use crate::{pause, stopping};
 
 /// Must be the version of the server in the package: it accepts no other.
@@ -30,13 +32,17 @@ pub fn run(game: &Game) -> io::Result<()> {
         std::fs::metadata(tool).map_err(|error| io::Error::new(error.kind(), format!("{tool} is missing: {error}")))?;
     }
     let mut last = String::new();
+    let mut finder = Finder::default();
+    let tell = game.teller();
     while !stopping() {
-        // A missing phone gives the same message every time: once is enough.
-        match session(game) {
+        let adb = wait(game, &mut finder, |step| if let Some(tell) = &tell { tell(&format!("\u{3}{}", step as u8)) })?;
+        let Some(adb) = adb else { break };
+        // The same message every time: once is enough.
+        match session(game, adb) {
             Ok(()) => return Ok(()),
             Err(error) if last != error.to_string() => {
                 last = error.to_string();
-                println!("[USB] {last}");
+                println!("[Phone] {last}");
             }
             Err(_) => {}
         }
@@ -45,10 +51,39 @@ pub fn run(game: &Game) -> io::Result<()> {
     Ok(())
 }
 
+/// Until a phone is there. A cable goes first: it is faster. None: the game ended.
+fn wait(game: &Game, finder: &mut Finder, tell: impl Fn(Step)) -> io::Result<Option<Tool>> {
+    let (to, codes) = mpsc::channel();
+    let _input = Input::start(game, Codes(to))?;
+    let any = Tool { program: os::ADB, serial: String::new(), wireless: false };
+    let mut told = false;
+    while !stopping() {
+        if let Some(serial) = any.usb() {
+            return Ok(Some(Tool { serial, ..any }));
+        }
+        if let Some(serial) = finder.find(&any) {
+            return Ok(Some(Tool { serial, wireless: true, ..any }));
+        }
+        if !std::mem::replace(&mut told, true) {
+            println!("[Phone] Waiting for a phone on USB or Wi-Fi");
+        }
+        let end = Instant::now() + Duration::from_secs(2);
+        while !stopping() && Instant::now() < end {
+            if let Ok(code) = codes.recv_timeout(Duration::from_millis(50)) {
+                tell(Step::Working);
+                tell(finder.pair(&any, &code));
+                break;
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// An error: there was no connection.
-fn session(game: &Game) -> io::Result<()> {
-    let mut phone = Phone::start(Tool::usb()?)?;
-    println!("[USB] Connected");
+fn session(game: &Game, adb: Tool) -> io::Result<()> {
+    let mut phone = Phone::start(adb)?;
+    println!("[Phone] Connected over {}", if phone.adb.wireless { "Wi-Fi" } else { "USB" });
+    let pulse = phone.adb.wireless.then(|| Pulse::start(phone.adb.clone()));
     let mut screen = pictures::screen(game)?;
     let newest = Newest::default();
     let decoder = Decoder::start(phone.video.try_clone()?, &newest)?;
@@ -56,7 +91,16 @@ fn session(game: &Game) -> io::Result<()> {
         let adb = phone.adb.clone();
         move |line| adb.command(&["shell", "-T", line])
     });
-    let input = Input::start(game, Control { to: phone.control.try_clone()?, pad: Some(pad), meta: 0 })?;
+    let desk = Desk::new(0, {
+        let adb = phone.adb.clone();
+        move |line| {
+            let mut command = adb.command(&["shell", "-T", line]);
+            command.stderr(Stdio::null());
+            command
+        }
+    });
+    let input = Input::start(game, Control { to: phone.control.try_clone()?, pad: Some(pad), meta: 0, desk: Some(Arc::clone(&desk)) })?;
+    let notes = game.teller().map(|tell| Notes::start(desk, tell));
     let (from, looked) = (phone.control.try_clone()?, Arc::new(AtomicBool::new(false)));
     let clips = thread::spawn({
         let looked = Arc::clone(&looked);
@@ -71,33 +115,67 @@ fn session(game: &Game) -> io::Result<()> {
         looked.store(visible, Ordering::Relaxed);
         let size = VIDEO_SIZE.load(Ordering::Acquire);
         game.turn(u8::from(size >> 16 > size & 0xffff));
-        Ok(input.working() && decoder.working() && phone.working())
+        let lost = pulse.as_ref().is_some_and(|pulse| pulse.lost.load(Ordering::Acquire));
+        Ok(input.working() && decoder.working() && phone.working() && !lost)
     });
     // The sockets first: they end the threads that wait for them.
     phone.disconnect();
-    drop((sound, input, decoder));
+    drop((sound, input, decoder, notes, pulse));
     let _ = clips.join();
-    println!("[USB] Disconnected{}", result.err().map_or(String::new(), |error| format!(": {error}")));
+    println!("[Phone] Disconnected{}", result.err().map_or(String::new(), |error| format!(": {error}")));
     Ok(())
 }
 
 /// ADB for one phone.
 #[derive(Clone)]
-struct Tool {
+pub struct Tool {
     program: &'static str,
+    /// Empty: no phone is chosen yet.
     serial: String,
+    wireless: bool,
 }
 
 impl Tool {
     /// ADB's own USB choice: emulators and phones on the network do not count.
-    fn usb() -> io::Result<Self> {
-        let mut tool = Self { program: os::ADB, serial: String::new() };
-        let serial = tool.ask(&["-d", "get-serialno"])?;
-        if serial.is_empty() || serial == "unknown" {
-            return Err(io::Error::other("Waiting for one phone with USB debugging"));
+    fn usb(&self) -> Option<String> {
+        self.ask(&["-d", "get-serialno"]).ok().filter(|serial| !serial.is_empty() && serial != "unknown")
+    }
+
+    /// Gives up after this time: a phone on the network may never answer.
+    pub fn ask_for(&self, args: &[&str], time: Duration) -> io::Result<String> {
+        let mut program = self.command(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let end = Instant::now() + time;
+        let mut from = program.stdout.take().unwrap();
+        let reader = thread::spawn(move || {
+            let mut text = Vec::new();
+            let _ = from.read_to_end(&mut text);
+            text
+        });
+        let status = loop {
+            if let Some(status) = program.try_wait()? {
+                break status;
+            }
+            if stopping() || Instant::now() > end {
+                let _ = program.kill();
+                let _ = program.wait();
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "The phone does not answer"));
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
+        // A server that ADB has just started can keep the pipe open.
+        while !reader.is_finished() && Instant::now() < end {
+            thread::sleep(Duration::from_millis(5));
         }
-        tool.serial = serial;
-        Ok(tool)
+        if !reader.is_finished() || !status.success() {
+            return Err(io::Error::other("ADB did not succeed"));
+        }
+        Ok(String::from_utf8_lossy(&reader.join().unwrap_or_default()).trim().to_string())
+    }
+
+    /// Lets go of a phone on the network.
+    pub fn drop_connection(&self) {
+        let any = Self { serial: String::new(), ..self.clone() };
+        let _ = any.ask_for(&["disconnect", &self.serial], Duration::from_secs(3));
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -181,7 +259,7 @@ impl Sound {
                 }
                 failed = if start.elapsed().as_secs() > 30 { 0 } else { failed + 1 };
                 if failed < 2 {
-                    println!("[USB] No sound from the phone: {}", result.err().map_or("it ended".into(), |error| error.to_string()));
+                    println!("[Phone] No sound from the phone: {}", result.err().map_or("it ended".into(), |error| error.to_string()));
                 }
                 thread::park_timeout(Duration::from_secs(5));
             }
@@ -297,7 +375,7 @@ impl Decoder {
             if let Err(error) = h264::forward(io::BufReader::new(video), stdin)
                 && !stopping()
             {
-                println!("[USB] Video: {error}");
+                println!("[Phone] Video: {error}");
             }
         });
         let take = thread::spawn(move || {
@@ -383,6 +461,7 @@ struct Control<W> {
     pad: Option<Pad>,
     /// Which of shift, control and alt are down.
     meta: u32,
+    desk: Option<Arc<Desk>>,
 }
 
 impl<W: Write> Control<W> {
@@ -461,6 +540,12 @@ impl<W: Write + Send + 'static> Android for Control<W> {
         }
     }
 
+    fn answer(&mut self, answer: Answer) {
+        if let Some(desk) = &self.desk {
+            desk.answer(answer);
+        }
+    }
+
     /// Only now, so that nothing copied on the PC reaches the phone unasked.
     fn paste(&mut self) {
         let Some(copied) = os::copied().filter(|text| !text.is_empty() && text.len() <= COPIED) else { return };
@@ -475,7 +560,7 @@ impl<W: Write + Send + 'static> Android for Control<W> {
 #[test]
 fn messages_have_scrcpys_layout() {
     VIDEO_SIZE.store(464 << 16 | 1024, Ordering::Release);
-    let mut control = Control { to: Vec::new(), pad: None, meta: 0 };
+    let mut control = Control { to: Vec::new(), pad: None, meta: 0, desk: None };
     control.touch(Touch::Down, 232, 512).unwrap();
     let mut wanted = vec![2, 0, 255, 255, 255, 255, 255, 255, 255, 254, 0, 0, 0, 232, 0, 0, 2, 0, 1, 208, 4, 0, 255, 255];
     wanted.extend([0; 8]);

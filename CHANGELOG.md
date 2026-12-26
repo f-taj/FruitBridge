@@ -1,5 +1,17 @@
 # FruitBridge
 
+## 0.3.0 for Linux (PengVIn)
+
+- New: **your own phone without a cable.** Physical Android also works over Wi-Fi, with Android's wireless debugging (Android 11 or newer). You type the phone's pairing code once, in the game. A cable is still used first when there is one. Also asked for in [#10](https://github.com/f-taj/FruitBridge/issues/10).
+- New: **notifications of your own phone** show as cards in the game, as those of Virtual Android do.
+- New: **Page Up** takes out the phone and opens the notification that the card shows.
+- New: an incoming call shows a card while it rings. **Page Up** answers it, **Page Down** declines it. A call from an app is opened, and you answer it on its screen.
+- Notifications that Do Not Disturb silences in Android do not show in the game.
+- If a phone on Wi-Fi goes out of reach, FruitBridge notices in about 12 seconds and looks for it again.
+- 12 hotkeys that you can change, instead of 10.
+
+The idea of keys for notifications and incoming calls comes from [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon. Thank you!
+
 ## 0.2.2 for Linux (PengVIn)
 
 - New: **Microphone** in FruitBridge's menu lets you choose which one to use, as in 0.1.7. The choice is kept.
