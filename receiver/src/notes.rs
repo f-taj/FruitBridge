@@ -43,6 +43,8 @@ struct Note {
     text: String,
     /// A call that waits for an answer.
     ringing: bool,
+    /// Its changes should not call for attention, only its arrival.
+    once: bool,
 }
 
 /// The value after "android.title=": "String (Hello)", also over several lines, or
@@ -112,12 +114,21 @@ fn read(dump: &str) -> Vec<Note> {
             title: extra(record, "android.title"),
             text: extra(record, "android.text"),
             ringing,
+            once: flag(flags, "ONLY_ALERT_ONCE", 8),
         };
         if ringing || !note.title.is_empty() || !note.text.is_empty() {
             notes.push(note);
         }
     }
     notes
+}
+
+/// What the player does not know yet, the newest last: Android lists by importance.
+fn fresh<'a>(now: &'a [Note], known: &HashSet<Note>, since: u128) -> Vec<&'a Note> {
+    let told = |note: &Note| known.contains(note) || (note.once && known.iter().any(|old| old.id == note.id));
+    let mut new: Vec<_> = now.iter().filter(|note| !note.ringing && (note.when == 0 || note.when >= since) && !told(note)).collect();
+    new.sort_by_key(|note| note.when);
+    new
 }
 
 /// Runs a line inside Android.
@@ -240,10 +251,8 @@ impl Desk {
         }
         let Some(now) = now else { return };
         if let Some(known) = known {
-            let mut new: Vec<_> = now.iter().filter(|note| !note.ringing && (note.when == 0 || note.when >= self.since) && !known.contains(note)).collect();
-            // Android lists them by importance. The newest is told last, and the key opens it.
-            new.sort_by_key(|note| note.when);
-            for note in new {
+            // The key opens the one that is told last.
+            for note in fresh(&now, known, self.since) {
                 *self.last.lock().unwrap() = Some(note.clone());
                 tell(&format!("{}\n{}", note.title, note.text));
             }
@@ -414,4 +423,13 @@ fn the_notification_is_found_on_the_screen() {
     assert_eq!(find(&screen, "Ana & Leo", "it's"), Some((60, 70)));
     assert_eq!(find(&screen, "Ana & Leo", "other"), Some((50, 20)));
     assert_eq!((find(&screen, "Mia", "old"), find("", "Mia", ""), find(&screen, "", "")), (None, None, None));
+}
+
+#[test]
+fn a_change_is_told_only_if_the_app_wants_it() {
+    let note = |id: &str, when: u128, text: &str, once: bool| Note { id: id.into(), app: "a".into(), when, title: "t".into(), text: text.into(), ringing: false, once };
+    let known: HashSet<Note> = [note("copy", 5, "10 %", true), note("chat", 5, "hello", false)].into();
+    let now = [note("chat", 9, "bye", false), note("copy", 6, "20 %", true), note("new", 7, "x", true), note("old", 3, "x", false), note("chat", 5, "hello", false)];
+    let told: Vec<_> = fresh(&now, &known, 4).iter().map(|note| note.text.as_str()).collect();
+    assert_eq!(told, ["x", "bye"]);
 }

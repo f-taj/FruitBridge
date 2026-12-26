@@ -6,9 +6,10 @@
 - New: **notifications of your own phone** show as cards in the game, as those of Virtual Android do.
 - New: **Page Up** takes out the phone and opens the notification that the card shows.
 - New: an incoming call shows a card while it rings. **Page Up** answers it, **Page Down** declines it. A call from an app is opened, and you answer it on its screen.
-- The cards are new: the message, and below it a picture of the key that opens it. They show the key or the controller button that you chose, combinations too, and change with what you are using. In **PengVIn → Mods → FruitBridge** each action takes a key and a controller button.
+- The cards are new: the message, and below it a picture of the key that opens it. They show the key or the controller button that you chose, combinations too, and change with what you are using. With a PlayStation controller they show its own buttons. In **PengVIn → Mods → FruitBridge** each action takes a key and a controller button.
 - Notifications that Do Not Disturb silences in Android do not show in the game.
 - If a phone on Wi-Fi goes out of reach, FruitBridge notices in about 12 seconds and looks for it again.
+- An app that updates a notification quietly, such as one that shows progress, no longer makes a new card each time.
 - 12 hotkeys that you can change, instead of 10.
 - Smoother video calls: the game no longer stutters while an app uses a camera, and Android gets up to 30 pictures a second from it instead of about 16. A web page in Virtual Android's Chrome still gets 16, a limit of the emulator's camera.
 

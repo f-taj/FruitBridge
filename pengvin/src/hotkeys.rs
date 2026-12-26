@@ -3,7 +3,7 @@
 //! was pressed, the script does the rest. The names and keys are those of version 0.1,
 //! so that what the player chose there stays.
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU8, AtomicU16, Ordering::Relaxed};
 
 use pengvin_mod::Host;
 use pengvin_mod::actions::{ActionId, KeyChord, PadChord};
@@ -39,6 +39,8 @@ pub struct Hotkeys {
     ids: OnceLock<[ActionId; COUNT]>,
     /// One bit for each that was pressed and not told yet.
     pressed: AtomicU16,
+    /// Who made the controller, as PengVIn counts them.
+    vendor: AtomicU8,
 }
 
 unsafe extern "C" fn pressed(user: usize, id: ActionId) {
@@ -74,7 +76,8 @@ impl Hotkeys {
     }
 
     /// For the script, one in each line, as text for JSON: "name=key" in PengVIn's words, and
-    /// "name#=key:modifiers:buttons" in numbers, to draw them.
+    /// "name#=key:modifiers:buttons" in numbers, to draw them. "controller" says whose
+    /// buttons: 2 for PlayStation's.
     pub fn list(&self, host: Host) -> String {
         let ids = self.ids.get().into_iter().flatten();
         let lines = ids.zip(ALL).map(|(id, all)| {
@@ -83,7 +86,12 @@ impl Hotkeys {
             let words = plain(&actions.format_binding(*id).unwrap_or_default());
             format!("{0}={words}\\n{0}#={1}:{2}:{3}", all.2, key.vk, key.modifiers, pad.buttons)
         });
-        lines.collect::<Vec<_>>().join("\\n")
+        // Known from its first button on, and not while it sleeps: the last one counts.
+        if let Some(slot) = (0..4).find(|&slot| host.input().pad_state(slot).is_some()) {
+            self.vendor.store(host.input().pad_vendor(slot) as u8, Relaxed);
+        }
+        let vendor = self.vendor.load(Relaxed);
+        lines.chain([format!("controller={vendor}")]).collect::<Vec<_>>().join("\\n")
     }
 }
 

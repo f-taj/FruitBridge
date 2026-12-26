@@ -274,7 +274,8 @@ end
 local function lacking(list)
     if own.picture then
         for _, l in list do
-            if l.code ~= 32 and not (letters and letters[l.code]) then return true end
+            -- Not known yet: the game's font has at least these.
+            if l.code ~= 32 and not (if letters then letters[l.code] else l.code < 127) then return true end
         end
     end
     return false
@@ -311,6 +312,13 @@ local function write(text, size, face, x, y, color, room)
     end
     return total
 end
+-- It is large and takes some 40 ms: when the game starts, never when a message comes.
+local function loadLetters()
+    if own.asked then return end
+    own.asked = true
+    local ok, key = pcall(vise.gameui.picture_load, "lib/fruitbridge-letters.png", "fruitbridge_letters")
+    if ok and key then own.picture = {key=key, name="fruitbridge_letters"} end
+end
 -- The text without what the font lacks, such as emoji, and how much of it that was.
 local function readable(text)
     if not letters then
@@ -323,10 +331,6 @@ local function readable(text)
         end
     end
     local kept, all, lost = {}, 0, 0
-    if not own.picture then
-        local ok, key = pcall(vise.gameui.picture_load, "lib/fruitbridge-letters.png", "fruitbridge_letters")
-        if ok and key then own.picture = {key=key, name="fruitbridge_letters"} end
-    end
     for _, l in lettersOf((string.gsub(text, "%s+", " "))) do
         all += 1
         if l.code == 32 or (letters and letters[l.code]) or (own.picture and own.at[l.code]) or (not letters and l.code < 127) then
@@ -919,6 +923,23 @@ local function drawHandset(name, x, y, color)
         if q then stroke(x + p[1], y + p[2], x + q[1], y + q[2], 4.4, color) end
     end
 end
+-- PlayStation's buttons: the game's own pictures are Xbox's. As words where the button has one.
+local sonyWords = {btn_lb="L1", btn_rb="R1", btn_lt="L2", btn_rt="R2", btn_l3="L3", btn_r3="R3", btn_menu="OPTIONS", btn_view="CREATE"}
+local sonySigns = {
+    btn_a = {{-5.5,-5.5, 5.5,5.5}, {5.5,-5.5, -5.5,5.5}},
+    btn_x = {{-5.5,-5.5, 5.5,-5.5}, {5.5,-5.5, 5.5,5.5}, {5.5,5.5, -5.5,5.5}, {-5.5,5.5, -5.5,-5.5}},
+    btn_y = {{0,-7.5, 7,4.5}, {7,4.5, -7,4.5}, {-7,4.5, 0,-7.5}},
+    btn_b = {},
+}
+local function drawSony(name, x, y)
+    local disc, white = {88,84,94,1}, {255,255,255,1}
+    Draw.shape("circle", x, y, 32, 32, disc)
+    if name == "btn_b" then
+        Draw.shape("circle", x + 8, y + 8, 16, 16, white)
+        Draw.shape("circle", x + 10.6, y + 10.6, 10.8, 10.8, disc)
+    end
+    for _, l in sonySigns[name] do stroke(x + 16 + l[1], y + 16 + l[2], x + 16 + l[3], y + 16 + l[4], 2.6, white) end
+end
 local tips = {up={0,-1}, down={0,1}, left={-1,0}, right={1,0}}
 -- Keys as they look, and what they do. Returns how wide that is. Without `y` it only measures.
 local function drawAction(action, x, y)
@@ -928,12 +949,17 @@ local function drawAction(action, x, y)
             if y then Draw.text("+", x, y + 5, {size=19, face="heavy", color={178,174,184,1}}) end
             x += Draw.measure("+", 19, "heavy") + 6
         end
-        if part.button then
+        local sony = keys.controller == "2" and part.button
+        if sony and sonySigns[sony] then
+            if y then drawSony(sony, x, y) end
+            x += 38
+        elseif part.button and not (sony and sonyWords[sony]) then
             local w, h = Draw.button_size(part.button, 32)
             if y then Draw.icon(part.button, x, y + (32 - h) / 2, w, h) end
             x += w + 6
         else
-            local width = if part.arrow then 34 else math.max(34, Draw.measure(part.cap, 19, "heavy") + 22)
+            local cap = part.cap or sonyWords[part.button]
+            local width = if part.arrow then 34 else math.max(34, Draw.measure(cap, 19, "heavy") + 22)
             if y then
                 Draw.round_rect(x, y, width, 32, 7, {88,84,94,1})
                 if part.arrow then
@@ -942,7 +968,7 @@ local function drawAction(action, x, y)
                     stroke(cx - dx * 8, cy - dy * 8, tx, ty, 3, white)
                     for side = -1, 1, 2 do stroke(tx, ty, tx - dx * 6 + dy * side * 6, ty - dy * 6 + dx * side * 6, 3, white) end
                 else
-                    Draw.text(part.cap, x + width / 2, y + 6, {size=19, face="heavy", color=white, align="center"})
+                    Draw.text(cap, x + width / 2, y + 6, {size=19, face="heavy", color=white, align="center"})
                 end
             end
             x += width + 6
@@ -1101,6 +1127,7 @@ vise.on_tick(function(dt)
         if tile then vise.log("FruitBridge: phone tile registered") end
         return
     end
+    loadLetters()
     for text, left in mirrored do
         mirrored[text] = if left > dt then left - dt else nil
     end
