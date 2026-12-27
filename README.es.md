@@ -42,9 +42,9 @@ Escribí de nuevo la versión de Linux para que comparta casi todo su código co
 
 ¿Vienes de la 0.1? El instalador guarda tu versión anterior y la preparación te ofrece copiar tu Android con sus apps y cuentas. [Cómo actualizar](INSTALL.es.md#actualizar-desde-la-01).
 
-| **En el teléfono 3D, de lado** | **Ventana grande con tu mando** |
-|---|---|
-| [![Minecraft en el teléfono 3D girado](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg) | [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg) |
+| **Un vídeo, de lado** | **Un juego, de lado** | **Ventana grande con tu mando** |
+|---|---|---|
+| [![Un vídeo a pantalla completa en el teléfono 3D girado](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-video.jpg) | [![Minecraft en el teléfono 3D girado](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-game.jpg) | [![Minecraft en la ventana grande de Android sobre el juego](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg) |
 
 ## Cámaras en videollamadas
 

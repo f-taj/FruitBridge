@@ -42,9 +42,9 @@ I wrote the Linux version again so that it shares most of its code with the Wind
 
 Coming from 0.1? The installer keeps your old version, and the setup offers to copy your Android with its apps and accounts. [How to update](INSTALL.md#update-from-01).
 
-| **On the 3D phone, sideways** | **Large window with your controller** |
-|---|---|
-| [![Minecraft on the 3D phone turned sideways](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-landscape-game.jpg) | [![Minecraft in the large Android window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg) |
+| **A video, sideways** | **A game, sideways** | **Large window with your controller** |
+|---|---|---|
+| [![A full-screen video on the 3D phone turned sideways](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-video.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-video.jpg) | [![Minecraft on the 3D phone turned sideways](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-game.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/phone-sideways-game.jpg) | [![Minecraft in the large Android window over the game](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/large-window.jpg) |
 
 ## Cameras in video calls
 
