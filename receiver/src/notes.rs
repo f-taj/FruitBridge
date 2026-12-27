@@ -232,8 +232,9 @@ impl Desk {
 
     /// Reads what is there now and tells what is new.
     fn look(&self, known: &mut Option<HashSet<Note>>, tell: &impl Fn(&str)) {
-        let now = self.current();
-        let ring = now.iter().flatten().find(|note| note.ringing).cloned();
+        // No answer this time does not mean that a call is over.
+        let Some(now) = self.current() else { return };
+        let ring = now.iter().find(|note| note.ringing).cloned();
         let before = self.call.lock().unwrap().clone();
         let call = ring.map(|note| {
             let phone = match &before {
@@ -249,7 +250,6 @@ impl Desk {
             None if before.is_some() => tell("\u{4}"),
             None => {}
         }
-        let Some(now) = now else { return };
         if let Some(known) = known {
             // The key opens the one that is told last.
             for note in fresh(&now, known, self.since) {

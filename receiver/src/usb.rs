@@ -291,7 +291,9 @@ struct Phone {
 
 impl Phone {
     fn start(adb: Tool) -> io::Result<Self> {
-        adb.ask(&["push", SERVER, ON_PHONE])?;
+        let push = ["push", SERVER, ON_PHONE];
+        // On a network it may go away meanwhile, and ADB would wait for many minutes.
+        if adb.wireless { adb.ask_for(&push, Duration::from_secs(20))? } else { adb.ask(&push)? };
         let options = format!("audio=false max_size={} max_fps=60 video_bit_rate=4000000", pictures::HEIGHT);
         let (server, port, (video, control)) = adb.serve(&options, connect)?;
         Ok(Self { adb, server, port, video, control })
