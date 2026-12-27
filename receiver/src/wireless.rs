@@ -2,6 +2,7 @@
 //! and newer). ADB finds it, keeps its key and encrypts the connection. The player
 //! pairs it once with the code that the phone shows.
 use std::io;
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
@@ -48,6 +49,10 @@ fn devices(list: &str) -> Vec<(&str, &str)> {
 fn paired(answer: &str) -> Option<&str> {
     let (_, rest) = answer.split_once("Successfully paired")?;
     Some(rest.split_once("[guid=").and_then(|(_, name)| name.split(']').next()).unwrap_or(""))
+}
+
+fn answers(address: &str) -> bool {
+    address.parse().is_ok_and(|address| TcpStream::connect_timeout(&address, Duration::from_secs(2)).is_ok())
 }
 
 fn known() -> Vec<String> {
@@ -133,7 +138,11 @@ impl Finder {
         while !stopping() && Instant::now() < end {
             let list = adb.ask_for(&["mdns", "services"], Duration::from_secs(5)).unwrap_or_default();
             let found = services(&list, PAIRING);
-            for (_, address) in &found {
+            // A phone with a VPN or two networks is found at each of its addresses, and ADB
+            // says the same for a dead one as for a wrong code: only those that answer count.
+            let mut answered = false;
+            for (_, address) in found.iter().filter(|(_, address)| answers(address)) {
+                answered = true;
                 let answer = adb.ask_for(&["pair", address, code], Duration::from_secs(10)).unwrap_or_default();
                 if let Some(name) = paired(&answer) {
                     if let Err(error) = keep(name) {
@@ -144,7 +153,7 @@ impl Finder {
                     return Step::Paired;
                 }
             }
-            if !found.is_empty() {
+            if answered {
                 println!("[Wi-Fi] The phone did not accept the code");
                 return Step::Refused;
             }
@@ -230,4 +239,12 @@ fn adbs_lists_are_read() {
 fn a_paired_phone_gives_its_name() {
     assert_eq!(paired("Enter pairing code: Successfully paired to 192.168.1.20:41000 [guid=adb-R5CT-ab12cd]"), Some("adb-R5CT-ab12cd"));
     assert_eq!(paired("Failed: Wrong password or connection was dropped."), None);
+}
+
+#[test]
+fn a_dead_address_is_not_a_phone() {
+    let phone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = phone.local_addr().unwrap().to_string();
+    assert!(answers(&address));
+    assert!(!answers("127.0.0.1:1") && !answers("nonsense"));
 }
