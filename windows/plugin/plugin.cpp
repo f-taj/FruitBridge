@@ -46,6 +46,10 @@ std::atomic<bool> emulated{}; // Virtual Android was chosen, not the USB phone.
 std::atomic<bool> switching{}; // The other receiver may still be sending its pictures.
 std::atomic<bool> alive{}; // Android runs: it has shown a picture since it was started. Also while the phone is put away.
 std::atomic<bool> paused{true}; // The game's pause menu is open, or the script does not run: all keys are the game's.
+// A notification can be opened for a while: its card shows for half of it. The receiver repeats a call while it rings.
+constexpr ULONGLONG kOpens = 12000, kRings = 5000;
+std::atomic<ULONGLONG> noted{}, rang{}; // When each was last told. 0: never, or it is over.
+std::atomic<bool> rang_phone{}; // The call is one of the phone itself: it can be declined from here.
 std::atomic<bool> let_go{}; // The receiver that wrote the shared memory has ended.
 HANDLE shown_event; // Set while the phone shows Android. Virtual Android rests without it.
 std::atomic<unsigned> brightness{75}; // Percent, from FruitBridge.ini.
@@ -80,7 +84,7 @@ std::string plain(std::string_view text) {
 }
 
 // The 3D phone turns with Android, if the player wants it and this build of the game is known.
-std::atomic<bool> may_turn{true}, can_turn{};
+std::atomic<bool> may_turn{true}, can_turn{}, may_hold{true};
 // While Android is drawn on the game's own screen, the phone in the hand stays upright.
 bool on_screen() { return touch::large || filming || around; }
 
@@ -88,7 +92,8 @@ bool on_screen() { return touch::large || filming || around; }
 struct Key { const wchar_t* setting; const char* name; const wchar_t* usual; };
 constexpr Key kKeys[touch::kHotkeys]{{L"LargeWindow", "large", L"F12"}, {L"Microphone", "microphone", L"F5"}, {L"Menu", "menu", L"Tab"},
     {L"TouchCursor", "touch", L"8"}, {L"Rotate", "rotate", L"9"}, {L"VolumeDown", "volume_down", L"3"}, {L"VolumeUp", "volume_up", L"4"},
-    {L"Previous", "previous", L"5"}, {L"PlayPause", "play_pause", L"6"}, {L"Next", "next", L"7"}};
+    {L"Previous", "previous", L"5"}, {L"PlayPause", "play_pause", L"6"}, {L"Next", "next", L"7"},
+    {L"Answer", "answer", L"PageUp"}, {L"Decline", "decline", L"PageDown"}};
 struct Named { const wchar_t* name; uint8_t vk; };
 constexpr Named kNamed[]{{L"Tab", VK_TAB}, {L"Space", VK_SPACE}, {L"Insert", VK_INSERT}, {L"Delete", VK_DELETE}, {L"Home", VK_HOME},
     {L"End", VK_END}, {L"PageUp", VK_PRIOR}, {L"PageDown", VK_NEXT}, {L"Up", VK_UP}, {L"Down", VK_DOWN}, {L"Left", VK_LEFT}, {L"Right", VK_RIGHT},
@@ -138,17 +143,46 @@ std::wstring key_text(int i) {
     return key_number(text) ? text : L"";
 }
 
+// Whose buttons to draw: 2 for PlayStation's, else 0. Without a controller it stays as it was.
+int controller(int before) {
+    UINT count{};
+    if (GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) || !count) return before;
+    std::vector<RAWINPUTDEVICELIST> devices(count);
+    count = GetRawInputDeviceList(devices.data(), &count, sizeof(RAWINPUTDEVICELIST));
+    if (count == UINT(-1)) return before; // One was connected just now.
+    devices.resize(count);
+    int maker = before;
+    for (const auto& device : devices) {
+        RID_DEVICE_INFO info{sizeof info};
+        UINT size = sizeof info;
+        if (device.dwType != RIM_TYPEHID || GetRawInputDeviceInfoW(device.hDevice, RIDI_DEVICEINFO, &info, &size) == UINT(-1)) continue;
+        if (info.hid.usUsagePage != 1 || (info.hid.usUsage != 4 && info.hid.usUsage != 5)) continue; // Joysticks and gamepads.
+        if (info.hid.dwVendorId == 0x054C) return 2;
+        maker = 0;
+    }
+    return maker;
+}
+
 void read_settings() {
+    static ULONGLONG looked;
+    static int maker;
+    bool other = false;
+    if (!looked || GetTickCount64() - looked > 2000) {
+        looked = GetTickCount64();
+        const int before = std::exchange(maker, controller(maker));
+        other = maker != before;
+    }
     static std::filesystem::file_time_type seen;
     static bool once;
     const auto path = folder / L"FruitBridge.ini";
     std::error_code error;
     const auto now = std::filesystem::last_write_time(path, error);
-    if (std::exchange(once, true) && now == seen) return;
+    if (std::exchange(once, true) && now == seen && !other) return;
     seen = now;
     const auto file = path.wstring();
     brightness = std::clamp(GetPrivateProfileIntW(L"Display", L"Brightness", 75, file.c_str()), 20u, 100u);
     may_turn = GetPrivateProfileIntW(L"Display", L"TurnPhone", 1, file.c_str()) != 0;
+    may_hold = GetPrivateProfileIntW(L"Display", L"HoldPhone", 1, file.c_str()) != 0;
     notifications = GetPrivateProfileIntW(L"Virtual", L"Notifications", 1, file.c_str()) != 0;
     vulkan = GetPrivateProfileIntW(L"Virtual", L"GameVulkan", 0, file.c_str()) == 1;
     std::string names = "buttons=script"; // The controller is the script's to read.
@@ -157,20 +191,29 @@ void read_settings() {
         touch::bound[i] = key_number(text);
         std::string name = narrow(text.c_str());
         if (i == touch::MenuKey) name += name.empty() ? "D-pad up" : " / D-pad up";
-        names += std::format("\\n{}={}", kKeys[i].name, name);
+        // As text, and in numbers to draw it: the key, what is held with it, the controller's buttons.
+        // The script reads these two: L1 with the D-pad's right or left.
+        const int pad = i == touch::AnswerKey ? 1 << 10 | 1 << 9 : i == touch::DeclineKey ? 1 << 10 | 1 << 8 : 0;
+        names += std::format("\\n{0}={1}\\n{0}#={2}:0:{3}", kKeys[i].name, name, int(touch::bound[i]), pad);
     }
+    names += std::format("\\ncontroller={}", maker);
     std::lock_guard lock(settings_lock);
     key_names = std::format("{{\"s\":\"{}\"}}", names);
     tell_settings = true;
 }
 
+bool within(const std::atomic<ULONGLONG>& at, ULONGLONG time) {
+    const ULONGLONG then = at;
+    return then && GetTickCount64() - then < time;
+}
 // Those hotkeys that do something now, as `takes` in the Linux version.
 unsigned takes() {
     if (paused || !wanted) return 0;
     const auto bit = [](bool yes, touch::Hotkey key) { return yes ? 1u << key : 0u; };
     if (touch::large) return bit(true, touch::LargeKey) | bit(true, touch::MicrophoneKey);
-    const bool live = visible && state == State::live;
-    return bit(emulated && alive, touch::MicrophoneKey) | bit(visible, touch::MenuKey) | bit(live, touch::TouchKey) | bit(live, touch::LargeKey) |
+    const bool live = visible && state == State::live, rings = within(rang, kRings);
+    return bit(rings || (!visible && within(noted, kOpens)), touch::AnswerKey) | bit(rings && rang_phone, touch::DeclineKey) |
+        bit(emulated && alive, touch::MicrophoneKey) | bit(visible, touch::MenuKey) | bit(live, touch::TouchKey) | bit(live, touch::LargeKey) |
         bit(live, touch::RotateKey) | bit(alive, touch::VolumeDownKey) | bit(alive, touch::VolumeUpKey) |
         bit(alive, touch::PreviousKey) | bit(alive, touch::PlayPauseKey) | bit(alive, touch::NextKey);
 }
@@ -522,7 +565,7 @@ void hear() {
     while (ReadFile(notes, text, sizeof text, &size, nullptr) && size) {
         // Android is heard, with either of them: for the car's radio.
         if (text[0] == 2 && size == 1) { heard = checked; continue; }
-        if (!wanted || !emulated) continue;
+        if (!wanted) continue;
         // Which camera and whether the microphone is in use, again and again while one is.
         if (text[0] == 1 && size == 3 && text[1] >= '0' && text[1] <= '2' && text[2] >= '0' && text[2] <= '3') {
             filming = text[1] == '2'; // The back one shares the game as it is.
@@ -531,10 +574,21 @@ void hear() {
             emit("fruitbridge.live", std::format("{{\"lens\":{},\"mic\":{}}}", text[1], text[2]));
             continue;
         }
+        // How far the pairing over Wi-Fi is.
+        if (text[0] == 3) {
+            if (size == 2 && text[1] >= '0' && text[1] <= '9') emit("fruitbridge.paired", std::format("{{\"s\":\"{}\"}}", text[1]));
+            continue;
+        }
         if (!notifications) continue;
+        // A call: 'p' for one of the phone itself, then who calls. Nothing: it is over.
+        const bool call = text[0] == 4;
+        if (call) {
+            rang_phone = size > 1 && text[1] == 'p';
+            rang = size > 1 ? checked : 0;
+        } else noted = checked;
         std::string json = "{\"s\":\"";
-        for (DWORD i = 0; i < size; ++i) json += std::format("{:02x}", uint8_t(text[i]));
-        emit("fruitbridge.note", json + "\"}");
+        for (DWORD i = call; i < size; ++i) json += std::format("{:02x}", uint8_t(text[i]));
+        emit(call ? "fruitbridge.ring" : "fruitbridge.note", json + "\"}");
     }
     if (const bool now = heard && checked - heard < 600; std::exchange(loud, now) != now)
         emit("fruitbridge.loud", now ? "{\"on\":true}" : "{\"on\":false}");
@@ -544,10 +598,10 @@ void hear() {
 namespace page {
 constexpr const char* kPage = "fruitbridge";
 constexpr const char* kLabels[touch::kHotkeys]{"Large window", "Microphone on or off", "Mode menu", "Touch cursor", "Turn Android's screen",
-    "Volume down", "Volume up", "Previous", "Play or pause", "Next"};
+    "Volume down", "Volume up", "Previous", "Play or pause", "Next", "Open Android notification / answer call", "Decline Android call"};
 constexpr const char* kHelp = "Choose this row, then press the new key. Esc: leave it as it is. Backspace: no key.";
 const menu::Api* api;
-menu::Row submenu{}, bright{}, turns{}, notes_row{}, vulkan_row{}, rows[touch::kHotkeys]{};
+menu::Row submenu{}, bright{}, turns{}, holds{}, notes_row{}, vulkan_row{}, rows[touch::kHotkeys]{};
 int choosing = -1;
 ULONGLONG until;
 
@@ -555,6 +609,7 @@ void show() {
     if (!api) return;
     api->set_int(bright, int32_t(brightness.load()));
     api->set_toggle_state(turns, may_turn);
+    api->set_toggle_state(holds, may_hold);
     api->set_toggle_state(notes_row, notifications);
     api->set_toggle_state(vulkan_row, vulkan);
     for (int i = 0; i < touch::kHotkeys; ++i) {
@@ -600,6 +655,8 @@ void add() {
         [](void*, int32_t now) { keep(L"Display", L"Brightness", std::to_wstring(now)); }, nullptr, &bright);
     toggle("Turn the 3D phone for landscape apps", "Off: they open in a window at the side.", may_turn,
         [](void*, int32_t on) { keep(L"Display", L"TurnPhone", on ? L"1" : L"0"); }, &turns);
+    toggle("Hold the turned phone with the fingers", "Off: the hand stays as it is for an upright phone.", may_hold,
+        [](void*, int32_t on) { keep(L"Display", L"HoldPhone", on ? L"1" : L"0"); }, &holds);
     toggle("Android's notifications", "Shown in the game, with their text, while the phone is put away.", notifications,
         [](void*, int32_t on) { keep(L"Virtual", L"Notifications", on ? L"1" : L"0"); }, &notes_row);
     toggle("Vulkan for Android games (experimental)", "It can freeze Android. Applies when Android starts again.", vulkan,
@@ -632,8 +689,10 @@ void remove() {
 void turn_phone(double dt) {
     can_turn = may_turn && handset::phone != 0;
     const bool turns = can_turn && visible && state == State::live && !on_screen();
-    handset::step(!turns ? 0.0f : touch::turned == 1 ? 1.0f : touch::turned == 3 ? -1.0f : 0.0f, dt);
-    static bool once;
+    static bool once, strange, held;
+    if (!handset::step(!turns ? 0.0f : touch::turned == 1 ? 1.0f : touch::turned == 3 ? -1.0f : 0.0f, dt, may_hold) && !std::exchange(strange, true))
+        log(VISE_LOG_WARN, "FruitBridge: this body's arm is not known, the hand stays as it is");
+    if (grip::posed && !std::exchange(held, true)) log(VISE_LOG_INFO, "FruitBridge: the hand holds the phone on its side");
     if (handset::drawn && !std::exchange(once, true)) log(VISE_LOG_INFO, "FruitBridge: 3D phone turned sideways");
 }
 
@@ -713,6 +772,7 @@ void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
         switching = true;
         emulated = emulator;
         alive = false;
+        noted = rang = 0;
         state = State::waiting;
     }
     { std::lock_guard lock(frame_lock); fresh = false; }
@@ -762,8 +822,17 @@ void VISE_CALL held_phone(void*, vise_str_view_t, vise_str_view_t json) {
             refused = true;
             log(VISE_LOG_WARN, std::format("FruitBridge: the 3D phone cannot turn, landscape apps use a window: {}", problem));
         }
+    static bool stays;
+    if (!text.empty() && !refused && !stays)
+        if (const char* problem = handset::install_hand(host)) {
+            stays = true;
+            log(VISE_LOG_WARN, std::format("FruitBridge: the hand stays as it is: {}", problem));
+        }
     if (!handset::track(text) && !text.empty() && !refused) log(VISE_LOG_WARN, "FruitBridge: 3D phone not found, landscape apps use a window");
 }
+
+// The player's body, for the hand that holds the phone.
+void VISE_CALL held_by(void*, vise_str_view_t, vise_str_view_t json) { handset::track_body(value(json)); }
 
 // Turns Android's screen by hand.
 void VISE_CALL rotated(void*, vise_str_view_t, vise_str_view_t) {
@@ -824,6 +893,23 @@ void VISE_CALL texted(void*, vise_str_view_t, vise_str_view_t json) {
     if (what >= 1 && what <= 3) touch::push_text(text, what);
 }
 
+// To the last notification or to the call that rings.
+void VISE_CALL answered(void*, vise_str_view_t, vise_str_view_t json) {
+    if (!wanted) return;
+    noted = 0;
+    const auto what = value(json);
+    if (what == "open") touch::push(touch::Open, 0);
+    else if (what == "accept") touch::push(touch::Accept, 0);
+    else if (what == "decline") touch::push(touch::Decline, 0);
+}
+
+// The code of a phone that wants to be paired over Wi-Fi.
+void VISE_CALL paired(void*, vise_str_view_t, vise_str_view_t json) {
+    const auto code = value(json);
+    if (wanted && !emulated && code.size() == 6 && std::all_of(code.begin(), code.end(), [](char c) { return c >= '0' && c <= '9'; }))
+        touch::push_text(code, 4);
+}
+
 // Volume and playback, also while the phone is stowed. The payload names the key.
 void VISE_CALL media(void*, vise_str_view_t, vise_str_view_t json) {
     static constexpr std::pair<std::string_view, touch::Kind> keys[]{{"\"volume_up\"", touch::VolumeUp},
@@ -862,13 +948,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = VISE_ABI_MINOR;
     info->name = {"FruitBridge", 11};
-    info->version = {"0.2.2-windows", 13};
+    info->version = {"0.3.1-windows", 13};
     info->author = {"ftaj", 4};
     constexpr std::pair<std::string_view, vise_event_fn> events[]{{"fruitbridge.screen.open", opened}, {"fruitbridge.screen.close", closed},
         {"fruitbridge.touch.toggle", touched}, {"fruitbridge.media", media}, {"fruitbridge.large.toggle", enlarged}, {"fruitbridge.pad", padded},
         {"fruitbridge.text", texted}, {"fruitbridge.microphone", listened}, {"fruitbridge.microphones", ask_microphones},
         {"fruitbridge.microphone.pick", pick_microphone}, {"fruitbridge.around", turned}, {"fruitbridge.turn", rotated},
-        {"fruitbridge.paused", rested}, {"fruitbridge.handset", held_phone}};
+        {"fruitbridge.paused", rested}, {"fruitbridge.handset", held_phone}, {"fruitbridge.body", held_by},
+        {"fruitbridge.answer", answered}, {"fruitbridge.pair", paired}};
     auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
     for (const auto& [name, call] : events) {
         vise_handle_t handle{};
@@ -903,9 +990,9 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) {
     host->unregister_tick(host->ctx, tick_handle);
     for (const auto& handle : std::exchange(event_handles, {})) host->unsubscribe_event(host->ctx, handle);
     page::remove();
-    handset::remove(host);
+    const bool clean = handset::remove(host);
     stop();
-    if (!touch::unfilter()) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
+    if (!touch::unfilter() || !clean) { // Another plugin wrapped the same reader: never leave it a dangling pointer.
         HMODULE self{};
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<const wchar_t*>(&tick), &self);

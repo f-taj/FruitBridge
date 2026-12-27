@@ -45,6 +45,10 @@ Refreshed catalog source at 2edb51e24b39f2df41ab52ca84e1fa1e042b99a0 for the 0.1
 
 [FaZeBuns, Pocket-iOS](https://github.com/FaZeBuns) at `1da299c` (1.1.12), `src/victory-mods/phone_bridge.rs`, GPL-3.0-or-later (a change to `larpcity/larp`). `pengvin/src/handset.rs`, and `windows/plugin/handset.hpp` after it, adapt its hook on the attached-entity matrix function at RVA `0x04FAA1E0`, the quarter turn and the offsets. Not taken: its pool search for the phone, input, camera or artwork. The reference-to-entity lookup at RVA `0x004372D0` is documented by VISE (MIT) in `plugins/vise-menu/src/scarlett_runtime.cpp`; only the address was used.
 
+## PengVIn turn and grip of the 3D phone (adapted)
+
+PengVIn (Radicle `rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`, GPL-3.0) at commit `6e797634`: `crates/pengvin-runtime/src/phone/turn.rs`, `phone/grip.rs` and `phone/grip/hands.rs`. `windows/plugin/handset.hpp` and `windows/plugin/grip.hpp` adapt the smooth turn, the method, addresses and fitted grips of the hand. Written in C++ for FruitBridge, with VISE's hooks and both directions. `windows/tests/grip_test.cpp` checks it.
+
 ## Windows port
 
 - Google LLC, Android Emulator 37.3.10 for Windows, `emulator/lib/emulator_controller.proto` from the locally installed SDK, consulted 2026-12-23. Reference for method names, field numbers and units of `getScreenshot`, `streamScreenshot`, `streamAudio`, `sendTouch` and `sendKey`. The small client in `receiver/src/grpc.rs` was written for FruitBridge; neither the schema nor generated code is included.

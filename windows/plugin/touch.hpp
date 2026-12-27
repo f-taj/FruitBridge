@@ -24,7 +24,7 @@
 
 namespace touch {
 constexpr int kWidth = 576, kHeight = 1024;
-enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd, Microphone, Turn };
+enum Kind : uint32_t { Down = 1, Move, Up, Back, Home, Cancel, VolumeUp, VolumeDown, Previous, PlayPause, Next, KeyDown, KeyUp, PadField, PadOff, TextPart, TextEnd, Microphone, Turn, Open, Accept, Decline };
 struct Packet { uint32_t kind; int32_t x, y; uint32_t unused; };
 
 inline std::atomic<bool> on{}, held{}, large{}, had_cursor{};
@@ -37,7 +37,7 @@ inline HANDLE quit{}, changed{};
 inline std::atomic<int> turned{}; // Android's quarter turns. The cursor moves as the player sees it.
 
 // The player's hotkeys, as in the Linux version (pengvin/src/hotkeys.rs).
-enum Hotkey { LargeKey, MicrophoneKey, MenuKey, TouchKey, RotateKey, VolumeDownKey, VolumeUpKey, PreviousKey, PlayPauseKey, NextKey, kHotkeys };
+enum Hotkey { LargeKey, MicrophoneKey, MenuKey, TouchKey, RotateKey, VolumeDownKey, VolumeUpKey, PreviousKey, PlayPauseKey, NextKey, AnswerKey, DeclineKey, kHotkeys };
 inline std::array<std::atomic<uint8_t>, kHotkeys> bound{}; // Windows' numbers of their keys. 0: none.
 inline std::atomic<unsigned> pressed{}; // One bit for each that was pressed and not told yet.
 inline unsigned (*takes)() = [] { return 0u; }; // Those that do something now. The other keys are the game's.
@@ -89,7 +89,7 @@ inline void push(Kind kind, int code = -1, int value = 0) {
     wake.notify_one();
 }
 
-// A text for Android, eight bytes at a time. `what`: 1 a message, 2 a call, 3 hang up.
+// A text for Android, eight bytes at a time. `what`: 1 a message, 2 a call, 3 hang up, 4 the code of a phone to pair.
 inline void push_text(std::string_view text, int what) {
     {
         std::lock_guard guard(lock);

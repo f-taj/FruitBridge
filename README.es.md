@@ -6,7 +6,7 @@ Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi
 
 [English](README.md) · [Descargar](https://github.com/f-taj/FruitBridge/releases/latest) · [Guía de instalación](INSTALL.es.md) · [Novedades de la 0.3.0](#novedades-de-la-030) · [Cámaras en videollamadas](#cámaras-en-videollamadas) · [Controles](#controles) · [Lo que aún no funciona](#lo-que-aún-no-funciona) · [Cambios](CHANGELOG.md)
 
-**¿Usas Windows?** Hay una versión experimental aparte para ports de Windows con VISE, con las mismas funciones: [descarga](https://github.com/f-taj/FruitBridge/releases/tag/v0.2.2-windows) · [guía](windows/LEEME.md).
+**¿Usas Windows?** Hay una versión experimental aparte para ports de Windows con VISE, con las mismas funciones: [descarga](https://github.com/f-taj/FruitBridge/releases/tag/v0.3.1-windows) · [guía](windows/LEEME.md).
 
 ## Novedades de la 0.3.0
 
@@ -15,7 +15,7 @@ Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi
 - **Las notificaciones de tu propio teléfono** también salen en el juego, no solo las del Android virtual.
 - **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza. La tarjeta muestra la tecla, o el botón del mando si eliges uno.
 
-Lo uso con mi propio teléfono por Wi-Fi (Android 17). [Waydroid](INSTALL.es.md#waydroid) también funciona, y es el de la tercera imagen de abajo. Otros teléfonos no se han probado: si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). Esto es para Linux. La versión de Windows aún no lo tiene.
+Lo uso con mi propio teléfono por Wi-Fi (Android 17). [Waydroid](INSTALL.es.md#waydroid) también funciona, y es el de la tercera imagen de abajo. Otros teléfonos no se han probado: si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). La versión de Windows lo tiene desde la 0.3.1, menos la **R**. Su Wi-Fi aún no se ha probado con un teléfono real.
 
 | **Un mensaje** | **Una llamada** |
 |---|---|

@@ -6,7 +6,7 @@ Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or a
 
 [Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.3.0](#new-in-030) · [Cameras in video calls](#cameras-in-video-calls) · [Controls](#controls) · [What does not work yet](#what-does-not-work-yet) · [Changelog](CHANGELOG.md)
 
-**On Windows?** There is a separate, experimental version for Windows ports with VISE, with the same functions: [download](https://github.com/f-taj/FruitBridge/releases/tag/v0.2.2-windows) · [guide](windows/README.md).
+**On Windows?** There is a separate, experimental version for Windows ports with VISE, with the same functions: [download](https://github.com/f-taj/FruitBridge/releases/tag/v0.3.1-windows) · [guide](windows/README.md).
 
 ## New in 0.3.0
 
@@ -15,7 +15,7 @@ Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or a
 - **Your own phone's notifications** show in the game too, not only those of Virtual Android.
 - **Page Up opens the notification** on the card. When someone calls, it answers, and **Page Down** declines. The card shows the key, or the controller button if you choose one.
 
-I use it with my own phone over Wi-Fi (Android 17). [Waydroid](INSTALL.md#waydroid) works too, and is the one in the third picture below. Other phones have not been tried: if you try yours, please [tell me](https://github.com/f-taj/FruitBridge/issues). These are for Linux. The Windows version does not have them yet.
+I use it with my own phone over Wi-Fi (Android 17). [Waydroid](INSTALL.md#waydroid) works too, and is the one in the third picture below. Other phones have not been tried: if you try yours, please [tell me](https://github.com/f-taj/FruitBridge/issues). The Windows version has them since 0.3.1, except **R**. Its Wi-Fi has not been tried with a real phone yet.
 
 | **A message** | **A call** |
 |---|---|

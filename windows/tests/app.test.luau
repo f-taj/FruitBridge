@@ -13,6 +13,8 @@ T.test("waits, shows Android, exits cleanly", function()
     vise.events.emit("test.launch")
     T.wait(1000)
     T.logged("FruitBridge: on the handset")
+    T.equal(#T.events("fruitbridge.handset") > 0, true)
+    T.equal(#T.events("fruitbridge.body") > 0, true) -- Whose hand holds it.
     T.equal(#T.events("fruitbridge.screen.open"), 0) -- The menu comes first.
     T.press("4")
     T.press("DOWN")
@@ -29,7 +31,10 @@ T.test("waits, shows Android, exits cleanly", function()
     T.press("ENTER")
     T.wait(100)
     T.equal(#T.events("fruitbridge.screen.open"), 2)
-    -- A pad that only the game reads. Holding the button counts once.
+    -- A pad that only the game reads. Holding the button counts once. All its buttons are down here,
+    -- and while a phone is waited for, A would begin the pairing over Wi-Fi.
+    vise.events.emit("fruitbridge.status", {state="missing"})
+    T.wait(100)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", true)
     T.wait(300)
     T.equal(#T.events("fruitbridge.screen.close"), 2)
@@ -157,13 +162,26 @@ T.test("waits, shows Android, exits cleanly", function()
     T.equal(#texts, 1)
     T.equal(texts[1].payload.s, "14d616e6e790a4869")
     vise.events.emit("fruitbridge.note", {s="4d616e6e790a4869"})
-    vise.events.emit("fruitbridge.note", {s="416e610a486f6c61"})
     T.wait(100)
-    T.equal(#T.events("test.notice"), 1) -- A stand-in for the game's own notice.
-    T.equal(T.events("test.notice")[1].payload.t, "Ana|Hola")
-    vise.events.emit("fruitbridge.note", {s="410a" .. string.rep("c3b1", 100)}) -- 100 times n with a tilde.
+    local function drawn() -- Only the last calls are kept: the last one tells whether there was another.
+        local all = T.calls("GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", "u64,u32,f32,f32,f32,f32")
+        return table.concat(all[#all], " ")
+    end
+    local function frames(from)
+        for n = from, from + 3 do T.fake("MISC::GET_FRAME_COUNT", "i32", n); T.wait(50) end
+    end
+    local nothing = drawn()
+    frames(7000)
+    T.equal(drawn(), nothing)
+    vise.events.emit("fruitbridge.note", {s="416e610a486f6c61"}) -- Ana: Hola. A card of our own.
+    frames(7100)
+    T.equal(drawn() ~= nothing, true)
+    T.equal(#T.events("test.notice"), 0)
+    -- Another alphabet: the game's own notice, here a stand-in. 100 times n with a tilde.
+    vise.events.emit("fruitbridge.note", {s="e38182e381840a" .. string.rep("c3b1", 100)})
     T.wait(100)
-    T.equal(T.events("test.notice")[2].payload.t, "A|" .. string.rep("\195\177", 58) .. "...")
+    T.equal(#T.events("test.notice"), 1)
+    T.equal(T.events("test.notice")[1].payload.t, "\227\129\130\227\129\132|" .. string.rep("\195\177", 58) .. "...")
     vise.events.emit("test.launch") -- Goes straight back to Android.
     T.wait(1000)
     T.equal(#T.events("fruitbridge.screen.open"), 5)
@@ -271,4 +289,135 @@ T.test("waits, shows Android, exits cleanly", function()
     vise.events.emit("fruitbridge.key", {s="rotate"})
     T.wait(100)
     T.equal(#T.events("fruitbridge.turn"), by_hand + 1)
+    -- Pairing over Wi-Fi: Enter while a phone is waited for, then its six digits.
+    vise.events.emit("fruitbridge.cursor", {on=false})
+    vise.events.emit("fruitbridge.status", {state="waiting"})
+    T.wait(100)
+    T.press("ENTER")
+    T.wait(100)
+    -- 1 is the D-pad's up too on some ports, and stays down a little longer there.
+    T.hold("1")
+    T.pad_hold("DPAD_UP")
+    T.wait(60)
+    T.release("1")
+    T.wait(60)
+    T.pad_release("DPAD_UP")
+    T.wait(60)
+    for digit = 2, 5 do T.press(tostring(digit)); T.wait(60) end
+    T.equal(#T.events("fruitbridge.pair"), 0)
+    T.press("6")
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.pair"), 1)
+    T.equal(T.events("fruitbridge.pair")[1].payload.s, "123456")
+    vise.events.emit("fruitbridge.paired", {s="3"}) -- Not accepted: once more.
+    T.wait(100)
+    for digit = 1, 6 do T.press("7"); T.wait(60) end
+    T.equal(T.events("fruitbridge.pair")[2].payload.s, "777777")
+    -- The keys for notifications and calls, with the phone stowed.
+    vise.events.emit("test.phone_closed")
+    vise.events.emit("fruitbridge.keys", {s="buttons=script\nanswer=PageUp\nanswer#=33:0:0\ndecline=PageDown\ndecline#=34:0:0\ncontroller=2"})
+    T.wait(200)
+    local answers = 0
+    local function said(what)
+        T.wait(100)
+        local all = T.events("fruitbridge.answer")
+        answers += 1
+        T.equal(#all, answers)
+        T.equal(all[answers].payload.s, what)
+    end
+    vise.events.emit("fruitbridge.ring", {s="70416e610a4869"}) -- With both keys, and PlayStation's buttons.
+    frames(20000)
+    T.equal(T.log_count("FruitBridge: card failed"), 0)
+    vise.events.emit("fruitbridge.key", {s="answer"})
+    said("accept")
+    vise.events.emit("fruitbridge.key", {s="decline"})
+    said("decline")
+    -- A controller's L1 with the D-pad, which the game does not get then.
+    local function kept() -- Whether the script keeps the weapon wheel from the game.
+        local n = 0
+        for _, call in T.calls("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b") do if call[2] == vise.joaat("INPUT_OPEN_WHEEL_MENU") then n += 1 end end
+        return n > 0
+    end
+    local function both(button)
+        T.pad_hold("LB"); T.wait(60)
+        T.pad_hold(button); T.wait(200)
+        T.pad_release(button); T.pad_release("LB"); T.wait(60)
+    end
+    vise.events.emit("fruitbridge.ring", {s="70416e610a4869"})
+    T.pad_press("DPAD_RIGHT") -- Not without L1.
+    T.wait(100)
+    T.equal(#T.events("fruitbridge.answer"), answers)
+    both("DPAD_RIGHT")
+    said("accept") -- Once, however long it is held.
+    T.equal(kept(), true)
+    both("DPAD_LEFT")
+    said("decline")
+    -- The cards show the buttons of what is in the player's hands. A port that turns the keyboard
+    -- into a controller is still a keyboard.
+    local function pad()
+        vise.events.emit("test.hands", {})
+        T.wait(60)
+        local all = T.events("test.hands_are")
+        return all[#all].payload.pad
+    end
+    T.wait(600)
+    T.pad_press("A"); T.wait(100)
+    T.equal(pad(), true)
+    T.press("W"); T.wait(100)
+    T.equal(pad(), false)
+    T.hold("CTRL"); T.pad_hold("B"); T.wait(100) -- As LarpCity does, and a little longer.
+    T.release("CTRL"); T.wait(100); T.pad_release("B"); T.wait(100)
+    T.equal(pad(), false)
+    T.hold("W"); T.pad_axis("LY", 1); T.wait(1000); T.release("W"); T.wait(60); T.pad_axis("LY", 0); T.wait(100)
+    T.pad_axis("RX", 1); T.wait(800); T.pad_axis("RX", 0) -- The mouse.
+    T.equal(pad(), false)
+    T.pad_axis("LX", -1); T.wait(600); T.pad_axis("LX", 0)
+    T.equal(pad(), true)
+    -- L1 on its own is held back only for a moment, and Tab as L1 not at all.
+    local function forget() -- Only the last 64 calls are kept.
+        for _ = 1, 64 do vise.native.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, 1, false) end
+    end
+    local function blocked()
+        local n = 0
+        for _, call in T.calls("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b") do if call[2] == vise.joaat("INPUT_CHARACTER_WHEEL") then n += 1 end end
+        return n
+    end
+    vise.events.emit("fruitbridge.ring", {s="70416e610a4869"})
+    forget()
+    T.hold("TAB"); T.pad_hold("LB"); T.wait(200)
+    T.equal(blocked(), 0)
+    T.pad_release("LB"); T.release("TAB"); T.wait(100)
+    T.pad_hold("LB"); T.wait(200)
+    T.equal(blocked() > 0, true)
+    T.wait(400); forget(); T.wait(200)
+    T.equal(blocked(), 0)
+    T.pad_release("LB"); T.wait(60)
+    vise.events.emit("fruitbridge.ring", {s="61416e610a4869"}) -- A call of an app is only opened.
+    T.wait(100)
+    both("DPAD_LEFT")
+    T.equal(#T.events("fruitbridge.answer"), answers)
+    vise.events.emit("fruitbridge.ring", {s=""})
+    T.wait(100)
+    both("DPAD_RIGHT") -- Nothing to answer: the game's.
+    T.equal(#T.events("fruitbridge.answer"), answers)
+    -- Opening a notification takes the phone out. From the camera of an idle player a step comes first.
+    local function pushes(action)
+        local n = 0
+        for _, call in T.calls("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32") do if call[2] == action then n += 1 end end
+        return n
+    end
+    T.fake("CAMERA::IS_CINEMATIC_IDLE_CAM_RENDERING", "b", true)
+    vise.events.emit("fruitbridge.note", {s="416e610a486f6c61"})
+    both("DPAD_RIGHT")
+    said("open")
+    T.wait(500)
+    T.equal(pushes(0x4D8FB4C1) > 0, true)
+    T.equal(pushes(0x4CF871D0), 0)
+    T.fake("CAMERA::IS_CINEMATIC_IDLE_CAM_RENDERING", "b", false)
+    T.wait(1200)
+    T.equal(pushes(0x4CF871D0) > 0, true)
+    local shows = #T.events("fruitbridge.screen.open")
+    vise.events.emit("test.phone_out")
+    T.wait(600)
+    T.equal(#T.events("fruitbridge.screen.open"), shows + 1)
 end)

@@ -37,10 +37,10 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 ## State
 
 - **PengVIn (Linux):** 0.3.1. What was tried is in `PENGVIN-ACCEPTANCE.md`.
-- **Windows:** 0.2.2 is released. It has everything that the Linux version 0.2.2 has. The 3D phone turns
-  through VISE's own hooks (`windows/plugin/handset.hpp`, the same as `pengvin/src/handset.rs`).
-- Not in the Windows plugin yet: Wi-Fi pairing, cards for your own phone, and the keys for notifications and calls. The receiver and the script have them.
-- Not tried on Windows yet: a PC without a Vulkan driver.
+- **Windows:** 0.3.1. It has what the Linux version 0.3.1 has, except PengVIn's own R key. The 3D phone turns
+  through VISE's own hooks (`windows/plugin/handset.hpp`), and `windows/plugin/grip.hpp` places the hand. Both are adapted from PengVIn.
+- Not tried on Windows yet: a real phone over Wi-Fi, a real controller's L1 combinations, a PC without a Vulkan driver.
+- Left out on Windows: first person while the phone is out. In LarpCity the game closed with "GPU device removed" in all 3 sessions with it.
 - The plugin for Windows decides which keys are Android's (`takes`, as in `pengvin/src/lib.rs`). Its settings are in
   `FruitBridge.ini`, and its page in VISE's own menu (`windows/plugin/menu.hpp`) changes them.
 

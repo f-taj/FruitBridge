@@ -83,8 +83,23 @@ local buttons = {
     leave = {key="TAB", pad="Y", actions={}}, -- The list of microphones.
 }
 local reported = {}
+-- Some ports turn numbers of the keyboard into a controller's D-pad: 1 is up in LarpCity.
+local function numberDown()
+    for i = 0, 9 do
+        if vise.input.is_key_down(0x30 + i) or vise.input.is_key_down(0x60 + i) then return true end
+    end
+    return false
+end
+-- And the rest of the keyboard into its other buttons and its left stick: whether a key or a mouse button is down.
+local function keyboardDown()
+    for key = 1, 254 do
+        if (key < 195 or key > 218) and vise.input.is_key_down(key) then return true end -- Those are a controller's own.
+    end
+    return false
+end
 local function readButtons(s)
     local pressed = {}
+    local number = numberDown()
     for name, button in buttons do
         -- Where the mod tells about the keys, it does so for this one.
         local source = if vise.input.is_down(button.key) and not (told and name == "menu") then "keyboard" elseif vise.input.pad_is_down(button.pad) then "pad" else nil
@@ -95,7 +110,8 @@ local function readButtons(s)
         -- Some ports turn the keyboard's arrows into a controller's.
         if name == "menu" and source ~= "keyboard" and vise.input.is_down("UP") then source = nil end
         -- A button already held when the app opens must not choose anything.
-        pressed[name] = source ~= nil and s.held[name] == false
+        -- Nor one that comes from a number: it counts again once it was up.
+        pressed[name] = source ~= nil and s.held[name] == false and (source == "keyboard" or not number)
         s.held[name] = source ~= nil
         if pressed[name] and not reported[name .. source] then
             reported[name .. source] = true
@@ -250,6 +266,7 @@ local function plain(hex) return (string.gsub(hex, "%x%x", function(pair) return
 -- the game's own cards have no place for a key. Their look follows vice-real-phone by bwcon.
 local cards = {}
 local ring = nil -- The call that rings.
+local noted = 99 -- Seconds since the last notification: its key opens it for a while.
 local function hasCards() return #cards > 0 or (ring and ring.shown) end
 local letters = nil -- What the game's font can draw. It lacks many letters with an accent.
 -- For a text with one of those: Noto Sans, a picture that assets/letters.py makes, with the widths of its letters.
@@ -370,6 +387,7 @@ vise.events.on("fruitbridge.note", function(p)
     if type(p) ~= "table" or type(p.s) ~= "string" or (session and session.showing) then return end
     local title, body = string.match(plain(p.s), "^([^\n]*)\n(.*)$")
     if not title or mirrored[body] then return end
+    noted = 0
     card(title, body, named("answer"))
 end)
 -- A call in Android. It is told again and again while it rings, and once more without
@@ -449,10 +467,41 @@ local function updateAside()
     aside.held = down
 end
 local function answer(what)
+    noted = 99
     vise.events.emit("fruitbridge.answer", {s=what})
     if ring then ring.hidden = 3 end -- It comes back if the call still rings then.
     if what == "open" then cards = {} end
     if what == "open" and not session then raise = {left=5, press=.12, wait=0} end
+end
+
+-- Where the mod leaves the controller to the script: L1 with the D-pad's right opens or answers,
+-- with its left declines. Only while there is something to do. The game gets them a moment later then,
+-- so that its wheel of weapons does not open for this, but still does for who holds L1.
+local shoulder = {held={}, actions={}, time=0}
+for _, name in {"OPEN_WHEEL_MENU", "SELECT_WEAPON", "CHARACTER_WHEEL", "HUD_SPECIAL", "GAME_MENU_LEFT", "GAME_MENU_RIGHT", "FRONTEND_LEFT",
+    "FRONTEND_RIGHT"} do
+    table.insert(shoulder.actions, vise.joaat("INPUT_" .. name))
+end
+for _, action in homeActions do table.insert(shoulder.actions, action) end
+function shoulder.read(dt)
+    noted += dt
+    if keys.buttons ~= "script" then return nil end
+    local open = ring ~= nil or (noted < 12 and not (session and session.showing))
+    local down = vise.input.pad_is_down("LB")
+    shoulder.time = if down then shoulder.time + dt else 0
+    local result = nil
+    for button, what in {DPAD_RIGHT="answer", DPAD_LEFT="decline"} do
+        local both = down and vise.input.pad_is_down(button)
+        if both and not shoulder.held[button] and open and (what == "answer" or (ring and ring.phone)) then
+            result = what
+            shoulder.time = -math.huge -- Until L1 is let go.
+        end
+        shoulder.held[button] = both
+    end
+    if down and (shoulder.time < 0 or (open and shoulder.time < .4 and not keyboardDown())) then
+        for _, action in shoulder.actions do Draw.native_call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false) end
+    end
+    return result
 end
 
 -- Pairing a phone over Wi-Fi: the player types the six digits that it shows.
@@ -881,20 +930,20 @@ for i = 65, 90 do caps[i] = string.char(i) end
 for i = 1, 24 do caps[111 + i] = "F" .. i end
 -- What the player touched last. The game's own answer to this is always the same.
 local onPad = false
-local touched = {1, 2, 9, 13, 16, 17, 27, 32, 37, 38, 39, 40, 65, 68, 69, 70, 83, 87} -- Mouse, Tab, Enter, Shift, arrows, WASD...
-local function updateHands()
+local keyed = 0 -- For how long what looks like a controller is still the keyboard: some ports turn that into one.
+local function updateHands(dt)
     local input = vise.input
+    keyed -= dt
     if input.pad_connected and not input.pad_connected() then onPad = false; return end
-    for _, axis in {"LX", "LY", "RX", "RY"} do
-        if math.abs(input.pad_axis(axis)) > .4 then onPad = true; return end
-    end
+    -- Not the right stick: that may be the mouse.
+    local pad = math.abs(input.pad_axis("LX")) > .4 or math.abs(input.pad_axis("LY")) > .4
     for _, button in {"A", "B", "X", "Y", "LB", "RB", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"} do
-        if input.pad_is_down(button) then onPad = true; return end
+        pad = pad or input.pad_is_down(button)
     end
-    if onPad then
-        for _, key in touched do
-            if input.is_key_down(key) then onPad = false; return end
-        end
+    if (pad or onPad) and keyboardDown() then
+        onPad, keyed = false, .5
+    elseif pad and keyed <= 0 then
+        onPad = true
     end
 end
 local arrows = {[37]="left", [38]="up", [39]="right", [40]="down"}
@@ -1168,12 +1217,13 @@ vise.on_tick(function(dt)
     if live.age > 2 then live.lens, live.mic = 0, 0 end
     updateRing(dt)
     updateCards(dt)
-    updateHands()
+    updateHands(dt)
     updateAside()
     updateRaise(dt)
     if provider and keys.all and not (session and session.large) then
-        if hit("answer") then answer(if ring and ring.phone then "accept" else "open") end
-        if hit("decline") then answer("decline") end
+        local pad = shoulder.read(dt)
+        if hit("answer") or pad == "answer" then answer(if ring and ring.phone then "accept" else "open") end
+        if hit("decline") or pad == "decline" then answer("decline") end
     end
     if provider == "virtual" and hit("microphone") then vise.events.emit("fruitbridge.microphone", {}) end
     if (live.mic > 0 or hasCards()) and not session then
@@ -1287,7 +1337,10 @@ vise.on_tick(function(dt)
         s.attached = true
         -- The mod turns this very phone when Android is in landscape.
         if type(s.entity) == "string" then
-            vise.events.emit("fruitbridge.handset", {s=(string.gsub(s.entity, ".", function(c) return string.format("%02x", string.byte(c)) end))})
+            local function hex(handle) return (string.gsub(handle, ".", function(c) return string.format("%02x", string.byte(c)) end)) end
+            local ped = invoke("PLAYER::PLAYER_PED_ID", "->h")
+            if type(ped) == "string" then vise.events.emit("fruitbridge.body", {s=hex(ped)}) end -- Whose hand it is.
+            vise.events.emit("fruitbridge.handset", {s=hex(s.entity)})
         end
         vise.log("FruitBridge: on the handset")
     end

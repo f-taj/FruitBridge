@@ -1,5 +1,16 @@
 # FruitBridge
 
+## 0.3.1 for Windows (experimental)
+
+What Linux 0.3.0 and 0.3.1 brought, for Windows ports with VISE:
+
+- New: **your own phone over Wi-Fi**, with a pairing code that you type once in the game. A cable is still used first. Not tried with a real phone on Windows yet.
+- New: **notifications and calls as cards**, for Virtual Android and for your own phone, with a picture of the key. **Page Up** opens or answers, **Page Down** declines. With a controller: **L1 (LB) + D-pad right** and **L1 + D-pad left**. The two keys can be changed in VISE's menu.
+- New: the 3D phone **turns smoothly**, and the hand **holds it with the fingers** while it is on its side. Adapted from PengVIn (GPL-3.0). A setting turns the grip off.
+- Fixed: in LarpCity, number keys also worked as a controller's D-pad in FruitBridge's menu.
+
+The look of the cards comes from [vice-real-phone](https://github.com/bwcon/vice-real-phone) by bwcon, and the first version of the turn from Pocket-iOS by FaZeBuns. Thank you!
+
 ## 0.3.1 for Linux (PengVIn)
 
 For PengVIn 0.3.3, which turns the phone sideways in your character's hand with **R** (or the right stick pressed).
