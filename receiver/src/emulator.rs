@@ -166,8 +166,11 @@ impl Android for Control {
         }
     }
 
-    fn turn(&mut self) {
-        self.turn.flip();
+    fn turn(&mut self, side: Option<bool>) {
+        match side {
+            Some(side) => self.turn.hold(side),
+            None => self.turn.flip(),
+        }
     }
 
     fn answer(&mut self, answer: Answer) {

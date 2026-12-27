@@ -29,12 +29,14 @@ pub struct Turn {
     now: AtomicU8,
     /// Who chose it, against the app.
     forced: Mutex<Forced>,
+    /// How the player holds the game's phone.
+    side: AtomicBool,
     released: AtomicBool,
 }
 
 impl Turn {
     pub fn new(adb: PathBuf) -> Arc<Self> {
-        Arc::new(Self { adb, now: AtomicU8::new(0), forced: Mutex::default(), released: AtomicBool::new(false) })
+        Arc::new(Self { adb, now: AtomicU8::new(0), forced: Mutex::default(), side: AtomicBool::new(false), released: AtomicBool::new(false) })
     }
 
     pub fn now(&self) -> u8 {
@@ -69,6 +71,29 @@ impl Turn {
             }
             *forced = Forced::Player;
             this.force(1 - before);
+        });
+    }
+
+    /// As the player holds the game's phone: on its side whatever the app wants, until it is
+    /// upright again.
+    pub fn hold(self: &Arc<Self>, side: bool) {
+        self.side.store(side, Ordering::Release);
+        let this = Arc::clone(self);
+        thread::spawn(move || {
+            // One after the other, and each does what was wanted last.
+            let mut forced = this.forced.lock().unwrap();
+            let side = this.side.load(Ordering::Acquire);
+            *forced = Forced::Player;
+            this.force(side.into());
+            if side {
+                return;
+            }
+            this.run(&format!("{RELEASE}; sleep .7; {READ}"));
+            if this.now() & 1 == 0 {
+                *forced = Forced::No;
+            } else {
+                this.force(0);
+            }
         });
     }
 

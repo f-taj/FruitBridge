@@ -526,7 +526,12 @@ impl<W: Write + Send + 'static> Android for Control<W> {
     }
 
     /// The phone's own lock for its screen stays as the player has it.
-    fn turn(&mut self) {
+    fn turn(&mut self, side: Option<bool>) {
+        let (width, height) = self.size();
+        // This only ever turns it the other way. An app that is always upright stays so.
+        if side == Some(width > height) {
+            return;
+        }
         let _ = self.to.write_all(&[11]);
     }
 
@@ -572,8 +577,11 @@ fn messages_have_scrcpys_layout() {
     assert_eq!(control.to[..14], [0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!((control.to.len(), control.to[15]), (28, 1));
     control.to.clear();
-    control.turn();
+    control.turn(None);
+    control.turn(Some(false)); // It is upright.
     assert_eq!(control.to, [11]);
+    control.turn(Some(true));
+    assert_eq!(control.to, [11, 11]);
     control.to.clear();
     // Both shifts and A: the letter stays a capital one until the second is up.
     for (code, down) in [(42, true), (54, true), (42, false), (30, true), (54, false), (30, false), (84, true), (0, true), (500, true)] {

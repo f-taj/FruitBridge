@@ -36,7 +36,7 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 
 ## State
 
-- **PengVIn (Linux):** 0.3.0. What was tried is in `PENGVIN-ACCEPTANCE.md`.
+- **PengVIn (Linux):** 0.3.1. What was tried is in `PENGVIN-ACCEPTANCE.md`.
 - **Windows:** 0.2.2 is released. It has everything that the Linux version 0.2.2 has. The 3D phone turns
   through VISE's own hooks (`windows/plugin/handset.hpp`, the same as `pengvin/src/handset.rs`).
 - Not in the Windows plugin yet: Wi-Fi pairing, cards for your own phone, and the keys for notifications and calls. The receiver and the script have them.

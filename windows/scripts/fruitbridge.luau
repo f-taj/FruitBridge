@@ -12,7 +12,7 @@ local homeActions = {
 -- PengVIn paints Android itself, over the screen that shows these in the middle.
 local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 local options = {
     {name="Physical Android", note="USB or Wi-Fi", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
@@ -431,6 +431,22 @@ local function updateRaise(dt)
             r.press = .12
         end
     end
+end
+-- PengVIn's home screen for a phone on its side does not open the apps of scripts. The mod
+-- says which tile is chosen there: 0 while that screen does not take the player's keys. It
+-- keeps Enter on ours from PengVIn. A controller's A it cannot keep.
+local aside = {tile=0, held=true}
+local function raiseAside()
+    if not session and phone.is_open() then raise = {left=2, press=0, wait=0} end
+end
+vise.events.on("fruitbridge.aside", function(p)
+    if type(p) == "table" then aside.tile = tonumber(p.s) or 0 end
+end)
+vise.events.on("fruitbridge.aside.open", raiseAside)
+local function updateAside()
+    local down = vise.input.pad_is_down("A")
+    if down and not aside.held and tile and aside.tile == tile then raiseAside() end
+    aside.held = down
 end
 local function answer(what)
     vise.events.emit("fruitbridge.answer", {s=what})
@@ -1138,7 +1154,10 @@ vise.on_tick(function(dt)
         retry = 2
         icon = icon or vise.gameui.picture_load("lib/fruitbridge-icon.png", "fruitbridge_windows_icon")
         if icon then tile = phone.app_add("fruitbridge", "FruitBridge", icon) end
-        if tile then vise.log("FruitBridge: phone tile registered") end
+        if tile then
+            vise.events.emit("fruitbridge.tile", {s=string.format("%d", tile)})
+            vise.log("FruitBridge: phone tile registered")
+        end
         return
     end
     loadLetters()
@@ -1150,6 +1169,7 @@ vise.on_tick(function(dt)
     updateRing(dt)
     updateCards(dt)
     updateHands()
+    updateAside()
     updateRaise(dt)
     if provider and keys.all and not (session and session.large) then
         if hit("answer") then answer(if ring and ring.phone then "accept" else "open") end

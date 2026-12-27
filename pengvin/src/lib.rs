@@ -23,8 +23,9 @@ use std::time::{Duration, Instant};
 
 use hotkeys::Hotkeys;
 use meeting::{HEIGHT, SIZE, WIDTH, slots::Slots};
-use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE};
+use pengvin_mod::input::{BLOCK_ALL_PAD, BLOCK_KEYBOARD, BLOCK_MOUSE, VK_RETURN};
 use pengvin_mod::overlay::Overlay;
+use pengvin_mod::phone::PhoneState;
 use pengvin_mod::{Host, LogLevel, NativeMod};
 use paint::{Fit, Painter};
 use receiver::{Input, Kind, Places};
@@ -53,6 +54,9 @@ fn emit(name: &CStr, json: &str) {
 const OPENS: Duration = Duration::from_secs(12);
 /// The receiver repeats a call while it rings.
 const RINGS: Duration = Duration::from_secs(5);
+
+/// `PhoneState::LANDSCAPE`, which older SDKs do not name.
+const ON_ITS_SIDE: u32 = 4;
 
 /// A press that moved less than this did not want to turn the camera.
 const CLICK: i32 = 12;
@@ -93,6 +97,15 @@ pub struct App {
     /// Games in Virtual Android may use Vulkan: see the receiver's `games`.
     vulkan: AtomicBool,
     turned: AtomicBool,
+    /// The player holds the phone on its side: PengVIn turned it.
+    side: AtomicBool,
+    /// Android was told so.
+    side_told: AtomicBool,
+    /// FruitBridge's tile, and the one chosen on PengVIn's home screen on its side.
+    tile: AtomicU32,
+    chosen: AtomicU32,
+    /// The player opens ours there.
+    opens: AtomicBool,
     /// Where the script wants that one: left, top, width and height
     /// on a screen 1080 high, how wide that screen is, and where the hint goes. Then the hint.
     place: Mutex<([f32; 7], String)>,
@@ -195,6 +208,26 @@ impl App {
         if self.on(&self.visible) && self.state.load(Relaxed) == LIVE { self.screen.turned() } else { 0 }
     }
 
+    /// PengVIn turns the phone in the hand with a key of its own: Android goes with it. An older
+    /// PengVIn does not, and says that the phone is upright.
+    fn follow(&self) {
+        let phone = self.host.phone().state();
+        let side = phone.flags & ON_ITS_SIDE != 0;
+        self.side.store(side, Relaxed);
+        let chosen = if side && phone.flags & PhoneState::FREE != 0 && phone.open == 0 { phone.selected } else { 0 };
+        if self.chosen.swap(chosen, Relaxed) != chosen {
+            emit(c"fruitbridge.aside", &format!(r#"{{"s":"{chosen}"}}"#));
+        }
+        if self.opens.swap(false, Relaxed) {
+            emit(c"fruitbridge.aside.open", "{}");
+        }
+        if !self.on(&self.alive) {
+            self.side_told.store(false, Relaxed);
+        } else if self.on(&self.visible) && !self.on(&self.switching) && self.state.load(Relaxed) == LIVE && self.side_told.swap(side, Relaxed) != side {
+            self.input.send(Kind::Turn, if side { 1 } else { 2 }, 0);
+        }
+    }
+
     /// Landscape, and the 3D phone does not turn: a small window shows it.
     fn beside(&self) -> bool {
         self.turn() & 1 == 1 && !self.on(&self.turned)
@@ -271,6 +304,7 @@ impl App {
                 }
             }
             "fruitbridge.handset" => *self.phone.lock().unwrap() = Some(handset::reference(value)),
+            "fruitbridge.tile" => self.tile.store(value.parse().unwrap_or(0), Relaxed),
             "fruitbridge.paused" => self.paused.store(value != "0", Relaxed),
             "fruitbridge.around" => self.around.store(value == "1", Relaxed),
             "fruitbridge.turn" if self.usable() => self.input.send(Kind::Turn, 0, 0),
@@ -370,6 +404,7 @@ impl App {
     /// On the thread of the scripts.
     fn tick(&self) {
         self.hear();
+        self.follow();
         microphones::tell(self);
         if self.on(&self.cursor) && !self.usable() {
             self.set_cursor(false);
@@ -535,6 +570,33 @@ unsafe extern "C" fn change_brightness(_: usize, _: pengvin_mod::config::ConfigI
     }
 }
 
+/// Whether the 3D phone shows Android the right way round. PengVIn turns it to the left only.
+fn shown(turn: u8, side: bool, usable: bool) -> bool {
+    if side { turn != 3 } else { usable }
+}
+
+/// How far we turn the phone ourselves: not one that PengVIn has turned already.
+fn goal(turn: u8, side: bool, usable: bool) -> f32 {
+    match turn {
+        _ if side || !usable => 0.0,
+        1 => 1.0,
+        3 => -1.0,
+        _ => 0.0,
+    }
+}
+
+#[test]
+fn the_phone_is_turned_once() {
+    // By an app or by our key: we turn it.
+    assert_eq!([0, 1, 3].map(|turn| goal(turn, false, true)), [0.0, 1.0, -1.0]);
+    // By PengVIn's key: it is turned already.
+    assert_eq!([0, 1, 3].map(|turn| goal(turn, true, true)), [0.0; 3]);
+    assert_eq!([0, 1, 3].map(|turn| goal(turn, false, false)), [0.0; 3]);
+    // Upside down in the hand: the small window shows it.
+    assert!(shown(1, true, false) && !shown(3, true, true));
+    assert!(shown(1, false, true) && !shown(1, false, false));
+}
+
 /// The movement of the 3D phone.
 #[derive(Default)]
 struct Turning {
@@ -563,6 +625,7 @@ impl FruitBridge {
         let app = self.app;
         let mut turning = self.turning.lock().unwrap();
         if turning.hook.is_none() {
+            app.turned.store(shown(app.turn(), app.on(&app.side), false), Relaxed);
             return;
         }
         let named = app.phone.lock().unwrap().take();
@@ -573,12 +636,9 @@ impl FruitBridge {
             app.host.log(LogLevel::Warn, "FruitBridge: 3D phone not found; landscape apps use a window");
         }
         let usable = app.on(&app.visible) && app.on(&app.may_turn) && handset::tracked();
-        app.turned.store(usable, Relaxed);
-        let goal = match app.turn() {
-            1 if usable => 1.0,
-            3 if usable => -1.0,
-            _ => 0.0,
-        };
+        let side = app.on(&app.side);
+        app.turned.store(shown(app.turn(), side, usable), Relaxed);
+        let goal = goal(app.turn(), side, usable);
         let now = Instant::now();
         let step = turning.moved.replace(now).map_or(0.0, |at| (now - at).as_secs_f32().min(0.1)) / 0.26;
         turning.at += (goal - turning.at).clamp(-step, step);
@@ -682,6 +742,11 @@ impl NativeMod for FruitBridge {
             may_turn: AtomicBool::new(true),
             vulkan: AtomicBool::new(false),
             turned: AtomicBool::new(false),
+            side: AtomicBool::new(false),
+            side_told: AtomicBool::new(false),
+            tile: AtomicU32::new(0),
+            chosen: AtomicU32::new(0),
+            opens: AtomicBool::new(false),
             place: Mutex::default(),
             microphone: Mutex::default(),
             lens: AtomicU8::new(0),
@@ -781,6 +846,13 @@ impl NativeMod for FruitBridge {
         if app.on(kept) {
             return true; // Repeats itself. Android does that on its own.
         }
+        // PengVIn would try to open our tile in a way that only its own apps know.
+        let chosen = app.chosen.load(Relaxed);
+        if vk == VK_RETURN && modifiers == 0 && chosen != 0 && chosen == app.tile.load(Relaxed) && !app.on(&app.paused) && !app.on(&app.visible) {
+            app.opens.store(true, Relaxed);
+            kept.store(true, Relaxed);
+            return true;
+        }
         // PengVIn tells about a hotkey by itself. Here it is only kept from the game.
         if app.hotkeys.find(app.host, vk, modifiers).is_some_and(|hotkey| app.takes(hotkey)) {
             kept.store(true, Relaxed);
@@ -833,6 +905,7 @@ impl NativeMod for FruitBridge {
         }
         // The cursor lives in the upright picture, but moves as the player sees it.
         let (dx, dy) = match app.turn() {
+            0 if app.on(&app.side) && !app.own_window() => (-dy, dx),
             1 => (-dy, dx),
             3 => (dy, -dx),
             _ => (dx, dy),

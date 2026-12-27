@@ -1,5 +1,17 @@
 # FruitBridge
 
+## 0.3.1 for Linux (PengVIn)
+
+For PengVIn 0.3.3, which turns the phone sideways in your character's hand with **R** (or the right stick pressed).
+
+- **Android turns with the phone.** Before, R turned only the phone, and Android's picture stayed on its side. Key 9 still turns Android by itself.
+- Fixed: with the phone sideways, FruitBridge did not open from the phone's home screen.
+- The touch cursor follows the phone when it is sideways.
+
+An older PengVIn works as before, without that key.
+
+Known limit: if you open FruitBridge with a controller from the home screen of a phone on its side, the phone does not turn until you put it away and take it out again. With the keyboard it turns.
+
 ## 0.3.0 for Linux (PengVIn)
 
 - New: **your own phone without a cable.** Physical Android also works over Wi-Fi, with Android's wireless debugging (Android 11 or newer). You type the phone's pairing code once, in the game. A cable is still used first when there is one. Also asked for in [#10](https://github.com/f-taj/FruitBridge/issues/10).

@@ -10,6 +10,7 @@ Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi
 
 ## Novedades de la 0.3.0
 
+- **0.3.1:** con PengVIn 0.3.3, **R** pone el teléfono de lado en la mano de tu personaje, y Android gira con él.
 - **Tu propio teléfono sin cable**, por el Wi-Fi de tu casa. Escribes un código una sola vez, dentro del juego. [Cómo se hace](INSTALL.es.md#sin-cable).
 - **Las notificaciones de tu propio teléfono** también salen en el juego, no solo las del Android virtual.
 - **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza. La tarjeta muestra la tecla, o el botón del mando si eliges uno.
@@ -66,7 +67,7 @@ La cámara trasera envía todo lo que hay en la pantalla del juego, también los
 
 ## Instalación
 
-1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.3.0, o descarga `FruitBridge-PengVIn-0.3.0.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
+1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.3.1, o descarga `FruitBridge-PengVIn-0.3.1.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
 2. Para el Android virtual, ejecuta una vez `setup-android.sh`. Te pide aceptar los términos de Google y descarga tres archivos de Google (2,3 GB). No forman parte de FruitBridge.
 3. Activa **FruitBridge** y **VISE** en la página Mods de PengVIn y juega como siempre.
 
@@ -106,6 +107,7 @@ El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivo
 | **Tab** o **cruceta arriba** | Volver al menú |
 | **8** | Activa o quita el cursor táctil. Botón izquierdo: tocar. Derecho: atrás. Rueda: inicio |
 | **Ratón** o **stick derecho** | Mirar alrededor mientras una app usa una cámara |
+| **R** o **pulsar el stick derecho** | Poner el teléfono de lado, y Android con él. Es una tecla de PengVIn, desde la 0.3.3 |
 | **9** | Girar Android a mano, y volver |
 | **F12** | Android en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
 | **Ctrl + V** | En la ventana grande: pegar lo que copiaste en el PC |

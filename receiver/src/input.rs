@@ -57,8 +57,8 @@ pub trait Android: Send + 'static {
     fn message(&mut self, _message: Message) {}
     /// Turns the microphone on or off.
     fn microphone(&mut self) {}
-    /// Turns the screen by hand.
-    fn turn(&mut self) {}
+    /// Turns the screen by hand: the other way, or on its side or upright as the phone is held.
+    fn turn(&mut self, _side: Option<bool>) {}
     /// The player's answer to a notification or a call that the game showed.
     fn answer(&mut self, _answer: Answer) {}
 }
@@ -204,7 +204,11 @@ impl<A: Android> Hands<A> {
             }
             19 => {
                 self.lift()?;
-                self.android.turn();
+                self.android.turn(match x {
+                    1 => Some(true),
+                    2 => Some(false),
+                    _ => None,
+                });
                 return Ok(());
             }
             20..=22 => {
@@ -300,6 +304,9 @@ fn nothing_stays_pressed() {
             self.0.push(format!("{code} {down}"));
             Ok(())
         }
+        fn turn(&mut self, side: Option<bool>) {
+            self.0.push(format!("{side:?}"));
+        }
     }
     let mut hands = Hands::new(Log::default());
     for (kind, x, y) in [
@@ -311,6 +318,11 @@ fn nothing_stays_pressed() {
         hands.take(Packet { kind, x, y }).unwrap();
     }
     hands.let_go().unwrap();
+    let pressed = hands.android.0.len();
+    for x in [0, 1, 2, 9] {
+        hands.take(Packet { kind: 19, x, y: 0 }).unwrap();
+    }
+    assert_eq!(hands.android.0.split_off(pressed), ["None", "Some(true)", "Some(false)", "None"]);
     assert_eq!(hands.android.0, [
         "17 true", "30 true", "17 false", "Down 5 6", "Move 7 8", "Up 7 8", "Back",
         "Down 5 6", "Up 9 9", "VolumeUp", "Down 2 2", "Up 2 2", "30 false",

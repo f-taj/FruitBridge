@@ -10,6 +10,7 @@ Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or a
 
 ## New in 0.3.0
 
+- **0.3.1:** with PengVIn 0.3.3, **R** turns the phone sideways in your character's hand, and Android turns with it.
 - **Your own phone without a cable**, over your home Wi-Fi. You type a pairing code once, in the game. [How to](INSTALL.md#without-a-cable).
 - **Your own phone's notifications** show in the game too, not only those of Virtual Android.
 - **Page Up opens the notification** on the card. When someone calls, it answers, and **Page Down** declines. The card shows the key, or the controller button if you choose one.
@@ -66,7 +67,7 @@ The back camera sends everything on the game's screen, menus included. While a c
 
 ## Install
 
-1. Get FruitBridge in PengVIn's **Mods → Browse** when 0.3.0 is listed there, or download `FruitBridge-PengVIn-0.3.0.tar.gz` from the [latest release](https://github.com/f-taj/FruitBridge/releases/latest), extract it and run `./install.sh`.
+1. Get FruitBridge in PengVIn's **Mods → Browse** when 0.3.1 is listed there, or download `FruitBridge-PengVIn-0.3.1.tar.gz` from the [latest release](https://github.com/f-taj/FruitBridge/releases/latest), extract it and run `./install.sh`.
 2. For Virtual Android, run `setup-android.sh` once. It asks you to accept Google's terms and gets three files from Google (2.3 GB). They are not part of FruitBridge.
 3. Turn on **FruitBridge** and **VISE** in PengVIn's Mods page and play as usual.
 
@@ -106,6 +107,7 @@ Virtual Android is an Android 16 with Google Play. Its apps, accounts and files 
 | **Tab** or **D-pad up** | Back to the menu |
 | **8** | Touch cursor on or off. Left button: touch. Right button: back. Wheel button: home |
 | **Mouse** or **right stick** | Look around while an app uses a camera |
+| **R** or **right stick pressed** | Turn the phone sideways, and Android with it. This key is PengVIn's own, from 0.3.3 |
 | **9** | Turn Android by hand, and back |
 | **F12** | Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |

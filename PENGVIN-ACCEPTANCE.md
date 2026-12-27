@@ -45,6 +45,23 @@ A second Virtual Android, reached over Wi-Fi debugging, stood in for a phone.
 | Wrong code | Refused, and nothing is remembered |
 | The phone stops answering | Noticed after about 12 s, the connection ends |
 
+## New in 0.3.1
+
+PengVIn 0.3.3 (`04279a08b53d`) and VISE 1.1.0, with Virtual Android.
+
+| What | Result |
+|---|---|
+| In the game: R with Android on the phone, several times | The phone and Android turn together, both ways |
+| In the game: the phone put away on its side and taken out again | Android is still the right way round |
+| In the game: key 9 by itself, and 9 before R | Work. 9 after R turns only Android, and a second 9 puts it right |
+| In the game: Virtual Android started with the phone on its side | Comes up on its side |
+| In the game: Enter on FruitBridge in the home screen of a phone on its side, then R | Opens, and turns |
+| In the game: Page Up on a card with the phone on its side, then R | Opens, and turns |
+| In the game, with a made-up controller: A there, then the right stick pressed | Opens at once, but the phone does not turn until it is put away and taken out again |
+| In the game, with a made-up controller: right stick pressed on the home screen, then A with the phone upright | Turns, and opens |
+| 60 starts of PengVIn with 0.3.1, and 30 with 0.3.0 | All loaded. In 13 earlier starts with 0.3.1, 2 stopped while the mods loaded. With a fourth mod in the list, an empty one too, it happens more often, and without VISE it did not happen |
+| Not tested in 0.3.1 | Calls, and a real phone |
+
 ## Changed in 0.2.2
 
 | What | Result |

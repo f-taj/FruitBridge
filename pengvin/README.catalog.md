@@ -45,6 +45,7 @@ The microphone and the sound of the call go on in both cases.
 | **F5** | Microphone on or off. Always off at the start. Choose which one in FruitBridge's menu |
 | **Page Up** | Open the notification that the card shows, or answer the call |
 | **Page Down** | Decline the call |
+| **R** or **right stick pressed** | Turn the phone and Android sideways (PengVIn's own key, from 0.3.3) |
 | **9** | Turn Android by hand |
 | **3 / 4**, **5 / 6 / 7** | Volume, previous / play / next |
 
