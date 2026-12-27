@@ -98,7 +98,7 @@ Virtual Android is an Android 16 with Google Play. Its apps, accounts and files 
 | **Tab** or **D-pad up** | Back to the menu |
 | **8** | Touch cursor on or off. Left button: touch. Right button: back. Wheel button: home |
 | **Mouse** or **right stick** | Look around while an app uses a camera |
-| **9** | Turn Virtual Android by hand, and back |
+| **9** | Turn Android by hand, and back |
 | **F12** | Android in a large window that takes your keyboard, mouse and controller. Press it again, or hold **L3 + R3** for 4 seconds, to leave |
 | **Ctrl + V** | In the large window: paste what you copied on the PC |
 | **F5** | PC microphone on or off, for Virtual Android |

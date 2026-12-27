@@ -98,7 +98,7 @@ El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivo
 | **Tab** o **cruceta arriba** | Volver al menú |
 | **8** | Activa o quita el cursor táctil. Botón izquierdo: tocar. Derecho: atrás. Rueda: inicio |
 | **Ratón** o **stick derecho** | Mirar alrededor mientras una app usa una cámara |
-| **9** | Girar el Android virtual a mano, y volver |
+| **9** | Girar Android a mano, y volver |
 | **F12** | Android en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
 | **Ctrl + V** | En la ventana grande: pegar lo que copiaste en el PC |
 | **F5** | Micrófono del PC encendido o apagado, para el Android virtual |
