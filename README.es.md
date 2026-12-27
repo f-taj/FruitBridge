@@ -14,7 +14,15 @@ Android de verdad en el teléfono 3D del juego: tu propio teléfono por USB o Wi
 - **Las notificaciones de tu propio teléfono** también salen en el juego, no solo las del Android virtual.
 - **RePág (Page Up) abre la notificación** de la tarjeta. Si te llaman, contesta, y **AvPág (Page Down)** rechaza. La tarjeta muestra la tecla, o el botón del mando si eliges uno.
 
-Lo uso con mi propio teléfono por Wi-Fi (Android 17). Otros teléfonos no se han probado: si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). Esto es para Linux. La versión de Windows aún no lo tiene.
+Lo uso con mi propio teléfono por Wi-Fi (Android 17). [Waydroid](INSTALL.es.md#waydroid) también funciona, y es el de la tercera imagen de abajo. Otros teléfonos no se han probado: si lo pruebas con el tuyo, [cuéntamelo](https://github.com/f-taj/FruitBridge/issues). Esto es para Linux. La versión de Windows aún no lo tiene.
+
+| **Un mensaje** | **Una llamada** |
+|---|---|
+| [![La tarjeta de un mensaje, con la tecla que lo abre](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/notification.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/notification.jpg) | [![La tarjeta de una llamada, con las teclas para contestar y rechazar](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/incoming-call.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/incoming-call.jpg) |
+
+| **Elegir el modo** | **Android virtual** | **Tu propio teléfono** | **Vincular por Wi-Fi** |
+|---|---|---|---|
+| [![El menú de FruitBridge en el teléfono 3D](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/fruitbridge-menu.jpg) | [![La pantalla de inicio del Android virtual](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/virtual-home.jpg) | [![Physical Android mostrando Waydroid](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/physical-phone.jpg) | [![La pantalla para el código](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/pairing-code.jpg)](https://raw.githubusercontent.com/f-taj/FruitBridge/main/assets/screenshots/pairing-code.jpg) |
 
 ## Novedades de la 0.2.0
 
