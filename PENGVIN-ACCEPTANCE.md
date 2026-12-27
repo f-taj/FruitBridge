@@ -34,6 +34,9 @@ A second Virtual Android, reached over Wi-Fi debugging, stood in for a phone.
 | In the game: cards with keys, arrows, combinations and controller buttons, accents and Cyrillic | Drawn right. Emoji are left out. Other alphabets use the game's own card, not tried |
 | In the game, with a made-up controller: LB + X opens a message, RB + B declines a call | Work. The card changes between key and button with what is used |
 | In the game, over Wi-Fi: a real phone with Android 17, used by ftaj | Works |
+| In the game: Waydroid 1.6.3 (Android 13, no root), its address written in `wireless`. Picture, touch, turning, large window, card, Page Up | Work, at 66 fps. Page Up opened the list of notifications: the test notification had no app to open |
+| Without the game: sound from Waydroid, and volume keys | Whole, and Waydroid does not play it a second time |
+| Without the game: Waydroid closed and opened again | Connects again by itself, if "Always allow" was ticked |
 | In the game, with a made-up PlayStation controller | The cards show its own buttons once one of them was pressed |
 | In the game: twelve notifications at once, then a call | The two newest show, the call goes above them, and the game does not stall |
 | In the game: a video call of a web page with itself, front camera | Worst frame about 20 ms, 30 to 39 before. 30 pictures a second reach Android, 16 before. The page gets 16 |

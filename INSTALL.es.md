@@ -93,6 +93,27 @@ Necesitas Android 11 o posterior, y el teléfono y el PC en la misma red. Usa la
 
 Solo se vincula una vez. Después, activa la **Depuración inalámbrica** y elige **Physical Android**. Android la apaga solo cuando reinicias el teléfono o cambias de red.
 
+### Waydroid
+
+[Waydroid](https://waydro.id) también sirve como tu propio teléfono. Probado con Waydroid 1.6.3 y su Android 13, sin root. Necesitas las herramientas del paso 1 y hacer esto una vez:
+
+```bash
+mkdir -p ~/.local/share/fruitbridge
+echo "192.168.240.112:5555" >> ~/.local/share/fruitbridge/wireless
+```
+
+Esa es la dirección habitual de Waydroid. `waydroid status` muestra la tuya. Después abre Waydroid, elige **Physical Android** en el juego y, en la pantalla de Waydroid, marca **Always allow from this computer** y pulsa **Allow**. Sin esa marca vuelve a preguntar cada vez que se abre Waydroid.
+
+Al principio parece una tableta. Esto le da forma de teléfono a partir del siguiente arranque:
+
+```bash
+waydroid prop set persist.waydroid.width 576
+waydroid prop set persist.waydroid.height 1024
+waydroid session stop
+```
+
+Si se oye bajo, sube el volumen con la tecla **4**. Para volver a usar un teléfono por Wi-Fi, cierra Waydroid.
+
 ### Conviene saber
 
 FruitBridge usa el único teléfono conectado, y el cable va antes que el Wi-Fi. Si tienes dos por USB, desconecta el otro. Con Android 11 o posterior el sonido va al PC, y el teléfono queda en silencio mientras tanto.

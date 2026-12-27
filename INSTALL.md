@@ -93,6 +93,27 @@ This needs Android 11 or newer, and the phone and the PC on the same network. Us
 
 You pair only once. After that, turn on **Wireless debugging** and choose **Physical Android**. Android turns it off by itself when you restart the phone or change networks.
 
+### Waydroid
+
+[Waydroid](https://waydro.id) works as your own phone too. Tried with Waydroid 1.6.3 and its Android 13, without root. You need the tools of step 1, and this once:
+
+```bash
+mkdir -p ~/.local/share/fruitbridge
+echo "192.168.240.112:5555" >> ~/.local/share/fruitbridge/wireless
+```
+
+That is Waydroid's usual address. `waydroid status` shows yours. Then start Waydroid, choose **Physical Android** in the game, and on Waydroid's screen tick **Always allow from this computer** and press **Allow**. Without the tick it asks again each time Waydroid starts.
+
+It looks like a tablet at first. This gives it the shape of a phone, from its next start on:
+
+```bash
+waydroid prop set persist.waydroid.width 576
+waydroid prop set persist.waydroid.height 1024
+waydroid session stop
+```
+
+If the sound is low, turn it up with key **4**. To use a phone on Wi-Fi again, close Waydroid.
+
 ### Good to know
 
 FruitBridge uses the one phone that is connected, and a cable goes before Wi-Fi. If you have two on USB, unplug the other one. The sound goes to the PC on Android 11 or newer, and the phone itself is silent meanwhile.
