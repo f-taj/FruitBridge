@@ -22,7 +22,7 @@ local selected = 1
 local mics = {picked=1}
 vise.events.on("fruitbridge.microphones.list", function(p)
     if type(p) ~= "table" or type(p.s) ~= "string" then return end
-    if #mics == 0 then table.insert(options, {name="Microphone", microphones=true}) end
+    if not options[3] then options[3] = {name="Microphone", microphones=true} end
     mics = {picked=tonumber(p.picked) or 0}
     for text in string.gmatch(p.s, "[^\n]+") do table.insert(mics, text) end
 end)
@@ -287,6 +287,9 @@ local function write(text, size, face, x, y, color, room)
         if x then Draw.text(text, x, y, {size=size, face=face, color=color, max_width=room}) end
         return Draw.measure(text, size, face)
     end
+    for i = #list, 1, -1 do -- What only the game's font has is left out next to letters that only ours has.
+        if list[i].code ~= 32 and not own.at[list[i].code] then table.remove(list, i) end
+    end
     local widths, title = own[face], face == "condensed"
     local scale = size / 34 * (if title then .84 else .92)
     local squeeze = if title then scale * .86 else scale
@@ -333,7 +336,7 @@ local function readable(text)
     local kept, all, lost = {}, 0, 0
     for _, l in lettersOf((string.gsub(text, "%s+", " "))) do
         all += 1
-        if l.code == 32 or (letters and letters[l.code]) or (own.picture and own.at[l.code]) or (not letters and l.code < 127) then
+        if l.code == 32 or (letters and letters[l.code]) or (own.picture and own.at[l.code]) or (not letters and l.code > 32 and l.code < 127) then
             table.insert(kept, l.text)
         else
             lost += 1
@@ -734,13 +737,14 @@ local function drawMenu(s, w)
         Draw.text(option.name, left + 30, y + 13, {size=33, face=if on then "bold" else nil, color=ink, max_width=width - 50})
         Draw.text(note, left + 30, y + 59, {size=22, color=muted, max_width=(width - 50) * (if option.microphones then .7 else 1)})
     end
-    -- The game draws only so many letters in a frame. A long name of a microphone
-    -- is cut, and with long names of keys the last line of the controls suffers.
+    -- The game draws only so many letters in a frame: a long name of a microphone is cut.
     Draw.text("Vibe coded by ftaj", left, 962, {size=21, color=muted, max_width=width})
     Draw.text(VERSION, left, 994, {size=19, color=muted, max_width=width})
     Draw.text("Controls", left, 545, {size=29, face="bold", color=ink, max_width=width})
     for i, line in hints do
         if i > 2 and hasCards() then break end -- Both are too much for one frame.
+        -- A line that does not fit is left out whole, and the microphone's sign always has its place.
+        if Draw.count() + #string.gsub(line, " ", "") > (if live.mic > 0 then 325 else 355) then break end
         Draw.text(line, left, 550 + i * 46, {size=23, color=ink, max_width=width})
     end
 end
@@ -1090,7 +1094,7 @@ local function draw(s, dt)
             Draw.text(hints[1], left, 960, {size=22, color=muted, max_width=width})
         end
     end)
-    vise.native.call(set, "i32->", default)
+    invoke(set, "i32->", default)
     if ok and (s.large or film or s.beside) and s.showing and s.state == "live" and s.picture then ok = pcall(drawLarge, s) end
     if ok and live.mic > 0 then pcall(drawMicrophone) end
     if ok and hasCards() then pcall(drawCards) end
