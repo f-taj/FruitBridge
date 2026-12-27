@@ -37,7 +37,9 @@ path, entry = sys.argv[1], json.load(open(sys.argv[2], encoding="utf-8"))
 text = open(path, encoding="utf-8").read()
 catalog = json.loads(text)
 names = [mod["id"] for mod in catalog["mods"]]
-catalog["mods"][names.index("fruitbridge")] = entry
+old = catalog["mods"][names.index("fruitbridge")]
+# The day it joined the catalog stays.
+catalog["mods"][names.index("fruitbridge")] = {key: entry.get(key, old.get(key)) for key in [*entry, *(["added"] if "added" in old else [])]}
 catalog["mods"] = [mod for mod in catalog["mods"] if mod["id"] != "fruitbridge-supervisor"]
 open(path, "w", encoding="utf-8").write(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n" * text.endswith("\n"))
 P
