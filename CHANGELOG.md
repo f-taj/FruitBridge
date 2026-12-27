@@ -5,7 +5,7 @@
 - New: **your own phone without a cable.** Physical Android also works over Wi-Fi, with Android's wireless debugging (Android 11 or newer). You type the phone's pairing code once, in the game. A cable is still used first when there is one. Also asked for in [#10](https://github.com/f-taj/FruitBridge/issues/10).
 - Waydroid works as your own phone too, without root: [how](INSTALL.md#waydroid).
 - New: **notifications of your own phone** show as cards in the game, as those of Virtual Android do.
-- New: **Page Up** takes out the phone and opens the notification that the card shows.
+- New: **Page Up** takes out the phone and opens the notification that the card shows. Also while the game films an idle player.
 - New: an incoming call shows a card while it rings. **Page Up** answers it, **Page Down** declines it. A call from an app is opened, and you answer it on its screen.
 - The cards are new: the message, and below it a picture of the key that opens it. They show the key or the controller button that you chose, combinations too, and change with what you are using. With a PlayStation controller they show its own buttons. In **PengVIn → Mods → FruitBridge** each action takes a key and a controller button.
 - Notifications that Do Not Disturb silences in Android do not show in the game.

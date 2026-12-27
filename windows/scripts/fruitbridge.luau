@@ -417,9 +417,19 @@ local function updateRaise(dt)
             r.wait = .2
             phone.open_app(tile) -- Refused until the phone's own screen is there.
         end
-    elseif r.press > 0 then
+    else
+        -- The game films an idle player from other cameras, and no phone comes out then.
+        -- The start of a step ends that. Then a moment later the phone's key.
+        if invoke("CAMERA::IS_CINEMATIC_IDLE_CAM_RENDERING", "->b") == true then
+            invoke("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", 0, 0x4D8FB4C1, .4)
+            r.press = -.7
+        end
         r.press -= dt
-        invoke("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", 0, 0x4CF871D0, 1)
+        if r.press > 0 then
+            invoke("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", 0, 0x4CF871D0, 1)
+        elseif r.press < -1 then
+            r.press = .12
+        end
     end
 end
 local function answer(what)
