@@ -10,6 +10,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::input::Answer;
+use crate::answer_of;
 use crate::os::{self, Family};
 
 /// A command inside our Android.
@@ -143,6 +144,8 @@ pub struct Desk {
     /// The call that rings, and whether it is one of the phone itself. Android can
     /// answer only those from outside, not the ones of apps.
     call: Mutex<Option<(Note, bool)>>,
+    /// Android's list is open for one notification: a second press waits for nothing.
+    opening: Mutex<()>,
 }
 
 const RINGS: &str = "dumpsys telephony.registry | grep -q mCallState=1";
@@ -181,6 +184,7 @@ impl Desk {
     /// Taps the notification itself, as a finger would. If it is not there any more,
     /// or Android does not tell where it is, its app opens.
     fn open(&self, note: &Note) -> bool {
+        let Ok(_one) = self.opening.try_lock() else { return true };
         let screen = self.run(SHADE).output().map(|output| String::from_utf8_lossy(&output.stdout).into_owned()).unwrap_or_default();
         let line = match find(&screen, &note.title, &note.text) {
             Some((x, y)) => Some(format!("input tap {x} {y}")),
@@ -194,17 +198,17 @@ impl Desk {
     }
 
     pub fn new(since: u128, shell: impl Fn(&str) -> Command + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self { shell: Box::new(shell), since, last: Mutex::default(), call: Mutex::default() })
+        Arc::new(Self { shell: Box::new(shell), since, last: Mutex::default(), call: Mutex::default(), opening: Mutex::default() })
     }
 
     fn run(&self, line: &str) -> Command {
         (self.shell)(line)
     }
 
-    fn current(&self) -> Option<Vec<Note>> {
+    fn current(&self, over: &impl Fn() -> bool) -> Option<Vec<Note>> {
         // What Android has archived is long, and nobody reads it here.
-        let output = self.run("dumpsys notification --noredact | sed '/^  mArchive=/q'").output().ok()?;
-        let text = String::from_utf8_lossy(&output.stdout);
+        let text = answer_of(&mut self.run("dumpsys notification --noredact | sed '/^  mArchive=/q'"), Duration::from_secs(10), over).ok()?;
+        let text = String::from_utf8_lossy(&text);
         text.contains("  mArchive=").then(|| read(&text))
     }
 
@@ -231,15 +235,15 @@ impl Desk {
     }
 
     /// Reads what is there now and tells what is new.
-    fn look(&self, known: &mut Option<HashSet<Note>>, tell: &impl Fn(&str)) {
+    fn look(&self, known: &mut Option<HashSet<Note>>, tell: &impl Fn(&str), over: &impl Fn() -> bool) {
         // No answer this time does not mean that a call is over.
-        let Some(now) = self.current() else { return };
+        let Some(now) = self.current(over) else { return };
         let ring = now.iter().find(|note| note.ringing).cloned();
         let before = self.call.lock().unwrap().clone();
         let call = ring.map(|note| {
             let phone = match &before {
                 Some((old, phone)) if old.id == note.id => *phone,
-                _ => self.run(RINGS).status().is_ok_and(|status| status.success()),
+                _ => answer_of(&mut self.run(RINGS), Duration::from_secs(5), over).is_ok(),
             };
             (note, phone)
         });
@@ -284,6 +288,7 @@ impl Notes {
         let worker = thread::spawn(move || {
             let mut known: Option<HashSet<Note>> = None;
             let on = || shared.lock().unwrap().1;
+            let over = || !on();
             loop {
                 let lines = {
                     let mut state = shared.lock().unwrap();
@@ -306,7 +311,7 @@ impl Notes {
                 let (news, arrived) = mpsc::channel();
                 let reader = lines.map(|lines| thread::spawn(move || BufReader::new(lines).split(b'\n').map_while(Result::ok).all(|line| news.send(String::from_utf8_lossy(&line).contains("category=call")).is_ok())));
                 // What is there already is not new. A call that rings already is.
-                desk.look(&mut known, &tell);
+                desk.look(&mut known, &tell, &over);
                 let mut more = false;
                 while more || desk.rings() || arrived.recv().is_ok() {
                     more = false;
@@ -328,7 +333,7 @@ impl Notes {
                         if !on() {
                             break;
                         }
-                        desk.look(&mut known, &tell);
+                        desk.look(&mut known, &tell, &over);
                     }
                     if !on() {
                         break;
@@ -337,7 +342,9 @@ impl Notes {
                 if let Some(reader) = reader {
                     let _ = reader.join();
                 }
-                thread::park_timeout(Duration::from_secs(5));
+                if on() {
+                    thread::park_timeout(Duration::from_secs(5));
+                }
             }
         });
         Self { state, worker: Some(worker) }

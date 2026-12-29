@@ -1,5 +1,20 @@
 # FruitBridge
 
+## 0.3.2 for Linux (PengVIn)
+
+Small fixes, most of them suggested by gw1337 in the review of the mod catalog. Thank you!
+
+- FruitBridge has its icon in PengVIn's list of mods.
+- FruitBridge no longer waits for a phone on Wi-Fi that is out of reach when it closes.
+- Over Wi-Fi, FruitBridge uses only phones that you paired in the game, or whose address you wrote down. Before, it could take another phone that the same ADB had connected. **If you paired your phone with ADB yourself, pair it once in the game.**
+- **Page Up** opens a notification for 8 seconds, about as long as its card shows, instead of 12. One that arrives while the phone is out no longer keeps the key.
+- Pressing **Page Up** again while a notification opens does nothing.
+- Backspace no longer changes the pairing code while it is being checked.
+- An internal fault in FruitBridge is written to the log and no longer closes the game.
+- The license text of Noto Sans is included.
+
+Newer versions of PengVIn turn the phone with **R** only while their setting **Phone Extras** is on, and it is off at first. Key **9** turns the phone and Android without it.
+
 ## 0.3.1 for Windows (experimental)
 
 What Linux 0.3.0 and 0.3.1 brought, for Windows ports with VISE:

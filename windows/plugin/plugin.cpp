@@ -46,8 +46,8 @@ std::atomic<bool> emulated{}; // Virtual Android was chosen, not the USB phone.
 std::atomic<bool> switching{}; // The other receiver may still be sending its pictures.
 std::atomic<bool> alive{}; // Android runs: it has shown a picture since it was started. Also while the phone is put away.
 std::atomic<bool> paused{true}; // The game's pause menu is open, or the script does not run: all keys are the game's.
-// A notification can be opened for a while: its card shows for half of it. The receiver repeats a call while it rings.
-constexpr ULONGLONG kOpens = 12000, kRings = 5000;
+// A notification can be opened for a while: its card shows for 7 seconds. The receiver repeats a call while it rings.
+constexpr ULONGLONG kOpens = 8000, kRings = 5000;
 std::atomic<ULONGLONG> noted{}, rang{}; // When each was last told. 0: never, or it is over.
 std::atomic<bool> rang_phone{}; // The call is one of the phone itself: it can be declined from here.
 std::atomic<bool> let_go{}; // The receiver that wrote the shared memory has ended.
@@ -585,7 +585,7 @@ void hear() {
         if (call) {
             rang_phone = size > 1 && text[1] == 'p';
             rang = size > 1 ? checked : 0;
-        } else noted = checked;
+        } else if (!visible) noted = checked; // With the phone out no card shows.
         std::string json = "{\"s\":\"";
         for (DWORD i = call; i < size; ++i) json += std::format("{:02x}", uint8_t(text[i]));
         emit(call ? "fruitbridge.ring" : "fruitbridge.note", json + "\"}");

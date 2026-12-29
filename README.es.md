@@ -67,7 +67,7 @@ La cámara trasera envía todo lo que hay en la pantalla del juego, también los
 
 ## Instalación
 
-1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.3.1, o descarga `FruitBridge-PengVIn-0.3.1.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
+1. Instala FruitBridge desde **Mods → Browse** en PengVIn cuando aparezca la 0.3.2, o descarga `FruitBridge-PengVIn-0.3.2.tar.gz` de la [última versión](https://github.com/f-taj/FruitBridge/releases/latest), extráelo y ejecuta `./install.sh`.
 2. Para el Android virtual, ejecuta una vez `setup-android.sh`. Te pide aceptar los términos de Google y descarga tres archivos de Google (2,3 GB). No forman parte de FruitBridge.
 3. Activa **FruitBridge** y **VISE** en la página Mods de PengVIn y juega como siempre.
 
@@ -107,7 +107,7 @@ El Android virtual es un Android 16 con Google Play. Sus apps, cuentas y archivo
 | **Tab** o **cruceta arriba** | Volver al menú |
 | **8** | Activa o quita el cursor táctil. Botón izquierdo: tocar. Derecho: atrás. Rueda: inicio |
 | **Ratón** o **stick derecho** | Mirar alrededor mientras una app usa una cámara |
-| **R** o **pulsar el stick derecho** | Poner el teléfono de lado, y Android con él. Es una tecla de PengVIn, desde la 0.3.3 |
+| **R** o **pulsar el stick derecho** | Poner el teléfono de lado, y Android con él. Es una tecla de PengVIn, desde la 0.3.3. Si no hace nada, activa **Phone Extras** en los ajustes de PengVIn, o usa **9** |
 | **9** | Girar Android a mano, y volver |
 | **F12** | Android en una ventana grande que toma tu teclado, ratón y mando. Púlsala otra vez, o mantén **L3 + R3** 4 segundos, para salir |
 | **Ctrl + V** | En la ventana grande: pegar lo que copiaste en el PC |

@@ -62,6 +62,26 @@ PengVIn 0.3.3 (`04279a08b53d`) and VISE 1.1.0, with Virtual Android.
 | 60 starts of PengVIn with 0.3.1, and 30 with 0.3.0 | All loaded. In 13 earlier starts with 0.3.1, 2 stopped while the mods loaded. With a fourth mod in the list, an empty one too, it happens more often, and without VISE it did not happen |
 | Not tested in 0.3.1 | Calls, and a real phone |
 
+## Changed in 0.3.2
+
+PengVIn 0.3.3 (`8462b442`) and VISE 1.2.0-pengvin.2, with a second Virtual Android made for tests. The receiver ran with a stand-in microphone and clipboard.
+
+| What | Result |
+|---|---|
+| In the game: Virtual Android opens, large window, key 9 | Work |
+| In the game: R with PengVIn's Phone Extras on | The phone and Android turn together, both ways |
+| In the game: R with Phone Extras off, as PengVIn comes | Does nothing. Key 9 turns both |
+| In the game: how long a card shows | About 7 s. Page Up at 4.6 and 4.9 s opens the conversation |
+| In the game: Page Up 9.9 s after the message was sent | Does nothing, as it should |
+| In the game: Page Up twice, quickly | The conversation opens once |
+| In the game: a card while the game films an idle player | Hidden with the rest of the game's interface. Page Up opens the message |
+| In the game: a message soon after the phone is put away | One time of three, no card came and Page Up did nothing, about a minute after Android started. Not explained, and it did not happen again |
+| In the game: a call, and Page Up | Android answers it |
+| Without the game, over Wi-Fi: pairing, picture, a message, a call | Work |
+| Without the game, over Wi-Fi: wrong code | Refused, and nothing is remembered |
+| Without the game, over Wi-Fi: the phone stops answering | Noticed after about 12 s, the connection ends |
+| Not tested in 0.3.2 | A real phone, a controller, and the icon in PengVIn's list |
+
 ## Changed in 0.2.2
 
 | What | Result |

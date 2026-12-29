@@ -50,8 +50,9 @@ fn emit(name: &CStr, json: &str) {
     }
 }
 
-/// How long after a notification its key opens it. The card shows for half of it.
-const OPENS: Duration = Duration::from_secs(12);
+/// How long after a notification its key opens it. The card shows for 7 seconds:
+/// who presses as it goes away still gets it.
+const OPENS: Duration = Duration::from_secs(8);
 /// The receiver repeats a call while it rings.
 const RINGS: Duration = Duration::from_secs(5);
 
@@ -395,7 +396,10 @@ impl App {
                 *self.rang.lock().unwrap() = (!call.is_empty()).then(|| (Instant::now(), call.starts_with("70")));
                 emit(c"fruitbridge.ring", &format!(r#"{{"s":"{call}"}}"#));
             } else {
-                *self.noted.lock().unwrap() = Some(Instant::now());
+                // With the phone out no card shows, so there is none to open later.
+                if !self.on(&self.visible) {
+                    *self.noted.lock().unwrap() = Some(Instant::now());
+                }
                 emit(c"fruitbridge.note", &format!(r#"{{"s":"{hex}"}}"#));
             }
         }
@@ -542,16 +546,25 @@ impl App {
     }
 }
 
+/// A fault of ours must not go on into VISE's C++ code: that would close the game.
+/// It is told once, and one that comes back all the time ends our part.
+fn guarded(app: &App, what: impl FnOnce()) {
+    static FAULTS: AtomicU32 = AtomicU32::new(0);
+    if FAULTS.load(Relaxed) < 20 && std::panic::catch_unwind(std::panic::AssertUnwindSafe(what)).is_err() && FAULTS.fetch_add(1, Relaxed) == 0 {
+        app.host.log(LogLevel::Error, "FruitBridge: a fault of its own. If it stops working, start the game again");
+    }
+}
+
 extern "C" fn fruitbridge_event(name: *const c_char, json: *const c_char, length: usize) {
     let json = unsafe { std::slice::from_raw_parts(json.cast::<u8>(), length) };
     if let (Some(app), Ok(name)) = (APP.get(), unsafe { CStr::from_ptr(name) }.to_str()) {
-        app.event(name, &String::from_utf8_lossy(json));
+        guarded(app, || app.event(name, &String::from_utf8_lossy(json)));
     }
 }
 
 extern "C" fn fruitbridge_tick() {
     if let Some(app) = APP.get() {
-        app.tick();
+        guarded(app, || app.tick());
     }
 }
 

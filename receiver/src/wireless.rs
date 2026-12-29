@@ -55,6 +55,17 @@ fn answers(address: &str) -> bool {
     address.parse().is_ok_and(|address| TcpStream::connect_timeout(&address, Duration::from_secs(2)).is_ok())
 }
 
+/// Whether ADB's name for a phone on the network is this remembered one. ADB can add its
+/// kind, and a number if the network still knows it from before: "adb-1234-abcd (2)._adb-tls-connect._tcp".
+fn is(name: &str, known: &str) -> bool {
+    let plain = |name: &str| {
+        let name = name.split(&format!(".{CONNECT}")).next().unwrap_or(name).trim();
+        let number = name.strip_suffix(')').and_then(|name| name.rsplit_once(" (")).filter(|(_, number)| number.parse::<u32>().is_ok());
+        number.map_or(name, |(name, _)| name).to_string()
+    };
+    !known.is_empty() && plain(name) == plain(known)
+}
+
 fn known() -> Vec<String> {
     let text = os::home().ok().and_then(|home| std::fs::read_to_string(home.join(KNOWN)).ok()).unwrap_or_default();
     text.lines().map(|line| line.trim().to_string()).filter(|line| !line.is_empty() && !line.starts_with('#')).collect()
@@ -74,6 +85,8 @@ fn keep(name: &str) -> io::Result<()> {
 pub struct Finder {
     /// The addresses that this program has connected to: they are the player's phone.
     ours: Vec<String>,
+    /// Phones paired since the start, for when they could not be written down.
+    paired: Vec<String>,
     tried: Option<Instant>,
 }
 
@@ -88,12 +101,12 @@ impl Finder {
             return None;
         }
         self.tried = Some(Instant::now());
-        let known = known();
+        let known = self.known();
         if known.is_empty() {
             return None;
         }
         let seen = adb.ask_for(&["mdns", "services"], Duration::from_secs(5)).unwrap_or_default();
-        let seen = services(&seen, CONNECT).into_iter().filter(|(name, _)| known.contains(name)).map(|(_, address)| address);
+        let seen = services(&seen, CONNECT).into_iter().filter(|(name, _)| known.iter().any(|known| is(name, known))).map(|(_, address)| address);
         for address in seen.chain(known.iter().filter(|line| line.parse::<std::net::SocketAddr>().is_ok()).cloned()) {
             if stopping() {
                 break;
@@ -117,9 +130,11 @@ impl Finder {
     /// would stop a new connection: `clean` removes it.
     fn connected(&self, adb: &Tool, clean: bool) -> Option<String> {
         let list = adb.ask_for(&["devices"], Duration::from_secs(5)).ok()?;
+        let known = self.known();
         for (name, state) in devices(&list) {
-            // Emulators and other things on the network are not the player's phone.
-            if !name.contains(CONNECT) && !self.ours.iter().any(|ours| ours == name) {
+            // Emulators and other things on the network are not the player's phone, nor
+            // is a phone that somebody uses with the same ADB for something else.
+            if !(name.contains(CONNECT) && known.iter().any(|known| is(name, known))) && !self.ours.iter().any(|ours| ours == name) {
                 continue;
             }
             if state == "device" {
@@ -132,6 +147,10 @@ impl Finder {
         None
     }
 
+    fn known(&self) -> Vec<String> {
+        known().into_iter().chain(self.paired.iter().cloned()).collect()
+    }
+
     /// Pairs the phone that shows this code now.
     pub fn pair(&mut self, adb: &Tool, code: &str) -> Step {
         let end = Instant::now() + Duration::from_secs(12);
@@ -141,10 +160,13 @@ impl Finder {
             // A phone with a VPN or two networks is found at each of its addresses, and ADB
             // says the same for a dead one as for a wrong code: only those that answer count.
             let mut answered = false;
-            for (_, address) in found.iter().filter(|(_, address)| answers(address)) {
+            for (shown, address) in found.iter().filter(|(_, address)| answers(address)) {
                 answered = true;
                 let answer = adb.ask_for(&["pair", address, code], Duration::from_secs(10)).unwrap_or_default();
                 if let Some(name) = paired(&answer) {
+                    // An ADB that does not say it: phones use the same name for both.
+                    let name = if name.is_empty() { shown } else { name };
+                    self.paired.push(name.into());
                     if let Err(error) = keep(name) {
                         println!("[Wi-Fi] The phone is not remembered: {error}");
                     }
@@ -201,12 +223,16 @@ impl Pulse {
         let (gone, over) = (Arc::clone(&lost), Arc::clone(&stop));
         let worker = thread::spawn(move || {
             let mut missed = 0;
-            while !*over.lock().unwrap() && missed < 2 {
+            let ended = || *over.lock().unwrap();
+            while !ended() && missed < 2 {
                 thread::park_timeout(Duration::from_secs(3));
-                let alive = adb.ask_for(&["shell", "-T", "true"], Duration::from_secs(4)).is_ok();
+                if ended() {
+                    break;
+                }
+                let alive = adb.ask_until(&["shell", "-T", "true"], Duration::from_secs(4), ended).is_ok();
                 missed = if alive { 0 } else { missed + 1 };
             }
-            if missed >= 2 && !*over.lock().unwrap() {
+            if missed >= 2 && !ended() {
                 gone.store(true, Ordering::Release);
                 // Ends all that still waits for the phone.
                 adb.drop_connection();
@@ -233,6 +259,18 @@ fn adbs_lists_are_read() {
     assert_eq!(services(list, PAIRING), [("adb-R5CT-ab12cd (2)".into(), "192.168.1.20:41000".into())]);
     let list = "List of devices attached\nadb-R5CT-ab12cd (2)._adb-tls-connect._tcp\tdevice\nemulator-5554\toffline\n\n";
     assert_eq!(devices(list), [("adb-R5CT-ab12cd (2)._adb-tls-connect._tcp", "device"), ("emulator-5554", "offline")]);
+}
+
+#[test]
+fn only_remembered_phones_count() {
+    let known = "adb-R5CT-ab12cd";
+    for name in ["adb-R5CT-ab12cd", "adb-R5CT-ab12cd (2)", "adb-R5CT-ab12cd._adb-tls-connect._tcp", "adb-R5CT-ab12cd (12)._adb-tls-connect._tcp."] {
+        assert!(is(name, known), "{name}");
+    }
+    for name in ["adb-R5CT-ab12ce._adb-tls-connect._tcp", "adb-R5CT-ab12cd (x)", "adb-R5CT", ""] {
+        assert!(!is(name, known), "{name}");
+    }
+    assert!(!is("", ""));
 }
 
 #[test]

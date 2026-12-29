@@ -15,7 +15,7 @@ use crate::os::{self, Game};
 use crate::pad::Pad;
 use crate::pictures::{self, Newest, SIZE};
 use crate::wireless::{Codes, Finder, Pulse, Step};
-use crate::{pause, stopping};
+use crate::{answer_of, pause, stopping};
 
 /// Must be the version of the server in the package: it accepts no other.
 pub const VERSION: &str = "5.1";
@@ -143,39 +143,20 @@ impl Tool {
 
     /// Gives up after this time: a phone on the network may never answer.
     pub fn ask_for(&self, args: &[&str], time: Duration) -> io::Result<String> {
-        let mut program = self.command(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
-        let end = Instant::now() + time;
-        let mut from = program.stdout.take().unwrap();
-        let reader = thread::spawn(move || {
-            let mut text = Vec::new();
-            let _ = from.read_to_end(&mut text);
-            text
-        });
-        let status = loop {
-            if let Some(status) = program.try_wait()? {
-                break status;
-            }
-            if stopping() || Instant::now() > end {
-                let _ = program.kill();
-                let _ = program.wait();
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "The phone does not answer"));
-            }
-            thread::sleep(Duration::from_millis(20));
-        };
-        // A server that ADB has just started can keep the pipe open.
-        while !reader.is_finished() && Instant::now() < end {
-            thread::sleep(Duration::from_millis(5));
-        }
-        if !reader.is_finished() || !status.success() {
-            return Err(io::Error::other("ADB did not succeed"));
-        }
-        Ok(String::from_utf8_lossy(&reader.join().unwrap_or_default()).trim().to_string())
+        self.ask_until(args, time, stopping)
     }
 
-    /// Lets go of a phone on the network.
+    /// The same, for who has another reason to stop.
+    pub fn ask_until(&self, args: &[&str], time: Duration, over: impl Fn() -> bool) -> io::Result<String> {
+        let text = answer_of(self.command(args).stderr(Stdio::null()), time, over)?;
+        Ok(String::from_utf8_lossy(&text).trim().to_string())
+    }
+
+    /// Lets go of a phone on the network. Also at the end of the game: then only ADB
+    /// itself has to answer, and that takes a moment.
     pub fn drop_connection(&self) {
         let any = Self { serial: String::new(), ..self.clone() };
-        let _ = any.ask_for(&["disconnect", &self.serial], Duration::from_secs(3));
+        let _ = any.ask_until(&["disconnect", &self.serial], Duration::from_secs(1), || false);
     }
 
     fn command(&self, args: &[&str]) -> Command {

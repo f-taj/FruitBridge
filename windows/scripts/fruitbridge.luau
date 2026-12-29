@@ -12,7 +12,7 @@ local homeActions = {
 -- PengVIn paints Android itself, over the screen that shows these in the middle.
 local markColors = {{250,10,10,1}, {10,250,10,1}, {10,10,250,1}, {250,250,10,1}, {10,250,250,1}, {250,10,250,1}, {130,130,130,1}}
 local tile, icon, session, retry = nil, nil, nil, 0
-local VERSION = "0.3.1"
+local VERSION = "0.3.2"
 local options = {
     {name="Physical Android", note="USB or Wi-Fi", provider="physical"},
     {name="Virtual Android", note="Runs on this PC", provider="virtual"},
@@ -486,7 +486,7 @@ for _, action in homeActions do table.insert(shoulder.actions, action) end
 function shoulder.read(dt)
     noted += dt
     if keys.buttons ~= "script" then return nil end
-    local open = ring ~= nil or (noted < 12 and not (session and session.showing))
+    local open = ring ~= nil or (noted < 8 and not (session and session.showing))
     local down = vise.input.pad_is_down("LB")
     shoulder.time = if down then shoulder.time + dt else 0
     local result = nil
@@ -522,14 +522,15 @@ local function newPairing()
 end
 local function updatePairing(p, pressed)
     local digit = nil
+    local busy = p.step == "1" or p.step == "2" -- The code is on its way: it stays as it is.
     for _, key in digitKeys do
         local down = vise.input.is_key_down(key)
         if down and not p.held[key] then
-            if key == 0x08 then p.digits = string.sub(p.digits, 1, -2) else digit = key % 16 end
+            if key ~= 0x08 then digit = key % 16 elseif not busy then p.digits = string.sub(p.digits, 1, -2) end
         end
         p.held[key] = down
     end
-    if p.step == "1" or p.step == "2" then return end
+    if busy then return end
     -- With a controller: down changes the digit, A takes it.
     if pressed.down then p.next = (p.next + 1) % 10 elseif pressed.up then p.next = (p.next + 9) % 10 end
     if pressed.accept then digit = p.next end

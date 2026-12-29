@@ -17,6 +17,7 @@ install -m755 "$here/setup-android.sh" "$here/setup-usb.sh" "$mod/"
 install -m644 "$here/mod.toml" "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$root/CREDITS.md" "$mod/"
 install -m644 "$root/windows/scripts/fruitbridge.luau" "$mod/scripts/"
 install -m644 "$root/assets/fruitbridge-icon-256.png" "$mod/scripts/lib/fruitbridge-icon.png"
+install -m644 "$root/assets/fruitbridge-icon-256.png" "$mod/icon.png" # PengVIn's list of mods shows this one.
 install -m644 "$root/assets/letters.png" "$mod/scripts/lib/fruitbridge-letters.png"
 install -m644 "$here/README.catalog.md" "$mod/README.md"
 install -m755 "$here/install.sh" "$out/$name/"

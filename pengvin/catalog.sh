@@ -16,6 +16,7 @@ cp "$here/build.rs" "$here/Cargo.toml" "$here/mod.toml" "$here/setup-android.sh"
 cp -r "$root/receiver/src" "$root/receiver/Cargo.toml" "$root/receiver/Cargo.lock" "$mod/crates/receiver/"
 cp "$root/windows/scripts/fruitbridge.luau" "$mod/scripts/"
 cp "$root/assets/fruitbridge-icon-256.png" "$mod/scripts/lib/fruitbridge-icon.png"
+cp "$root/assets/fruitbridge-icon-256.png" "$mod/icon.png" # PengVIn's list of mods shows this one.
 cp "$root/assets/letters.png" "$mod/scripts/lib/fruitbridge-letters.png"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$root/CREDITS.md" "$mod/"
 cp "$here/README.catalog.md" "$mod/README.md"
@@ -31,9 +32,12 @@ cargo generate-lockfile --offline --manifest-path "$mod/Cargo.toml"
 rm -rf "$to/fruitbridge-supervisor"
 sed -i '/"fruitbridge-supervisor:/d' "$to/build.sh"
 sed -i '/^ *"fruitbridge-supervisor",$/d' "$to/Cargo.toml"
-python3 -I - "$to/catalog.json" "$here/catalog-entry.json" <<'P'
+python3 -I - "$to/catalog.json" "$here/catalog-entry.json" "$root/assets/fruitbridge-icon.svg" <<'P'
 import json, sys
 path, entry = sys.argv[1], json.load(open(sys.argv[2], encoding="utf-8"))
+# For who has not installed it yet.
+entry["icon"] = open(sys.argv[3], encoding="utf-8").read().strip()
+assert len(entry["icon"]) <= 64 << 10
 text = open(path, encoding="utf-8").read()
 catalog = json.loads(text)
 names = [mod["id"] for mod in catalog["mods"]]

@@ -29,8 +29,9 @@ mod turn;
 mod usb;
 mod wireless;
 
-use std::io;
+use std::io::{self, Read};
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -48,6 +49,38 @@ fn pause(time: Duration) {
     while !stopping() && Instant::now() < end {
         thread::sleep(Duration::from_millis(50).min(end.saturating_duration_since(Instant::now())));
     }
+}
+
+/// What a program says, if it ends well and in time. `over` ends it early. A phone that
+/// left the network never answers.
+fn answer_of(command: &mut Command, time: Duration, over: impl Fn() -> bool) -> io::Result<Vec<u8>> {
+    let mut program = command.stdout(Stdio::piped()).spawn()?;
+    let end = Instant::now() + time;
+    let mut from = program.stdout.take().unwrap();
+    let reader = thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = from.read_to_end(&mut text);
+        text
+    });
+    let status = loop {
+        if let Some(status) = program.try_wait()? {
+            break status;
+        }
+        if over() || Instant::now() > end {
+            let _ = program.kill();
+            let _ = program.wait();
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "The phone does not answer"));
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+    // A server that ADB has just started can keep the pipe open.
+    while !reader.is_finished() && Instant::now() < end {
+        thread::sleep(Duration::from_millis(5));
+    }
+    if !reader.is_finished() || !status.success() {
+        return Err(io::Error::other("ADB did not succeed"));
+    }
+    Ok(reader.join().unwrap_or_default())
 }
 
 /// fruitbridge --managed <game's process> [--virtual <Android SDK> <data folder> [--vulkan]]
@@ -75,4 +108,19 @@ fn main() -> io::Result<()> {
         }
         _ => usb::run(&os::Game::open(game, false)?),
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn nobody_waits_for_a_phone_that_is_gone() {
+    let sleep = || {
+        let mut command = Command::new("sleep");
+        command.arg("5");
+        command
+    };
+    let start = Instant::now();
+    assert!(answer_of(&mut sleep(), Duration::from_millis(100), || false).is_err());
+    assert!(answer_of(&mut sleep(), Duration::from_secs(5), || true).is_err());
+    assert!(start.elapsed() < Duration::from_secs(1));
+    assert_eq!(answer_of(Command::new("echo").arg("hello"), Duration::from_secs(5), || false).unwrap(), b"hello\n");
 }
