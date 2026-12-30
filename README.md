@@ -6,7 +6,7 @@ Real Android on the 3D phone in the game: your own phone over USB or Wi-Fi, or a
 
 [Español](README.es.md) · [Download](https://github.com/f-taj/FruitBridge/releases/latest) · [Installation guide](INSTALL.md) · [New in 0.3.0](#new-in-030) · [Cameras in video calls](#cameras-in-video-calls) · [Controls](#controls) · [What does not work yet](#what-does-not-work-yet) · [Changelog](CHANGELOG.md)
 
-**On Windows?** There is a separate, experimental version for Windows ports with VISE, with the same functions: [download](https://github.com/f-taj/FruitBridge/releases/tag/v0.3.1-windows) · [guide](windows/README.md).
+**On Windows?** There is a separate, experimental version for Windows ports with VISE, with the same functions: [download](https://github.com/f-taj/FruitBridge/releases/tag/v0.3.2-windows) · [guide](windows/README.md).
 
 ## New in 0.3.0
 

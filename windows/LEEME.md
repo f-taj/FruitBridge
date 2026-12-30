@@ -41,7 +41,7 @@ Es nuevo en Windows y **aquí todavía no se ha probado con un teléfono real**.
 3. En el teléfono, toca las palabras **Depuración inalámbrica** y luego **Vincular dispositivo con código de vinculación**. Deja esa ventana abierta.
 4. Escribe sus seis cifras en el juego, con las teclas de los números.
 
-Solo se vincula una vez. Si hay un cable, se usa primero.
+Solo se vincula una vez. FruitBridge usa solo los teléfonos que vinculaste en el juego, o cuya dirección escribiste: si vinculaste el tuyo con ADB por tu cuenta, vincúlalo una vez aquí. Si hay un cable, se usa primero.
 
 ## Teclas
 
@@ -57,7 +57,7 @@ Solo se vincula una vez. Si hay un cable, se usa primero.
 | **F5** | Micrófono del PC, para el Android virtual |
 | **3 / 4** | Bajar / subir el volumen |
 | **5 / 6 / 7** | Anterior / reproducir o pausar / siguiente |
-| **RePág**, o **L1 (LB) + cruceta derecha** | Abrir el aviso de la tarjeta, o contestar la llamada |
+| **RePág**, o **L1 (LB) + cruceta derecha** | Abrir el aviso de la tarjeta, durante 8 segundos, o contestar la llamada |
 | **AvPág**, o **L1 (LB) + cruceta izquierda** | Rechazar la llamada |
 
 Estas teclas son de Android solo mientras hacen algo. Sin Android, las recibe el juego. Para elegir otras, abre el menú de VISE y entra en **Extensions & Custom Menus → FruitBridge → Keys**: elige una fila y pulsa la tecla nueva. **Esc** la deja como estaba y **Retroceso** la deja sin tecla. Si otra fila tenía esa tecla, se intercambian. También están en `[Keys]`, en `plugins\FruitBridge\FruitBridge.ini`.
@@ -100,7 +100,7 @@ El giro es suave, y la mano sujeta el teléfono por un extremo con los dedos. **
 
 ## Si algo falla
 
-- **El juego entero se cierra con "GPU device removed".** Ocurre en algunas gráficas AMD con LarpCity solo, también sin FruitBridge. Todavía no sé si con FruitBridge ocurre más. Al probar la 0.2.2 se cerró 3 de las 4 primeras veces, un minuto y medio después de abrirlo, y luego ninguna en otros 9 arranques y una hora de juego. Con la 0.3.1 solo ocurrió en pruebas con la cámara del juego en primera persona, 3 veces en 3 sesiones. En esa vista, cuenta con ello. La línea `LARP_RT_WHOLE=1` en el `user.env` de LarpCity puede ayudar, pero ya estaba puesta cuando se cerró. Después de un cierre así, LarpCity arranca en modo seguro y sin mods: cierra el juego de forma normal y ábrelo otra vez.
+- **El juego entero se cierra con "GPU device removed".** Ocurre en algunas gráficas AMD con LarpCity solo, también sin FruitBridge. Todavía no sé si con FruitBridge ocurre más. Al probar la 0.2.2 se cerró 3 de las 4 primeras veces, un minuto y medio después de abrirlo, y luego ninguna en otros 9 arranques y una hora de juego. Con la 0.3.1 solo ocurrió en pruebas con la cámara del juego en primera persona, 3 veces en 3 sesiones. En esa vista, cuenta con ello. Con la 0.3.2 ocurrió en 2 de 2 sesiones con la vista normal, a los 3-5 minutos, y alrededor de un minuto después de la segunda, con el juego ya cerrado, el PC se reinició solo. No sé la causa. Guarda lo que tengas abierto en otros programas antes de jugar. La línea `LARP_RT_WHOLE=1` en el `user.env` de LarpCity puede ayudar, pero ya estaba puesta cuando se cerró. Después de un cierre así, LarpCity arranca en modo seguro y sin mods: cierra el juego de forma normal y ábrelo otra vez.
 - **"Setup required".** Falta un archivo. Vuelve a usar el instalador, o `setup-android.ps1` para el Android virtual.
 - **"VISE is too old".** Actualiza VISE.
 - **El Android virtual no arranca.** Mira `virtual.log` en `plugins\FruitBridge` y `emulator.log` en `plugins\FruitBridge\android\home`. Revísalos antes de compartirlos: pueden contener el nombre de tu usuario.

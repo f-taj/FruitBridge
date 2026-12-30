@@ -41,7 +41,7 @@ This is new on Windows and **has not been tried with a real phone here yet**. On
 3. On the phone, tap the words **Wireless debugging**, then **Pair device with pairing code**. Leave that window open.
 4. Type its six digits in the game, with the number keys.
 
-You pair only once. A cable is used first when there is one.
+You pair only once. FruitBridge uses only phones that you paired in the game, or whose address you wrote down: if you paired yours with ADB yourself, pair it once here. A cable is used first when there is one.
 
 ## Keys
 
@@ -57,7 +57,7 @@ You pair only once. A cable is used first when there is one.
 | **F5** | PC microphone on or off, for Virtual Android |
 | **3 / 4** | Volume down / up |
 | **5 / 6 / 7** | Previous / play or pause / next |
-| **Page Up**, or **L1 (LB) + D-pad right** | Open the notification on the card, or answer the call |
+| **Page Up**, or **L1 (LB) + D-pad right** | Open the notification on the card, for 8 seconds, or answer the call |
 | **Page Down**, or **L1 (LB) + D-pad left** | Decline the call |
 
 These keys are Android's only while they do something. Without Android the game gets them. To choose others, open VISE's menu, then **Extensions & Custom Menus → FruitBridge → Keys**: choose a row and press the new key. **Esc** leaves it as it is and **Backspace** leaves it without a key. If another row had that key, the two change places. They are also under `[Keys]` in `plugins\FruitBridge\FruitBridge.ini`.
@@ -100,7 +100,7 @@ The turn is smooth, and the hand takes the phone by its end with the fingers. **
 
 ## If something goes wrong
 
-- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. I do not know yet whether FruitBridge makes it more frequent. While testing 0.2.2 it closed 3 of the first 4 times, about a minute and a half after the start, and then not once in 9 more starts and an hour of play. With 0.3.1 it happened only in tests with the game's camera in first person, 3 times in 3 sessions. In that view, expect it. The line `LARP_RT_WHOLE=1` in LarpCity's `user.env` may help, but the closes happened with it. After such a crash, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
+- **The whole game closes with "GPU device removed".** This happens on some AMD cards with LarpCity alone, also without FruitBridge. I do not know yet whether FruitBridge makes it more frequent. While testing 0.2.2 it closed 3 of the first 4 times, about a minute and a half after the start, and then not once in 9 more starts and an hour of play. With 0.3.1 it happened only in tests with the game's camera in first person, 3 times in 3 sessions. In that view, expect it. With 0.3.2 it happened in 2 of 2 sessions in the normal view, after 3 to 5 minutes, and about a minute after the second one, with the game already closed, the PC restarted by itself. I do not know the cause. Save your work in other programs before you play. The line `LARP_RT_WHOLE=1` in LarpCity's `user.env` may help, but the closes happened with it. After such a crash, LarpCity starts in Safe Mode without mods: close the game normally and start it again.
 - **"Setup required".** A file is missing. Run the installer again, or `setup-android.ps1` for Virtual Android.
 - **"VISE is too old".** Update VISE.
 - **Virtual Android never starts.** See `virtual.log` in `plugins\FruitBridge`, and `emulator.log` in `plugins\FruitBridge\android\home`. Look at them before you share them: they can name your user folder.

@@ -37,7 +37,7 @@ RGBA, and packets of 16 bytes for touches and keys (`receiver/src/input.rs`).
 ## State
 
 - **PengVIn (Linux):** 0.3.2. What was tried is in `PENGVIN-ACCEPTANCE.md`.
-- **Windows:** 0.3.1. It has what the Linux version 0.3.1 has, except PengVIn's own R key. The 3D phone turns
+- **Windows:** 0.3.2. It has what the Linux version 0.3.2 has, except PengVIn's own R key. The 3D phone turns
   through VISE's own hooks (`windows/plugin/handset.hpp`), and `windows/plugin/grip.hpp` places the hand. Both are adapted from PengVIn.
 - Not tried on Windows yet: a real phone over Wi-Fi, a real controller's L1 combinations, a PC without a Vulkan driver.
 - Left out on Windows: first person while the phone is out. In LarpCity the game closed with "GPU device removed" in all 3 sessions with it.

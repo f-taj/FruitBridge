@@ -1,5 +1,17 @@
 # FruitBridge
 
+## 0.3.2 for Windows (experimental)
+
+The fixes of Linux 0.3.2, for Windows ports with VISE:
+
+- FruitBridge no longer waits for a phone on Wi-Fi that is out of reach when it closes.
+- Over Wi-Fi, FruitBridge uses only phones that you paired in the game, or whose address you wrote down. **If you paired your phone with ADB yourself, pair it once in the game.**
+- **Page Up** opens a notification for 8 seconds, about as long as its card shows, instead of 12. One that arrives while the phone is out no longer keeps the key.
+- Pressing **Page Up** again while a notification opens does nothing.
+- Backspace no longer changes the pairing code while it is being checked.
+- An error inside FruitBridge's plugin is written to VISE's log, and the plugin goes on where it can.
+- The license text of Noto Sans is included.
+
 ## 0.3.2 for Linux (PengVIn)
 
 Small fixes, most of them suggested by gw1337 in the review of the mod catalog. Thank you!

@@ -110,17 +110,18 @@ fn main() -> io::Result<()> {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn nobody_waits_for_a_phone_that_is_gone() {
     let sleep = || {
-        let mut command = Command::new("sleep");
-        command.arg("5");
+        let mut command = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        command.args(if cfg!(windows) { &["-n", "6", "127.0.0.1"][..] } else { &["5"] });
         command
     };
     let start = Instant::now();
     assert!(answer_of(&mut sleep(), Duration::from_millis(100), || false).is_err());
     assert!(answer_of(&mut sleep(), Duration::from_secs(5), || true).is_err());
     assert!(start.elapsed() < Duration::from_secs(1));
-    assert_eq!(answer_of(Command::new("echo").arg("hello"), Duration::from_secs(5), || false).unwrap(), b"hello\n");
+    let mut echo = Command::new(if cfg!(windows) { "cmd" } else { "echo" });
+    echo.args(if cfg!(windows) { &["/c", "echo hello"][..] } else { &["hello"] });
+    assert_eq!(answer_of(&mut echo, Duration::from_secs(5), || false).unwrap().trim_ascii(), b"hello");
 }

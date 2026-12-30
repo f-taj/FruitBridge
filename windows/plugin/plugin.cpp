@@ -72,6 +72,23 @@ void emit(const char* name, const std::string& json) {
     host->emit_event(host->ctx, {name, std::strlen(name)}, {json.data(), json.size()}, 0);
 }
 
+// A fault of ours must not go on into VISE or end a thread of ours: either can close the game.
+// It is told once, and one that comes back all the time ends our part.
+constexpr unsigned kFaults = 20;
+std::atomic<unsigned> faults{};
+template <class What> void guarded(What&& what) {
+    if (faults >= kFaults) return;
+    try { what(); } catch (...) { ++faults; }
+}
+template <vise_event_fn call> void VISE_CALL safe(void* user, vise_str_view_t name, vise_str_view_t json) {
+    guarded([&] { call(user, name, json); });
+}
+// A thread of ours starts again after a fault, until the plugin ends.
+template <void (*work)()> void lasting() {
+    do guarded(work);
+    while (WaitForSingleObject(quit, 500) == WAIT_TIMEOUT && faults < kFaults);
+}
+
 // Text that is safe in JSON.
 std::string plain(std::string_view text) {
     std::string out;
@@ -313,6 +330,7 @@ struct Receiver {
         if (stop) CloseHandle(stop);
         process = job = stop = nullptr;
     }
+    ~Receiver() { close(); }
     bool start(bool with_emulator) {
         emulator = with_emulator;
         const auto exe = folder / L"fruitbridge.exe";
@@ -469,8 +487,10 @@ struct Mapping {
         if (ready) CloseHandle(ready);
         if (mutex) CloseHandle(mutex);
         if (file) CloseHandle(file);
-        *this = {};
+        view = nullptr;
+        file = mutex = ready = nullptr;
     }
+    ~Mapping() { close(); }
     bool open() {
         file = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\FruitBridge_FB_v3");
         if (file) mutex = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE, L"Local\\FruitBridge_FB_Mutex");
@@ -766,6 +786,19 @@ void VISE_CALL tick(void*, double dt) {
     emit("fruitbridge.frame", std::format("{{\"key\":\"0x{:016X}\",\"name\":\"{}\",\"w\":{},\"h\":{}}}", key, name, width, height));
 }
 
+void VISE_CALL safe_tick(void* user, double dt) {
+    static bool said;
+    guarded([&] {
+        if (faults && !std::exchange(said, true))
+            log(VISE_LOG_ERROR, "FruitBridge: a fault of its own. If it stops working, start the game again");
+        tick(user, dt);
+    });
+    if (faults < kFaults) return;
+    // Our part is over: the keys and the mouse are the game's again.
+    wanted = visible = false;
+    try { touch::look(false); touch::set(false); touch::listen_keys(false); } catch (...) {}
+}
+
 void VISE_CALL opened(void*, vise_str_view_t, vise_str_view_t json) {
     const bool emulator = json.data && std::string_view(json.data, json.len).find("\"virtual\"") != std::string_view::npos;
     if (emulated != emulator) {
@@ -842,7 +875,7 @@ void VISE_CALL rotated(void*, vise_str_view_t, vise_str_view_t) {
 void VISE_CALL ask_microphones(void*, vise_str_view_t, vise_str_view_t) {
     if (listing.exchange(true)) return;
     if (lister_thread.joinable()) lister_thread.join();
-    lister_thread = std::thread([] { list_microphones(); listing = false; });
+    lister_thread = std::thread([] { guarded(list_microphones); listing = false; });
 }
 
 void VISE_CALL pick_microphone(void*, vise_str_view_t, vise_str_view_t json) {
@@ -948,15 +981,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = VISE_ABI_MINOR;
     info->name = {"FruitBridge", 11};
-    info->version = {"0.3.1-windows", 13};
+    info->version = {"0.3.2-windows", 13};
     info->author = {"ftaj", 4};
-    constexpr std::pair<std::string_view, vise_event_fn> events[]{{"fruitbridge.screen.open", opened}, {"fruitbridge.screen.close", closed},
-        {"fruitbridge.touch.toggle", touched}, {"fruitbridge.media", media}, {"fruitbridge.large.toggle", enlarged}, {"fruitbridge.pad", padded},
-        {"fruitbridge.text", texted}, {"fruitbridge.microphone", listened}, {"fruitbridge.microphones", ask_microphones},
-        {"fruitbridge.microphone.pick", pick_microphone}, {"fruitbridge.around", turned}, {"fruitbridge.turn", rotated},
-        {"fruitbridge.paused", rested}, {"fruitbridge.handset", held_phone}, {"fruitbridge.body", held_by},
-        {"fruitbridge.answer", answered}, {"fruitbridge.pair", paired}};
-    auto status = host->register_tick(host->ctx, tick, nullptr, &tick_handle);
+    constexpr std::pair<std::string_view, vise_event_fn> events[]{{"fruitbridge.screen.open", safe<opened>}, {"fruitbridge.screen.close", safe<closed>},
+        {"fruitbridge.touch.toggle", safe<touched>}, {"fruitbridge.media", safe<media>}, {"fruitbridge.large.toggle", safe<enlarged>}, {"fruitbridge.pad", safe<padded>},
+        {"fruitbridge.text", safe<texted>}, {"fruitbridge.microphone", safe<listened>}, {"fruitbridge.microphones", safe<ask_microphones>},
+        {"fruitbridge.microphone.pick", safe<pick_microphone>}, {"fruitbridge.around", safe<turned>}, {"fruitbridge.turn", safe<rotated>},
+        {"fruitbridge.paused", safe<rested>}, {"fruitbridge.handset", safe<held_phone>}, {"fruitbridge.body", safe<held_by>},
+        {"fruitbridge.answer", safe<answered>}, {"fruitbridge.pair", safe<paired>}};
+    auto status = host->register_tick(host->ctx, safe_tick, nullptr, &tick_handle);
     for (const auto& [name, call] : events) {
         vise_handle_t handle{};
         if (status == VISE_OK) status = host->subscribe_event(host->ctx, {name.data(), name.size()}, call, nullptr, &handle);
@@ -971,8 +1004,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (status == VISE_OK) {
         try {
             touch::start();
-            reader_thread = std::thread(read);
-            receiver_thread = std::thread(supervise);
+            reader_thread = std::thread(lasting<read>);
+            receiver_thread = std::thread(lasting<supervise>);
         } catch (...) { status = VISE_ERR_INTERNAL; }
     }
     if (status != VISE_OK) { // Nothing of it stays behind.

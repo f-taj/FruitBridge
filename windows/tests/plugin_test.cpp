@@ -34,7 +34,7 @@ static void put(uint32_t at, std::initializer_list<uint8_t> start, std::initiali
     DWORD before{};
     VirtualProtect(game + at, 64, PAGE_EXECUTE_READWRITE, &before);
 }
-static unsigned frames;
+static unsigned frames, breaks;
 static int failed;
 static void check(bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); failed += !ok; }
 static void send(const char* name, const char* json = "{}") { events.at(name)(nullptr, {name, strlen(name)}, {json, strlen(json)}); }
@@ -78,6 +78,7 @@ int main() {
     h.unsubscribe_event = [](void*, vise_handle_t) { return VISE_OK; };
     h.emit_event = [](void*, vise_str_view_t n, vise_str_view_t j, uint32_t) {
         const std::string name(n.data, n.len), json(j.data, j.len);
+        if (breaks && name == "fruitbridge.live") { --breaks; throw 1; }
         if (name == "fruitbridge.frame") { if (!frames++) printf("frame %s\n", json.c_str()); }
         else if (name == "fruitbridge.note") note += json;
         else if (name == "fruitbridge.keys") keys = json;
@@ -289,6 +290,26 @@ int main() {
     note.clear();
     tell("A\nB", 3);
     check(note == R"({"s":"410a42"})" && taken(VK_PRIOR), "notifications of the player's own phone too");
+    send("fruitbridge.screen.open", R"({"provider":"physical"})");
+    run(300);
+    send("fruitbridge.answer", R"({"s":"open"})"); // The one from before is gone.
+    note.clear();
+    tell("A\nB", 3);
+    const bool shown = !note.empty();
+    send("fruitbridge.screen.close");
+    check(shown && !taken(VK_PRIOR), "one that comes with the phone out leaves the key to the game");
+    tell("A\nB", 3);
+    const bool opens = taken(VK_PRIOR);
+    run(8000);
+    check(opens && !taken(VK_PRIOR), "a notification can be opened for 8 seconds");
+    logged.clear();
+    breaks = 2;
+    tell("\x01" "21", 3); tell("\x01" "21", 3);
+    states.clear();
+    tell("\x01" "21", 3);
+    const auto fault = logged.find("a fault of its own");
+    check(!breaks && states == R"({"lens":2,"mic":1})" && fault != logged.npos && logged.find("a fault of its own", fault + 1) == logged.npos,
+        "a fault is told once, and it goes on");
     CloseHandle(pipe);
     send("fruitbridge.screen.open", R"({"provider":"physical"})");
     run(1000);
